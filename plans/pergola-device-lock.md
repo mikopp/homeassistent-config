@@ -43,7 +43,9 @@ Goal:
   Open point: `sensor.wheatherstation_hourly_rain` only covers the last 60 min, and snow may
   only register once it melts. A long device lock with rain or snow earlier would skip the drain.
   Same gap as the frost exit today; decide in step 6 whether to use a longer rain window
-  (e.g. rain since the lock started) for all three exits.
+  (e.g. rain since the lock started) for all three exits. Data for the owner's decision
+  (History H2): the gap happened once in the window. On 11-27, 0.7 mm fell during frost; the
+  frost exit came 18.7 h later and skipped the drain. Snow cannot be seen in the gauge.
 - **Exits become timer-based:** rain → rain_stopped, and user_override exit, need *unlocked*
   (both timers), not "both originators `unknown`".
 - **Frost (weather station) exit** also waits for unlocked, so it does not hand over to sun
@@ -100,6 +102,86 @@ Goal:
   - device_lock adds nothing to the count: it behaves like the frost row (2 watchdog stops; no
     responder, as the originator stays `unknown`), the timer triggers send nothing, and its exit
     is the same single move or drain as the frost exit. Peak stays 6.
+    Exception seen in history (H3): after every gateway dropout the originator goes
+    `unavailable` → `unknown`, which fires both responders. That is 2 real stops per dropout, in
+    every state, frost and device_lock included.
+  - **Observed baseline (History H3)** in frost, 2026-11-28 … 12-01, master switch off:
+    - steady 2 commands per tick (24/h): both watchdogs fire on every tick;
+    - plus 2 responder stops per dropout recovery;
+    - worst hour seen: about 32 (11-27 10:00-11:00, 4 dropouts); worst 5-min window: up to 6
+      (two dropouts 10:39 and 10:42, UNPROVEN because recovery times are not logged);
+    - 0 moves.
+    The implementation must not raise these numbers.
+
+## History (read 2026-12-01, ha-mcp read-only)
+Sources and limits. The lock timers, the originators and `input_select.pergola_automation_state`
+have no `state_class`, so they have no statistics. ha-mcp has no state-history or logbook tool,
+and `render_template` has no history function. The core log does not record their state changes
+(no Overkiz DEBUG logging). So **past timer and originator values cannot be read**: only the
+current state, `last_changed` / `last_updated` / `last_reported`, and automation
+`last_triggered`. What can be read:
+- the core log, from 2026-11-09 23:32. 11-10 … 11-13 is flooded with `ha_comfoconnectpro`
+  DEBUG lines, and the tool scans only about 20 min per call there, so that range was skipped;
+  11-14 → 12-01 22:10 was scanned in full;
+- statistics for the weather-station sensors, from 2026-04. Five-minute rows go back to about
+  11-21.
+
+- **H1 Lock timeline (drives).**
+  - 11-29 09:53 snapshot (T4): timer 870, so the lock was set at about 09:52:30. Weather at
+    09:50-09:55: −3.2 °C, gusts ≤ 7.2 km/h, no rain (none since 11-27 16:16), sun 57-62 W/m².
+    If T4's time is UTC (10:53 local): −2.8 °C, gusts ≤ 7.2 km/h. Nothing in the core log
+    09:30-10:10, no dropout. Station data rules out wind and rain. Source unknown (UNPROVEN: the
+    owner's app, or a frost routine in the drive).
+  - Timers at 7680 from 12-01 02:40 (`last_changed`, T3; 03:40 local if T3 noted UTC). They held
+    until the IP-switch reload at 20:32:28 and still read 7680 at 22:10 (originator `unknown`).
+    Station air temperature at the onset: −3.5 … −4.5 °C. But the station was as cold before
+    with no 7680: −4.0 °C on 11-29 07:00, −3.7 °C on 11-30 08:00. So **the installer's
+    threshold is not a plain station-temperature crossing and cannot be derived** (UNPROVEN:
+    the drive's own sensor, or time spent below freezing). The timer value before 02:40 cannot
+    be recovered.
+  - It never cleared: no thaw yet. The air has stayed ≤ −2 °C since, −11.7 °C at 22:00.
+  - Weather-station frost *state*: from about 11-24 15:00 to 11-28 11:00:36
+    (`script.pergola_exit_to_normal`), then frost again from 11:23:58 and still held.
+- **H2 Rain.**
+  - Rain events 11-14 … 12-01: 11-16, 11-17 (10.2 mm), 11-18, 11-19, 11-20, 11-21 (4.3 mm,
+    02:20-07:15), 11-27 (0.7 mm, 14:00-16:16, at 0.2-1.3 °C). Nothing since.
+  - The lock timer's reaction to these events, and drive lock vs station timing: **not
+    readable** (sources above).
+  - 11-21: the post-rain drain started at 16:50:41, 9.6 h after the station's rain stopped (HA
+    restarted at 12:29). Cause not determinable (UNPROVEN: the originator held `rain` for a long
+    time).
+  - 11-27: the rain fell during the frost state. Frost exit 11-28 11:00 came 18.7 h after the
+    rain ended, hourly rain read 0, so `exit_to_normal` ran rules 5-9 and **skipped the drain**
+    (the drain's `last_triggered` is still 11-21). This is the gap described in the design's
+    rain-check bullet, seen once.
+  - Frost exits inferred from temperatures crossing above 3.0 °C: 11-22, 11-23, 11-24, 11-28.
+    Only 11-28 had rain during the frost, and that rain ended > 60 min before the exit.
+  - Snow: the rain gauge read 0 through every sub-zero spell (11-22 … 11-26, 11-28 … 12-01). No
+    sensor shows whether snow fell.
+- **H3 Gateway dropouts and commands.** Each dropout logs "Error fetching device events data:
+  Failed to connect" plus the responders' "Referenced entities cover.dach_* … missing" in the
+  same millisecond.
+
+  | Window | Dropouts | Cause in the log |
+  |---|---|---|
+  | 11-14 → 11-26 | 8, all on 11-15 14:14-16:16. The covers were unavailable at almost every /5 tick 14:30-16:10, so about 2 h. It ended in a "Session is closed" burst at 16:19 | connection timeout |
+  | 11-27 06:33 → 11-30 05:16 | 73 (23 / 25 / 21 / 4 per day) | 72 × mDNS lookup failed, 1 × timeout (the last) |
+  | 11-30 05:16 → 12-01 22:10 | 0; one blip at 12-01 20:32:28 with no connect error = the reload for the IP switch (entry now `192.168.1.98:8443`) | none |
+
+  - Recovery is not logged: the coordinator logs only the first failure. Bound: through frost
+    the watchdog never hit an `unavailable` cover on a tick, so each dropout from 11-27 on
+    **lasted < 10 min**.
+  - **The dropouts stopped 39 h before the IP switch**, so that switch cannot have caused the
+    stop.
+  - No queue-full / "too many executions" errors. The failed `exec/apply` calls (11-15, 11-27
+    23:50) were connection errors.
+  - Watchdogs: `last_triggered` was 21:50 and 22:10, both drives. In a steady lock they fire on
+    every tick, because the forced report repeats the same state: `last_reported` refreshes
+    (21:10:00 stop → 21:10:27 report) but `last_updated` does not, and the guard reads
+    `last_updated`.
+  - Cover response and state manager run every tick but send nothing in frost.
+    `script.pergola_set_slat_angle` last ran 11-28 11:22, and `input_boolean.pergola_automatic_enabled`
+    is `off`, so no moves are sent.
 
 ## Steps
 
@@ -127,20 +209,28 @@ Goal:
 ### Phase 1: settle the unit facts it rests on
 1. [TODO] Timer value without a lock: read `sensor.dach_*_priority_lock_timer` (ha-mcp, read-only)
    while no lock is set. Is it `unknown`, 0 or `unavailable`? Settles the unlocked definition
-   (device SBP-7).
+   (device SBP-7). History: not settleable. Past timer and originator values are not stored
+   (H, sources), and the drives have been locked the whole time since 11-29. Read it live after
+   the thaw.
 2. [TODO] Frost lock clears by itself: on the first day above the installer's threshold, watch
    whether both timers drop from 7680 to 0. Owner observation plus ha-mcp read. Settles SBP-2
-   (UNPROVEN: `7680` = io "unlimited"; 7680 = 256 × 30 s).
+   (UNPROVEN: `7680` = io "unlimited"; 7680 = 256 × 30 s). History (H1): 7680 held since
+   12-01 02:40, never cleared, no thaw yet. The threshold is not a station-temperature crossing.
+   When it clears, also record the station temperature.
 3. [TODO] Frost vs rain: if it rains while the frost lock holds, record the originator, timer and
    level (diagnostics download). Settles SBP-3 (installer claim vs [REN], UNPROVEN). Also
    download diagnostics during any rain lock and any remote "user" lock: settles SBP-14 on this
-   unit (forum data says `comfortLevel1` for both).
+   unit (forum data says `comfortLevel1` for both). History (H2): no rain since 11-27, nothing
+   during the 7680 lock. Past rain and user locks cannot be read (no timer or originator
+   history), so the drive vs station rain timing needs a live rain event.
 4. [TODO] Is HA blocked by the frost lock? With the owner's consent, the owner sends one tilt
    command from HA while the frost lock holds and records whether the slats move and what the
    lock states report; with DEBUG logging for `homeassistant.components.overkiz` / `pyoverkiz`
    the failure type names the blocking source. Settles SBP-18 / SBP-19 (UNPROVEN: the io level
    HA's commands are sent at). If HA's commands pass the lock, `device_lock` is the only thing stopping HA moves
-   in frost.
+   in frost. History (H3): HA has sent no move since 11-28 11:22 (frost state, master switch
+   `off`), so the logs show nothing about it. The watchdog stops do get a report back
+   (`last_reported` about 27 s later), so stop commands reach the drives while the lock holds.
 
 ### Phase 2: implement
 5. [TODO] `sensor.pergola_lock` (state-based template) + group + card.
@@ -194,7 +284,9 @@ Goal:
      poll ("Failed to connect") can be fixed by the IP; a device-unavailable event is the io side. Still dropping out → the cause is not mDNS (timeouts?), keep the
      `unavailable` hold. Gone for a long stretch → a candidate fact for `interface.md` ("reach
      the local API by IP"), graded via `record-learning`. The `unavailable` hold in step 6 stays
-     either way.
+     either way. History (H3): 73 dropouts 11-27 → 11-30 (72 mDNS, 1 timeout), each < 10 min,
+     then none from 11-30 05:16. That is 39 h *before* the IP switch, so the quiet stretch
+     cannot be credited to the IP. Judge the IP switch only on dropouts after 12-01 20:32.
 
    - Not device facts (stay in the package): both covers always move together, state machine,
      watchdog / responder design, slat formulas, deadband, master switch.
@@ -218,6 +310,11 @@ SBP-1 … SBP-20 (lock facts in `locks.md`, OBSERVED / DOC / forum-graded) on br
 (owner observations). Each step needs explicit approval (root CLAUDE rules 2-5).
 2026-12-01: Overkiz integration switched from mDNS to IP (owner); watch whether the
 `unavailable` dropouts stop (step 9, last candidate row).
+History read 2026-12-01 (section History, H1-H3):
+- recorded: the command baseline, the dropout statistics, the frost-lock timeline and the
+  rain-window data;
+- no step is settled by history, because the lock sensors keep no past values;
+- steps 1-3 still need live scenarios (thaw, rain).
 
 ## Knowledge homes touched
 `doc/devices/somfy-bioclimatic-pergola/` (facts, T rows), `doc/pergola/design.md` (state
