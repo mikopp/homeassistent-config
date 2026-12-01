@@ -34,6 +34,10 @@ This note holds what you must not break.
 - **One cover mover.** `script.pergola_set_slat_angle` is the only place that converts slat
   angle → tilt and sends `cover.set_cover_tilt_position` (always both covers). Never inline the
   formula; `sensor.pergola_tilt_position` only mirrors it (`PG-4.6`).
+- **Gateway command budget (owner rule).** The package sends at most 10 cover commands (one per
+  drive) in any 5-minute window; today's peak is 6, counted in `plans/pergola-device-lock.md`. A
+  change that adds a command path counts the peak again. The gateway rejects executions beyond
+  about 10 at once (device SBP-21).
 - Master switch only stops cover movement, never gate a sensor on it (`PG-6.3`); watchdogs stay
   suppressed in the moving states (`PG-2.4`); the deadband compares tilt units (`PG-5.1`).
 

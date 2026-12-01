@@ -79,16 +79,14 @@ Goal:
 
     Observation, out of scope (UNPROVEN): in no_sun_behind_house the 90° re-send changes no
     state, so the watchdog also fires on the same tick: a steady 4 commands per tick there.
-  - **Budget (proposed, needs owner approval):**
-    - at most **6 commands (5 executions) from this package in any 5-min tick**, today's peak.
-      This leaves about half of the gateway's ~10 slots for the app, scenarios and other drives;
+  - **Budget (owner approved 2026-12-01):**
+    - at most **10 commands from this package in any 5-min window** (owner); today's peak is 6
+      and this plan must not raise it. Now an invariant in `doc/pergola/notes.md`;
     - moves only through `script.pergola_set_slat_angle` (both drives in one call = one
       execution), as today;
     - no new automation sends on a sensor change; the two lock responders stay the only ones;
     - nothing sent while `unavailable`: HA core already drops those calls (`doc/pergola/notes.md`
       quirk), so no extra guard; templates must still not read `unavailable` as unlocked.
-    After approval the first bullet becomes an invariant in `doc/pergola/notes.md` citing
-    (device SBP-21).
   - So this plan adds **no new command paths**:
     - the timer triggers only re-evaluate the state machine and never send a cover command;
     - the watchdogs keep their "only if nothing updated in 5 min" guard;
@@ -107,7 +105,7 @@ Goal:
 0. [DONE] Research (read-only, done in-session, no commands sent). Result: device SBP-21
    (queue ~10, rejected not queued; library and integration handling), SBP-22 (no
    volume-desync source), SBP-23 (three causes of `unavailable`); References FQF, F217 added.
-   Count and proposed budget: the TaHoma command budget bullet above, awaiting owner approval.
+   Count and budget (owner approved: ≤ 10 commands per 5 min): the TaHoma command budget bullet above.
    Original brief:
    - Questions:
      - the TaHoma / Overkiz execution queue size and rate limits (local API and cloud; e.g.
@@ -214,7 +212,7 @@ Goal:
 PLAN ONLY, nothing implemented. Device doc `doc/devices/somfy-bioclimatic-pergola/` holds
 SBP-1 … SBP-20 (lock facts in `locks.md`, OBSERVED / DOC / forum-graded) on branch
 `pergola/frost-lock`; design option decided (separate `device_lock` state). Phase 0 done
-(SBP-21 … SBP-23); the command budget is proposed and awaits owner approval. Next: Phase 1
+(SBP-21 … SBP-23); command budget approved (≤ 10 per 5 min, invariant in the note). Next: Phase 1 (other agent does the HA reads; waiting for its commit)
 (owner observations). Each step needs explicit approval (root CLAUDE rules 2-5).
 2026-12-01: Overkiz integration switched from mDNS to IP (owner); watch whether the
 `unavailable` dropouts stop (step 9, last candidate row).
