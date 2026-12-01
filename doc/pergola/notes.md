@@ -42,6 +42,9 @@ This note holds what you must not break.
   (`PG-2.4`). Tilt reported while locked is unreliable: never base a decision on it.
 - Somfy: a lock is active when its timer is > 0; originator `unknown` does not mean unlocked
   (frost lock) (device SBP-1).
+- HA drops a service call to an `unavailable` cover and only logs "Referenced entities …
+  missing" (CONFIRMED, core 2026.11.1 `helpers/service.py`), so no command reaches the gateway
+  then; templates must still not read `unavailable` as a value (e.g. "unlocked").
 - Weather station prefix is spelled `sensor.wheatherstation_` (sic).
 
 ## Entity map

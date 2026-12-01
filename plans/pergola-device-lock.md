@@ -60,10 +60,35 @@ Goal:
     so it relies on the watchdog.
 - **TaHoma command budget (binding, owner rule):** the gateway must never be pushed over its
   command limit.
-  - Owner statement (UNPROVEN until step 0):
-    - the TaHoma has a short execution queue;
+  - Owner statement, checked in step 0:
+    - the TaHoma has a short execution queue: **supported**. About 10 executions run at once,
+      and the next one is rejected and lost (device SBP-21, forum-graded).
     - overrunning it can put the gateway and a drive out of sync (some io counter / key), and the
-      drive can lose its connection permanently.
+      drive can lose its connection permanently: **no source found**. The gateway ↔ drive link
+      has no frame counter (2W), and the known permanent dropouts are a gateway firmware fault
+      not tied to command volume (device SBP-22, UNPROVEN). Kept as a precaution anyway.
+  - Count today (one command = one drive; a call to both drives is one execution, SBP-21),
+    worst 5-min tick per state, from `packages/pergola.yaml`:
+
+    | State | Watchdog stops | Responder stops | Cover response / drain | Peak |
+    |---|---|---|---|---|
+    | frost, rain, user_override (locked) | 2 (every tick while a lock is held) | 2 (only when the forced report changes the originator) | 2 on the exit tick (move after exit), else 0 | **6** (≤ 5 executions) |
+    | cooling, heating | 0 (suppressed) | 0-2 (rain starting) | ≤ 2 moves × 2 (state change + /5) | 4-6 |
+    | rain_stopped (drain) | 0 (suppressed) | 0-2 | 2 per drain step | 2-4 |
+    | no_sun_behind_house, not_enough_sun, sun_down | 2 when nothing updated | 0-2 | ≤ 2 (90°; no_sun_behind_house sends it every tick, idempotent) | 4-6 |
+
+    Observation, out of scope (UNPROVEN): in no_sun_behind_house the 90° re-send changes no
+    state, so the watchdog also fires on the same tick: a steady 4 commands per tick there.
+  - **Budget (proposed, needs owner approval):**
+    - at most **6 commands (5 executions) from this package in any 5-min tick**, today's peak.
+      This leaves about half of the gateway's ~10 slots for the app, scenarios and other drives;
+    - moves only through `script.pergola_set_slat_angle` (both drives in one call = one
+      execution), as today;
+    - no new automation sends on a sensor change; the two lock responders stay the only ones;
+    - nothing sent while `unavailable`: HA core already drops those calls (`doc/pergola/notes.md`
+      quirk), so no extra guard; templates must still not read `unavailable` as unlocked.
+    After approval the first bullet becomes an invariant in `doc/pergola/notes.md` citing
+    (device SBP-21).
   - So this plan adds **no new command paths**:
     - the timer triggers only re-evaluate the state machine and never send a cover command;
     - the watchdogs keep their "only if nothing updated in 5 min" guard;
@@ -72,14 +97,18 @@ Goal:
     - the device_lock / frost states send nothing.
   - Steps 6 and 8 count the commands per 5-min tick before and after (both covers: watchdog stops,
     responder stops, cover response, drain) and must not raise the peak.
-  - If step 0 finds a hard limit, it becomes a device fact (SBP) plus an invariant in
-    `doc/pergola/notes.md`, and the existing command paths are checked against it. That check may
-    be a separate plan.
+  - device_lock adds nothing to the count: it behaves like the frost row (2 watchdog stops; no
+    responder, as the originator stays `unknown`), the timer triggers send nothing, and its exit
+    is the same single move or drain as the frost exit. Peak stays 6.
 
 ## Steps
 
 ### Phase 0: research the gateway limit (before any implementation)
-0. [TODO] Research agent (read-only: no commands to the gateway or the drives).
+0. [DONE] Research (read-only, done in-session, no commands sent). Result: device SBP-21
+   (queue ~10, rejected not queued; library and integration handling), SBP-22 (no
+   volume-desync source), SBP-23 (three causes of `unavailable`); References FQF, F217 added.
+   Count and proposed budget: the TaHoma command budget bullet above, awaiting owner approval.
+   Original brief:
    - Questions:
      - the TaHoma / Overkiz execution queue size and rate limits (local API and cloud; e.g.
        maximum concurrent executions, `EXEC_QUEUE_FULL` / "Too many executions" errors,
@@ -161,7 +190,8 @@ Goal:
      Follow-up on the last row (HYPOTHESIS): on 2026-12-01 the owner pointed the Overkiz
      integration at the gateway's IP instead of the mDNS name. If the cause was the mDNS lookup,
      the dropouts should stop. Check the covers' `unavailable` history (ha-mcp, read-only) at each
-     Phase 1 step. Still dropping out → the cause is not mDNS (timeouts?), keep the
+     Phase 1 step, and which of the three causes each dropout had (device SBP-23): only a failed
+     poll ("Failed to connect") can be fixed by the IP; a device-unavailable event is the io side. Still dropping out → the cause is not mDNS (timeouts?), keep the
      `unavailable` hold. Gone for a long stretch → a candidate fact for `interface.md` ("reach
      the local API by IP"), graded via `record-learning`. The `unavailable` hold in step 6 stays
      either way.
@@ -183,7 +213,9 @@ Goal:
 ## Status
 PLAN ONLY, nothing implemented. Device doc `doc/devices/somfy-bioclimatic-pergola/` holds
 SBP-1 … SBP-20 (lock facts in `locks.md`, OBSERVED / DOC / forum-graded) on branch
-`pergola/frost-lock`; design option decided (separate `device_lock` state); next: Phase 0, then Phase 1. Each step needs explicit approval (root CLAUDE rules 2-5).
+`pergola/frost-lock`; design option decided (separate `device_lock` state). Phase 0 done
+(SBP-21 … SBP-23); the command budget is proposed and awaits owner approval. Next: Phase 1
+(owner observations). Each step needs explicit approval (root CLAUDE rules 2-5).
 2026-12-01: Overkiz integration switched from mDNS to IP (owner); watch whether the
 `unavailable` dropouts stop (step 9, last candidate row).
 
