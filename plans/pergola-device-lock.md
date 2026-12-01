@@ -30,8 +30,7 @@ Goal:
 - **New protected state `device_lock`** (no movement): entered when `sensor.pergola_lock` =
   `device`. Exit when unlocked (see the next bullet). Priority, highest first:
   frost (weather station) > device_lock > rain > rain_stopped > user_override.
-  Open decision for the owner: alternatively fold it into `frost`, so that state is held while the
-  device lock holds (one state fewer, but the name lies when a non-frost lock appears).
+  Owner decision (2026-12-01): a separate `device_lock` state, not folded into `frost`.
 - **Every lock exit runs the same rain check (binding).** A drive that was locked did not
   follow the weather, so rain may have fallen on the slats unseen. During a frost lock the drive's
   rain sensor does not even lock (device SBP-3, installer claim). So each exit decides "drain or
@@ -114,7 +113,7 @@ Goal:
    HA's commands are sent at). If HA's commands pass the lock, `device_lock` is the only thing stopping HA moves
    in frost.
 
-### Phase 2: implement (after the owner picks the design option)
+### Phase 2: implement
 5. [TODO] `sensor.pergola_lock` (state-based template) + group + card.
 6. [TODO] State manager:
    - add the `device_lock` rule;
@@ -176,8 +175,7 @@ Goal:
 ## Status
 PLAN ONLY, nothing implemented. Device doc `doc/devices/somfy-bioclimatic-pergola/` holds
 SBP-1 … SBP-20 (lock facts in `locks.md`, OBSERVED / DOC / forum-graded) on branch
-`pergola/frost-lock`; next: owner picks the design option (`device_lock` vs fold into `frost`),
-then Phase 1. Each step needs explicit approval (root CLAUDE rules 2-5).
+`pergola/frost-lock`; design option decided (separate `device_lock` state); next: Phase 0, then Phase 1. Each step needs explicit approval (root CLAUDE rules 2-5).
 
 ## Knowledge homes touched
 `doc/devices/somfy-bioclimatic-pergola/` (facts, T rows), `doc/pergola/design.md` (state
