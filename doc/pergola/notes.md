@@ -80,6 +80,8 @@ alias is a reliable source):
 - How the package is driven (real sun, seeded Somfy/weather, `_Ref`): module docstring.
 - The cover response's 500 ms delay never comes due on the frozen clock: `_settle` reaches only
   delays ≤ `_SHORT_DELAY` (0.6 s); never raise it to 1 s (see its comment).
+- A seeded `device` lock enters device_lock only after the 30 s debounce: hold ≥ 31 s before
+  checking it. Seed lock changes as the drive reports them (timer 7680 → 900 → 0, `_LOCK_ENDS`).
 
 ## Related
 - `packages/heating_cooling_indicator.yaml`: source of the season.

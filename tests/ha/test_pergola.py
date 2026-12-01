@@ -1051,6 +1051,108 @@ async def _lock_start_timer_first(env: _Env, check: Check) -> None:
           tilt_calls=_move(env))
 
 
+_FROST_LOCK = {_TIMER["links"]: "7680", _TIMER["rechts"]: "7680"}  # originators stay unknown
+_LOCK_ENDS = ({_TIMER["links"]: "900", _TIMER["rechts"]: "900"},  # countdown, still locked
+              {_TIMER["links"]: "0", _TIMER["rechts"]: "0"})  # lifted (device SBP-13)
+_WATCHDOGS = ["watchdog_links: stop dach_links", "watchdog_rechts: stop dach_rechts"]
+
+
+async def _device_lock(env: _Env, check: Check) -> None:
+    """The drives' frost lock (originator unknown, timer 7680, device SBP-2) from sun tracking:
+    device_lock after the 30 s debounce, no move; the watchdogs keep forcing reports; an
+    unavailable lock sensor holds; the countdown holds; timers 0 → exit_to_normal, dry → sun
+    tracking (PG-2.2 rule 1a)."""
+    env.clear()
+    await env.seed(_FROST_LOCK)
+    check("frost lock seen: debounce", state="sun_automatik_cooling", lock="device",
+          tilt_calls=[])
+    await env.hold(31)
+    check("30 s later → device_lock", state="device_lock", tilt_calls=[], stop_calls=[])
+    # Timers set 12:00:30: the 12:05 tick finds them 4.5 min old, the 12:10 tick stale.
+    await env.hold(9 * 60)
+    check("device_lock, 10 min: one watchdog stop per drive, no move", state="device_lock",
+          tilt_calls=[], stop_calls=_WATCHDOGS)
+    env.clear()
+    await env.seed({_TIMER["links"]: "unavailable"})
+    check("dropout: lock unavailable", state="device_lock", lock="unavailable")
+    await env.seed({_TIMER["links"]: "0"})  # comes back unlocked on one drive only
+    check("one drive back unlocked: still device_lock", state="device_lock", lock="device")
+    await env.seed({_TIMER["links"]: "7680"})
+    await env.seed(_LOCK_ENDS[0])
+    check("countdown: still device_lock", state="device_lock", tilt_calls=[])
+    await _far(env)
+    env.clear()
+    await env.seed(_LOCK_ENDS[1])
+    check("timers 0 → exit_to_normal, dry → sun tracking", state="sun_automatik_cooling",
+          lock="none", tilt_calls=_move(env))
+
+
+async def _device_lock_unavailable_exit(env: _Env, check: Check) -> None:
+    """Timers lost (unavailable) while device_lock holds never count as unlocked; the exit
+    comes only when the drives report 0."""
+    await env.seed(_FROST_LOCK)
+    await env.hold(31)
+    check("device_lock", state="device_lock")
+    env.clear()
+    await env.seed({_TIMER["links"]: "unavailable", _TIMER["rechts"]: "unavailable"})
+    await env.hold(10 * 60)
+    check("both timers unavailable 10 min: hold, no move", state="device_lock", tilt_calls=[])
+    await _far(env)
+    env.clear()
+    await env.seed(_LOCK_ENDS[1])
+    check("drives report 0 → sun tracking", state="sun_automatik_cooling",
+          tilt_calls=_move(env))
+
+
+async def _device_lock_exit_drains(env: _Env, check: Check) -> None:
+    """device_lock exit with rain in the last hour: exit_to_normal → rain_stopped and the
+    drain (rain may have fallen unseen while the drives were locked)."""
+    await env.seed({_HOURLY_RAIN: ("0.4", {"unit_of_measurement": "mm"})})
+    await env.seed(_FROST_LOCK)
+    await env.hold(31)
+    check("device_lock", state="device_lock")
+    env.clear()
+    await env.seed(_LOCK_ENDS[1])
+    check("timers 0 with hourly rain → rain_stopped", state="rain_stopped", step=1,
+          tilt_calls=[])
+    await env.hold(30)
+    check("drain: 30 s → 8°", step=2, tilt_calls=["state_manager: tilt=12"])
+    await env.seed({_HOURLY_RAIN: ("0", {"unit_of_measurement": "mm"})})  # no drying wait
+    await env.hold(300)
+    check("drain: 5 min → 15°", step=3)
+    await _far(env)
+    env.clear()
+    await env.hold(300)
+    check("drain: 5 min → evaluate", state="sun_automatik_cooling", step=0,
+          tilt_calls=_move(env))
+
+
+async def _frost_handover(env: _Env, check: Check) -> None:
+    """Station frost while the drives also hold their frost lock: frost wins (rule 1 above
+    1a); the station warms while the lock is unavailable → frost holds; the lock is back and
+    settled (30 s) with the drives still locked → device_lock, no move; the drives unlock →
+    exit_to_normal."""
+    await env.seed({_TEMP: ("-1.5", _T)})
+    check("station frost", state="frost")
+    await env.seed(_FROST_LOCK)
+    await env.hold(31)
+    check("drive lock under frost: frost stays", state="frost")
+    env.clear()
+    await env.seed({_TIMER["links"]: "unavailable", _TIMER["rechts"]: "unavailable"})
+    await env.seed({_TEMP: ("3.5", _T)})
+    check("station warm, lock unavailable: frost holds", state="frost", tilt_calls=[])
+    await env.seed(_FROST_LOCK)
+    check("lock back (device): debounce, frost holds", state="frost", tilt_calls=[])
+    await env.hold(31)
+    check("30 s later: drives still locked → device_lock", state="device_lock", tilt_calls=[])
+    await env.seed(_LOCK_ENDS[0])
+    await _far(env)
+    env.clear()
+    await env.seed(_LOCK_ENDS[1])
+    check("drives unlock → sun tracking", state="sun_automatik_cooling",
+          tilt_calls=_move(env))
+
+
 async def _user_override(env: _Env, check: Check) -> None:
     """User lock from sun tracking → user_override, which rain cannot take over (guard on the
     user lock); the lock clears while it still rains → the state manager's rain entry (rule 2,
@@ -1103,6 +1205,10 @@ PROTECTED = {
     "cover_rain_lock_then_user": _cover_lock,
     "user_override": _user_override,
     "lock_start_timer_first": _lock_start_timer_first,
+    "device_lock": _device_lock,
+    "device_lock_unavailable_exit": _device_lock_unavailable_exit,
+    "device_lock_exit_drains": _device_lock_exit_drains,
+    "frost_handover": _frost_handover,
     "master_switch": _master_switch,
 }
 

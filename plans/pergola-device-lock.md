@@ -259,7 +259,12 @@ current state, `last_changed` / `last_updated` / `last_reported`, and automation
      cover response).
 7. [DONE] `input_select.pergola_automation_state`: add the option `device_lock`; update the
    comment's state list.
-8. [TODO] Tests (`tests/ha/test_pergola.py`, seeds `_TIMER` already exist):
+8. [DONE] Tests: scenarios `device_lock` (debounce, no move, watchdog stop per drive at the
+   10-min tick, dropout and one-drive hold, countdown), `device_lock_unavailable_exit`,
+   `device_lock_exit_drains`, `frost_handover` (incl. unavailable hold and 30 s re-trigger);
+   rain / user exits waiting for the timers are in `lock_start_timer_first` and the original
+   scenario. 9 mutations caught (1 equivalent: cover-response list entry), 20× stable.
+   Planned as:
    - frost lock (`unknown` + 7680) → `device_lock`, no cover call;
    - timers back to 0 → `exit_to_normal`: with hourly rain > 0 → `rain_stopped` + drain started;
      with hourly rain 0 → rules 5-9 (same pair of cases as the frost and user_override exits);
@@ -324,7 +329,8 @@ Phase 1: history read (other agent, section History) settled nothing; owner answ
 step 1 (timer 0 = no lock, T6), the lock course 7680 → 900 → 0 (SBP-13, T7) and manual app moves
 during frost (T8). Steps 2-3 wait for a live thaw / rain; step 4 for owner consent.
 Rain window: keep 60 min (owner). Phase 2: steps 5-7 done (lock = named originator OR timer > 0;
-device_lock with 30 s debounce). Next: step 8 (device_lock tests). Do not deploy before step 8.
+device_lock with 30 s debounce) and step 8 (tests) done. Phase 2 complete: deployable. Next:
+Phase 3 step 9 (move Somfy facts to the device doc), then Close; steps 2-4 stay open (live events).
 Each step needs explicit approval (root CLAUDE rules 2-5).
 2026-12-01: Overkiz integration switched from mDNS to IP (owner); judge only on dropouts after
 20:32 (History H3).
