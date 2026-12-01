@@ -158,6 +158,14 @@ Goal:
      | `PG-3.2` | physical slat geometry 22 cm wide (20 cm usable), 20 cm pivot spacing, 3 cm thick, max 122° | README Identity (helpers stay in PG-3.2) |
      | live system | TaHoma local API drops out (mDNS lookup fails, timeouts); covers go `unavailable` many times a day (28-30 Nov 2026) | `interface.md` Access quirk, only if it passes the gate (cause unknown: maybe an issue instead) |
 
+     Follow-up on the last row (HYPOTHESIS): on 2026-12-01 the owner pointed the Overkiz
+     integration at the gateway's IP instead of the mDNS name. If the cause was the mDNS lookup,
+     the dropouts should stop. Check the covers' `unavailable` history (ha-mcp, read-only) at each
+     Phase 1 step. Still dropping out → the cause is not mDNS (timeouts?), keep the
+     `unavailable` hold. Gone for a long stretch → a candidate fact for `interface.md` ("reach
+     the local API by IP"), graded via `record-learning`. The `unavailable` hold in step 6 stays
+     either way.
+
    - Not device facts (stay in the package): both covers always move together, state machine,
      watchdog / responder design, slat formulas, deadband, master switch.
    - `doc/pergola/background.md` is guarded: never mined or cited.
@@ -176,6 +184,8 @@ Goal:
 PLAN ONLY, nothing implemented. Device doc `doc/devices/somfy-bioclimatic-pergola/` holds
 SBP-1 … SBP-20 (lock facts in `locks.md`, OBSERVED / DOC / forum-graded) on branch
 `pergola/frost-lock`; design option decided (separate `device_lock` state); next: Phase 0, then Phase 1. Each step needs explicit approval (root CLAUDE rules 2-5).
+2026-12-01: Overkiz integration switched from mDNS to IP (owner); watch whether the
+`unavailable` dropouts stop (step 9, last candidate row).
 
 ## Knowledge homes touched
 `doc/devices/somfy-bioclimatic-pergola/` (facts, T rows), `doc/pergola/design.md` (state
