@@ -12,7 +12,7 @@ Only the unit, independent of HA. Format and evidence tags: `.claude/rules/devic
 | Firmware / controller | `5145655A11` on both drives [T4] |
 | Interface | io-homecontrol via the Somfy TaHoma gateway, local API; `interface.md` [T1] |
 | Installed | terrace roof; frost protection configured in the drives by the installer (Nov 2026) [INST] |
-| Slats | 22 cm wide (20 cm blocking width), 20 cm pivot spacing (centre to centre), 3 cm thick; max angle 122° (SBP-27) [ASSUMED] |
+| Slats | 22 cm wide, 3 cm thick, 20 cm pivot (axis) spacing, so neighbouring slats overlap when closed; max angle 122° (SBP-27) [T11] |
 
 ## References
 

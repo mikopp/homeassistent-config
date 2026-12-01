@@ -276,14 +276,14 @@ current state, `last_changed` / `last_updated` / `last_reported`, and automation
    Run `.github/scripts/ci-local.sh --package pergola`, then the full run.
 
 ### Phase 3: knowledge
-9. [DONE] (owner confirmation open) Moved: SBP-24 (wired rain sensor, rain lock), SBP-25 (not
+9. [DONE] Moved: SBP-24 (wired rain sensor, rain lock), SBP-25 (not
    pushed; a command forces a report), SBP-26 (tilt while locked), SBP-27 (one-way travel to
    122°), SBP-28 (non-linear response), SBP-10 scale end points, slat geometry (README
    Identity). Design PG-1 / PG-2.4 / PG-3.1 / PG-4.6 and the note quirks now cite them; PG-3.2
    keeps the helper baselines. Skipped: the dropout row (fails the gate until the IP switch is
-   judged, see below). **Open (owner):** confirm the `[ASSUMED]` parts (tilt 0 = flat, 100 = 122°;
-   one-way travel; barely moves below ~20°, overshoot above vertical; slat 22/20/20/3 cm; drives
-   close the slats on rain) → one T row each (design PG-9).
+   judged, see below). Owner confirmed (T9-T12): SBP-27, SBP-28, SBP-10
+   scale, slat 22 × 3 cm with 20 cm axis spacing, SBP-24 (rain sensor closes to tilt 0; RTS, so the
+   position stays stale until the 900 s countdown, SBP-26). Only "before the station" stays ASSUMED.
    Dropout follow-up (HYPOTHESIS):
      On 2026-12-01 the owner pointed the Overkiz
      integration at the gateway's IP instead of the mDNS name. If the cause was the mDNS lookup,
@@ -300,9 +300,9 @@ current state, `last_changed` / `last_updated` / `last_reported`, and automation
      holds ComfoAir Q350 unit facts. They belong in a ComfoAir device doc.
 10. [PARTLY_DONE] Close: done: design PG-1 / PG-2.1 / 2.2 / 2.3 / 2.4 / PG-4.7 / PG-6 / PG-7
     updated, the PG-2.4 known-gap sentence dropped, rules 5-9 + shared exit split off to the new
-    PG-2.5 (PG-2.2 was over the section cap), PG-9 Known gaps added (60-min rain window, ASSUMED
-    slat facts, HA vs frost lock); note invariant and quirks. Left: T rows for steps 2-4 and the
-    step 9 confirmations, then delete this plan.
+    PG-2.5 (PG-2.2 was over the section cap), PG-9 Known gaps added (60-min rain window,
+    HA vs frost lock); note invariant and quirks. Left: T rows for steps 2-4, then delete
+    this plan.
     Original: per `doc/KNOWLEDGE.md#K-6`:
     - design `PG-2.1` / `2.2` / `2.3` / `2.4` / `PG-7` updated; drop the known-gap sentence in
       PG-2.4;
@@ -317,9 +317,9 @@ step 1 (timer 0 = no lock, T6), the lock course 7680 → 900 → 0 (SBP-13, T7) 
 during frost (T8). Steps 2-3 wait for a live thaw / rain; step 4 for owner consent.
 Rain window: keep 60 min (owner). Phase 2: steps 5-7 done (lock = named originator OR timer > 0;
 device_lock with 30 s debounce) and step 8 (tests) done. Phase 2 complete: deployable. Phase 3:
-step 9 done except the owner's confirmation of the `[ASSUMED]` slat facts; Close done except the
+step 9 done (slat facts confirmed by the owner, T9-T12); Close done except the
 T rows for steps 2-4 and the plan deletion. Open: steps 2-4 (live thaw, rain during frost, HA
-tilt test with consent), step 9 confirmations; then delete this plan.
+tilt test with consent); then delete this plan.
 Each step needs explicit approval (root CLAUDE rules 2-5).
 2026-12-01: Overkiz integration switched from mDNS to IP (owner); judge only on dropouts after
 20:32 (History H3).

@@ -13,3 +13,7 @@ Each row is cited by a fact in this folder. Numbers are never reused, rows never
 | T6 | 2026-11 | owner watching the HA lock timer sensors on days with no lock | timer `0` on both drives | OBSERVED |
 | T7 | 2026-12 | owner watching the HA lock sensors over every lock seen on this unit (rain, user, frost); values refresh only after a forced report (stop command) | every lock: the timer jumps to `7680` and holds while the cause lasts; when the cause ends it drops to 900 and counts down; the lock lifts at 0 | OBSERVED |
 | T8 | 2026-12 | owner moving the slats from the Somfy TaHoma app while the frost lock held (timer 7680) | the slats moved | OBSERVED |
+| T9 | 2026-12 | owner, from operating the drives (physical stops; the automation was built on it) | slats turn one way only, flat → vertical → 122°; nothing past 122° | CONFIRMED |
+| T10 | 2026-12 | owner listening to the drives while they move | barely moves for small steps near flat; slight overshoot above vertical | OBSERVED |
+| T11 | 2026-12 | owner, slat dimensions and tilt scale of the installed roof | slats 22 × 3 cm, pivot axes 20 cm apart (overlap); tilt 0 = flat, 100 = 122° | OBSERVED |
+| T12 | 2026-12 | owner watching HA over rain events (lock sensors refreshed by the watchdog stop) | wired rain sensor (Somfy RTS, one-way) closes the slats to tilt 0; the forced report shows the rain lock but the old position, which updates only when the timer drops to the 900 s countdown | OBSERVED |

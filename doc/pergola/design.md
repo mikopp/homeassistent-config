@@ -113,6 +113,7 @@ plus `to: device` held 30 s for rule 1a), `binary_sensor.pergola_sun_shining`,
     "unlocked".
   - `rain` comes from the drives' own rain sensor.
   - Rests on: (device SBP-1), (device SBP-13), (device SBP-24).
+  - The slat position reported during a rain lock is stale until the countdown (device SBP-26).
 - Every lock ends with a 900 s countdown, then unlocked (device SBP-13). The drives do not push
   lock changes; HA learns them only when a command forces a state report (device SBP-25). Two
   mechanisms:
@@ -178,7 +179,7 @@ Baselines are the helper values; the physical slat is in the device README Ident
 
 | Name | Source | Value at baseline |
 |---|---|---|
-| `w` slat width | `input_number.pergola_slat_width` | 22 cm (usable blocking width 20 cm) |
+| `w` slat width | `input_number.pergola_slat_width` | 22 cm |
 | `d` pivot spacing | `input_number.pergola_slat_pivot_spacing` | 20 cm (centre to centre) |
 | `t` slat thickness | `input_number.pergola_slat_thickness` | 3 cm |
 | `max_tilt` | `input_number.pergola_max_tilt_angle` | 122° |
@@ -473,8 +474,5 @@ delay_on 1 min, delay_off 5 min
 - **Rain window at a lock exit** (owner decision: accepted): `script.pergola_exit_to_normal`
   sees only the last 60 min of rain, and snow may register only once it melts. Rain earlier in a
   long frost / device lock skips the drain.
-- **Slat facts are `[ASSUMED]`**: the tilt scale end points, the one-way travel to 122° and the
-  non-linear response (device SBP-10, SBP-27, SBP-28) have no test row yet; PG-1, PG-3.1 and
-  PG-4.6 rest on them. Owner confirmation: `plans/pergola-device-lock.md` step 9.
 - **Does the frost lock block HA moves?** Unknown (device SBP-3); `device_lock` sends nothing, so
   the package does not depend on the answer. Test: `plans/pergola-device-lock.md` step 4.

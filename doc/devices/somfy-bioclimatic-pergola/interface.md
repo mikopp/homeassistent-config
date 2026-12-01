@@ -64,11 +64,12 @@ How the drives are reached and what they answer. What a drive does with a state 
 | SBP-7 | `core:PriorityLockTimerState` | int, s | 0 = no lock [T6]; `7680` held while a lock's cause lasts (SBP-12), then a 900 s countdown to 0 (SBP-13) | r | [T1] [T2] [T4] [T6] [T7] |
 | SBP-8 | `io:PriorityLockLevelState` | string enum | `humanProtection`, `environmentProtection`, `userLevel1`, `userLevel2`, `comfortLevel1` … `comfortLevel4`; order and meaning SBP-11; `comfortLevel1` during every lock read on this unit so far | r, no HA entity | [PYO] [KLF] [T1] [T4] |
 | SBP-9 | `core:CommandLockLevelsState` | list | gateway-side locks set via `addLockLevel` (SBP-16); `[]` during the drive's own locks | r, no HA entity | [PYO] [T1] [T4] [T5] |
-| SBP-10 | `core:SlatsOrientationState` | int, % | HA tilt = 100 − value (26 ↔ tilt 74 = slats 90°) [T1]; tilt 0 = slats flat (closed), 100 = 122° stop (SBP-27) [ASSUMED] | r | [T1] [T5] |
+| SBP-10 | `core:SlatsOrientationState` | int, % | HA tilt = 100 − value (26 ↔ tilt 74 = slats 90°) [T1]; tilt 0 = slats flat (closed), 100 = 122° stop (SBP-27) [T11] | r | [T1] [T5] [T11] |
 
-- **SBP-26** **The slat position reported while locked is not the last commanded one:** the
-  drive's own protection moves the slats (both drives reported a new tilt during the frost lock
-  with no command sent [T3]). Treat it as unreliable while a lock holds [ASSUMED].
+- **SBP-26** **The slat position reported while locked is unreliable:** the drive's own
+  protection moves the slats (both drives reported a new tilt during the frost lock with no
+  command sent [T3]); after a rain sensor close the report keeps the old position until the lock
+  enters its 900 s countdown [T12].
 
 ## Unusable on this unit
 
