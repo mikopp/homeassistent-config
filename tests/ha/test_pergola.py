@@ -1015,6 +1015,42 @@ async def _cover_lock(env: _Env, check: Check) -> None:
           tilt_calls=_move(env))
 
 
+async def _lock_start_timer_first(env: _Env, check: Check) -> None:
+    """A lock whose timer is seen just before its originator (the report's two state changes
+    arrive one by one) keeps the existing flows: from sun tracking a user lock goes straight to
+    user_override, and a user lock during the drain neither stops it nor leaves rain_stopped
+    (the 30 s device_lock debounce, PG-2.2 rule 1a)."""
+    env.clear()
+    await env.seed({_TIMER["links"]: "7680"})
+    check("timer first: no device_lock yet", state="sun_automatik_cooling", tilt_calls=[])
+    await env.seed({_ORIGIN["links"]: "user"})
+    check("originator arrives → user_override", state="user_override", tilt_calls=[])
+    await env.hold(31)
+    check("31 s later: still user_override", state="user_override", tilt_calls=[])
+    await env.seed({_TIMER["links"]: "900"})
+    await env.seed({_ORIGIN["links"]: "unknown", _TIMER["links"]: "0"})
+    check("user lock clears (dry) → exit_to_normal", state="sun_automatik_cooling")
+    # The drain (as _rain_rate): a user lock starts during it, timer first.
+    await env.seed({_RAIN_RATE: ("2.5", {"unit_of_measurement": "mm/h"})})
+    await env.seed({_RAIN_RATE: ("0", {"unit_of_measurement": "mm/h"})})
+    check("rain ends → drain", state="rain_stopped", step=1)
+    await env.seed({_TIMER["rechts"]: "7680"})
+    await env.seed({_ORIGIN["rechts"]: "user"})
+    await env.hold(31)
+    check("user lock during the drain: drain goes on", state="rain_stopped", step=3,
+          tilt_calls=["state_manager: tilt=18"])
+    await env.seed({_TIMER["rechts"]: "900"})
+    await env.seed({_ORIGIN["rechts"]: "unknown", _TIMER["rechts"]: "0"})
+    await _far(env)
+    env.clear()
+    # Sub-second offsets from the earlier settle delays: check either side of the 5 min.
+    await env.hold(297)
+    check("drain: 15° held about 5 min", state="rain_stopped", step=3, tilt_calls=[])
+    await env.hold(3)
+    check("drain: 5 min → evaluate", state="sun_automatik_cooling", step=0,
+          tilt_calls=_move(env))
+
+
 async def _user_override(env: _Env, check: Check) -> None:
     """User lock from sun tracking → user_override, which rain cannot take over (guard on the
     user lock); the lock clears while it still rains → the state manager's rain entry (rule 2,
@@ -1066,6 +1102,7 @@ PROTECTED = {
     "rain_rate": _rain_rate,
     "cover_rain_lock_then_user": _cover_lock,
     "user_override": _user_override,
+    "lock_start_timer_first": _lock_start_timer_first,
     "master_switch": _master_switch,
 }
 
@@ -1124,7 +1161,7 @@ async def test_pv_power_wrapper(pergola_env: _Env) -> None:
     assert not failures, f"{len(failures)} PV check(s) failed:\n" + "\n".join(failures)
 
 
-# ── sensor.pergola_lock: timers decide "locked", originators "why" (device SBP-1) ──────
+# ── sensor.pergola_lock: named originator OR timer > 0 = locked (device SBP-1) ────────
 # (timer links, timer rechts, originator links, originator rechts) → state. Literal anchors.
 _LOCK_CASES = [
     ("unknown", "unknown", "unknown", "unknown", "none"),  # production "no lock"
@@ -1136,8 +1173,8 @@ _LOCK_CASES = [
     ("300", "unknown", "user", "unknown", "user"),
     ("unknown", "900", "unknown", "rain", "rain"),
     ("900", "300", "rain", "user", "user"),  # user before rain (PG-2.2 rule 2 guard)
-    ("unknown", "unknown", "rain", "user", "none"),  # stale originator, no timer: unlocked
-    ("0", "0", "rain", "unknown", "none"),
+    ("unknown", "unknown", "rain", "user", "user"),  # a named originator alone locks
+    ("0", "0", "rain", "unknown", "rain"),  # (the original originator rule)
     ("unavailable", "7680", "unknown", "unknown", "unavailable"),  # dropout: no answer
     ("7680", "unavailable", "unknown", "unknown", "unavailable"),
     ("0", "0", "unavailable", "unknown", "unavailable"),
@@ -1157,6 +1194,21 @@ async def test_lock_sensor(pergola_env: _Env) -> None:
                         _ORIGIN["links"]: o_l, _ORIGIN["rechts"]: o_r})
         if (got := env.state("lock")) != want:
             failures.append(f"timers {t_l}/{t_r}, originators {o_l}/{o_r}: {got!r}, want {want!r}")
+    # A lock keeps its rain / user source until it lifts: the originators reset one report
+    # before the timers reach 0 (the two state changes arrive one by one).
+    for source in ("rain", "user"):
+        steps = [({_TIMER["links"]: "0", _TIMER["rechts"]: "0", _ORIGIN["links"]: "unknown",
+                   _ORIGIN["rechts"]: "unknown"}, "none"),
+                 ({_ORIGIN["links"]: source, _ORIGIN["rechts"]: source,
+                   _TIMER["links"]: "7680", _TIMER["rechts"]: "7680"}, source),
+                 ({_TIMER["links"]: "900", _TIMER["rechts"]: "900"}, source),
+                 ({_ORIGIN["links"]: "unknown", _ORIGIN["rechts"]: "unknown"}, source),
+                 ({_TIMER["links"]: "0", _TIMER["rechts"]: "0"}, "none"),
+                 ({_TIMER["links"]: "7680", _TIMER["rechts"]: "7680"}, "device")]
+        for i, (seed, want) in enumerate(steps):
+            await env.seed(seed)
+            if (got := env.state("lock")) != want:
+                failures.append(f"{source} lock course step {i}: {got!r}, want {want!r}")
     assert not failures, f"{len(failures)} lock case(s) failed:\n" + "\n".join(failures)
 
 

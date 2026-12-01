@@ -239,14 +239,25 @@ current state, `last_changed` / `last_updated` / `last_reported`, and automation
 ### Phase 2: implement
 5. [DONE] `sensor.pergola_lock` (state-based template) + group + card; test
    `test_lock_sensor` (15 cases, mutation-checked, 20× stable).
-6. [TODO] State manager:
+6. [DONE] State manager (as built; owner, 2026-12-01: keep every existing scenario as it was):
+   - lock = named originator OR timer > 0 (owner): the original originator rule is a subset,
+     the timer adds the frost lock; `sensor.pergola_lock` keeps a rain / user source until the
+     lock lifts (originator and timer arrive as two state changes);
+   - device_lock is entered only after `device` held 30 s (timer can arrive just before the
+     originator at a rain / user start; without it a user lock during the drain broke it);
+   - one trigger on `sensor.pergola_lock` (plus `to: device` for 30 s) instead of the timer
+     triggers: the lock rules read the sensor, so they re-run on its change;
+   - frost exit: unlocked → exit_to_normal; still locked → hand over to the lock's state;
+   - tests: original rain / user scenario unchanged and green; new `lock_start_timer_first`
+     (timer-first starts keep the old flows), lock-course check; mutation-checked, 20× stable.
+   Planned as:
    - add the `device_lock` rule;
    - make the rain / user_override / frost exits timer-based;
    - add the timer triggers;
    - hold on `unavailable`;
    - add `device_lock` to every protected-state list (state manager guard, not_enough_sun entry,
      cover response).
-7. [TODO] `input_select.pergola_automation_state`: add the option `device_lock`; update the
+7. [DONE] `input_select.pergola_automation_state`: add the option `device_lock`; update the
    comment's state list.
 8. [TODO] Tests (`tests/ha/test_pergola.py`, seeds `_TIMER` already exist):
    - frost lock (`unknown` + 7680) → `device_lock`, no cover call;
@@ -312,7 +323,8 @@ Phase 0 done (device SBP-21 … SBP-23; command budget ≤ 10 per 5 min, invaria
 Phase 1: history read (other agent, section History) settled nothing; owner answers settled
 step 1 (timer 0 = no lock, T6), the lock course 7680 → 900 → 0 (SBP-13, T7) and manual app moves
 during frost (T8). Steps 2-3 wait for a live thaw / rain; step 4 for owner consent.
-Rain window: keep 60 min (owner). Phase 2 started (owner, 2026-12-01): step 5 done; next step 6.
+Rain window: keep 60 min (owner). Phase 2: steps 5-7 done (lock = named originator OR timer > 0;
+device_lock with 30 s debounce). Next: step 8 (device_lock tests). Do not deploy before step 8.
 Each step needs explicit approval (root CLAUDE rules 2-5).
 2026-12-01: Overkiz integration switched from mDNS to IP (owner); judge only on dropouts after
 20:32 (History H3).

@@ -51,9 +51,10 @@ input_select:
   # not_enough_sun automations (plus the user, to break a deadlock).
   # States in priority order (highest first); option order below is not priority:
   #   frost              — outdoor temp < 2.5 °C; no movement
-  #   rain               — rain active (weather station or cover lock); no movement
+  #   device_lock        — drive lock with no rain / user source (drive frost lock); no movement
+  #   rain               — rain active (weather station or drive rain lock); no movement
   #   rain_stopped       — rain just ended; post-rain drain script running
-  #   user_override      — cover(s) locked by user; no movement
+  #   user_override      — drive(s) locked by the user; no movement
   #   sun_down           — PV = 0 AND solar_radiation = 0 (night); no movement
   #   no_sun_behind_house — sun below horizon, low elevation, or outside azimuth window; 90°
   #   not_enough_sun     — pergola_sun_shining off; 90° only if > 30° away
@@ -67,6 +68,7 @@ input_select:
     options:
       - no_sun_behind_house
       - frost
+      - device_lock
       - rain
       - rain_stopped
       - user_override
@@ -462,10 +464,12 @@ template:
         icon: mdi:water-sync
 
       # ── Lock ──────────────────────────────────────────────────────────────────────
-      # Somfy priority lock of the roof: none / user / rain / device. The timers decide
-      # whether it is locked (either > 0; `unknown` = no lock), the originators only why;
-      # a lock with any other originator (`unknown` = frost) is `device`. The state manager
-      # and the card read only this. → doc/pergola/design.md#PG-2.4, (device SBP-1)
+      # Somfy priority lock of the roof: none / user / rain / device. Locked = either
+      # originator names a source (the original rule) OR either timer > 0 (adds the
+      # unnamed frost lock: originator `unknown`, timer 7680). The originators say why; a
+      # lock with no rain / user source is `device`, and a lock keeps its rain / user
+      # source until it lifts. The state manager and the card read only
+      # this. → doc/pergola/design.md#PG-2.4, (device SBP-1)
       - name: "Pergola Lock"
         unique_id: pergola_lock
         default_entity_id: sensor.pergola_lock
@@ -481,15 +485,21 @@ template:
                            states('sensor.dach_rechts_priority_lock_timer')] %}
           {% set origins = [states('sensor.dach_links_priority_lock_originator'),
                             states('sensor.dach_rechts_priority_lock_originator')] %}
-          {% set locked = timers | reject('eq', 'unknown') | map('int') | select('gt', 0)
-                          | list | count > 0 %}
+          {% set named = origins | reject('in', ['unknown', 'none']) | list | count > 0 %}
+          {% set locked = named
+                          or timers | reject('eq', 'unknown') | map('int') | select('gt', 0)
+                             | list | count > 0 %}
           {# user before rain: the state manager's rain rule yields to a user lock (PG-2.2) #}
+          {# both originators reset while a timer still runs: the report's two state changes
+             arrive one by one, so keep the lock's source until it lifts (no false device) #}
           {% if not locked %}
             none
           {% elif 'user' in origins %}
             user
           {% elif 'rain' in origins %}
             rain
+          {% elif not named and this.state in ['rain', 'user'] %}
+            {{ this.state }}
           {% else %}
             device
           {% endif %}
@@ -685,19 +695,21 @@ automation:
     mode: single
 
   # ── Pergola State Manager ──────────────────────────────────────────────────────────
-  # Evaluates rules 1–4 inline (frost → rain → rain_stopped → user_override) and
-  # delegates rules 5–9 (sun_down … cooling) to script.pergola_evaluate_state.
-  # First matching choose branch wins; the protected-state guard keeps frost, rain,
-  # rain_stopped and user_override until their own exit rule fires.
-  # → doc/pergola/design.md#PG-2.2, triggers #PG-2.3
+  # Evaluates rules 1–4 inline (frost → device_lock → rain → rain_stopped → user_override)
+  # and delegates rules 5–9 (sun_down … cooling) to script.pergola_evaluate_state.
+  # First matching choose branch wins; the protected-state guard keeps frost, device_lock,
+  # rain, rain_stopped and user_override until their own exit rule fires. Lock decisions
+  # read only sensor.pergola_lock; while it is unavailable no lock rule matches, so a
+  # protected state holds. → doc/pergola/design.md#PG-2.2, triggers #PG-2.3
   - id: 'pergola_state_manager'
     alias: 'Pergola State Manager'
 
     description: >
-      Evaluates rules 1–4 (frost, rain, rain_stopped, user_override) directly and
-      delegates rules 5–9 to script.pergola_evaluate_state. Triggers on all inputs
-      that can cause a state transition; the choose block determines what (if anything)
-      to do on each trigger.
+      Evaluates rules 1–4 (frost, device_lock, rain, rain_stopped, user_override) directly
+      and delegates rules 5–9 to script.pergola_evaluate_state. Lock rules read
+      sensor.pergola_lock (timer-based); an unavailable lock sensor holds the state.
+      Triggers on all inputs that can cause a state transition; the choose block
+      determines what (if anything) to do on each trigger.
     triggers:
       # Frost entry: fires on the threshold crossing (2.5 °C) so we react immediately;
       # the id is informational only — the branch condition below is value-based so
@@ -716,12 +728,15 @@ automation:
       # Rain rule: re-evaluate when weather station rain rate changes
       - trigger: state
         entity_id: sensor.wheatherstation_rain_rate
-      # Rain + user_override rules: re-evaluate when a lock originator changes
-      # (seen only after a forced state report, #PG-2.4)
+      # Lock rules: re-evaluate when the lock changes (timers / originators, seen only after
+      # a forced state report, #PG-2.4). Re-evaluates only; sends no cover command.
       - trigger: state
-        entity_id: sensor.dach_links_priority_lock_originator
+        entity_id: sensor.pergola_lock
+      # device_lock entry once `device` has held 30 s (see the rule 1a comment)
       - trigger: state
-        entity_id: sensor.dach_rechts_priority_lock_originator
+        entity_id: sensor.pergola_lock
+        to: device
+        for: "00:00:30"
       # not_enough_sun boundary: re-evaluate when sun shining binary changes
       - trigger: state
         entity_id: binary_sensor.pergola_sun_shining
@@ -774,31 +789,90 @@ automation:
           # ── RULE 1 EXIT: FROST CLEAR ───────────────────────────────────────────────
           # Above 3.0 °C (hardcoded, 0.5 °C hysteresis), value-based like the entry.
           # float(0): unknown sensor = cold, stay in frost until the temperature is known.
-          # Exit via script.pergola_exit_to_normal (drain if hourly rain > 0, else rules 5–9).
+          # Unlocked: script.pergola_exit_to_normal (drain if hourly rain > 0, else rules
+          # 5–9). Still locked (the drive's frost lock outlasts the station's): hand over to
+          # the lock's own state, which waits for the timers; `device` only once settled
+          # (30 s, rule 1a). Lock unavailable: hold frost.
           - conditions:
               - condition: template
                 value_template: >
+                  {% set lock = states('sensor.pergola_lock') %}
                   {{ states('sensor.wheatherstation_outdoor_temperature') | float(0) > 3.0
-                     and states('input_select.pergola_automation_state') == 'frost' }}
+                     and states('input_select.pergola_automation_state') == 'frost'
+                     and (lock in ['none', 'rain', 'user']
+                          or (lock == 'device'
+                              and now() - states.sensor.pergola_lock.last_changed
+                                  >= timedelta(seconds=30))) }}
+            sequence:
+              - choose:
+                  - conditions:
+                      - condition: state
+                        entity_id: sensor.pergola_lock
+                        state: none
+                    sequence:
+                      - action: script.turn_on
+                        target:
+                          entity_id: script.pergola_exit_to_normal
+                default:
+                  # Lock name → state: device → device_lock, rain → rain, user → user_override.
+                  - action: input_select.select_option
+                    target:
+                      entity_id: input_select.pergola_automation_state
+                    data:
+                      option: >
+                        {% set lock = states('sensor.pergola_lock') %}
+                        {{ 'rain' if lock == 'rain'
+                           else ('user_override' if lock == 'user' else 'device_lock') }}
+
+          # ── RULE 1a ENTRY: DEVICE LOCK ─────────────────────────────────────────────
+          # A drive lock with no rain / user source (today: the installer's frost lock):
+          # stop the drain (a locked drive does not move), set device_lock. Never overrides
+          # frost; skipped when already in device_lock. Only after `device` held 30 s: at a
+          # rain / user lock start the timer can arrive just before the originator, and that
+          # instant must not break the existing rain / user flows. → #PG-2.2, (device SBP-1)
+          - conditions:
+              - condition: template
+                value_template: >
+                  {{ states('sensor.pergola_lock') == 'device'
+                     and now() - states.sensor.pergola_lock.last_changed >= timedelta(seconds=30)
+                     and states('input_select.pergola_automation_state') not in ['frost', 'device_lock'] }}
+            sequence:
+              - action: script.turn_off
+                target:
+                  entity_id: script.pergola_post_rain_recovery
+              - action: input_select.select_option
+                target:
+                  entity_id: input_select.pergola_automation_state
+                data:
+                  option: device_lock
+
+          # ── RULE 1a EXIT: DEVICE LOCK CLEAR ────────────────────────────────────────
+          # Both timers 0: same exit as frost clear, script.pergola_exit_to_normal. A lock
+          # that turns into rain / user is taken over by those rules below.
+          - conditions:
+              - condition: template
+                value_template: >
+                  {{ states('input_select.pergola_automation_state') == 'device_lock'
+                     and states('sensor.pergola_lock') == 'none' }}
             sequence:
               - action: script.turn_on
                 target:
                   entity_id: script.pergola_exit_to_normal
 
           # ── RULE 2 ENTRY: RAIN ─────────────────────────────────────────────────────
-          # Rain: weather-station rain_rate > 0 (slower) OR either cover rain sensor locked
-          # (originator = rain, faster). Preempts rain_stopped (stops the drain), never frost.
-          # Skipped when already in rain, and while either originator is 'user': otherwise
-          # user_override ↔ rain would loop.
+          # Rain: weather-station rain_rate > 0 (slower) OR the drives' rain lock (faster).
+          # Preempts rain_stopped (stops the drain), never frost; from device_lock only when
+          # the drive itself names rain. Skipped when already in rain, and during a user lock:
+          # otherwise user_override ↔ rain would loop.
           - conditions:
               - condition: template
                 value_template: >
-                  {{ (states('sensor.wheatherstation_rain_rate') | float(0) > 0
-                      or states('sensor.dach_links_priority_lock_originator') == 'rain'
-                      or states('sensor.dach_rechts_priority_lock_originator') == 'rain')
-                     and states('sensor.dach_links_priority_lock_originator') != 'user'
-                     and states('sensor.dach_rechts_priority_lock_originator') != 'user'
-                     and states('input_select.pergola_automation_state') not in ['frost', 'rain'] }}
+                  {% set lock = states('sensor.pergola_lock') %}
+                  {% set s = states('input_select.pergola_automation_state') %}
+                  {{ (states('sensor.wheatherstation_rain_rate') | float(0) > 0 or lock == 'rain')
+                     and lock != 'user'
+                     and s not in ['frost', 'rain']
+                     and (s != 'device_lock' or lock == 'rain') }}
             sequence:
               # Stop any in-progress recovery — rain has (re)started
               - action: script.turn_off
@@ -811,15 +885,14 @@ automation:
                   option: rain
 
           # ── RULE 2 EXIT / RULE 3 ENTRY: RAIN STOPPED ──────────────────────────────
-          # All rain indicators off: rain_rate = 0 AND both originators 'unknown' (Somfy
+          # All rain indicators off: rain_rate = 0 AND unlocked (both timers 0, the drives'
           # countdown done). Water may have pooled: set rain_stopped, start the drain.
           - conditions:
               - condition: template
                 value_template: >
                   {{ states('input_select.pergola_automation_state') == 'rain'
                      and states('sensor.wheatherstation_rain_rate') | float(0) == 0
-                     and states('sensor.dach_links_priority_lock_originator') == 'unknown'
-                     and states('sensor.dach_rechts_priority_lock_originator') == 'unknown' }}
+                     and states('sensor.pergola_lock') == 'none' }}
             sequence:
               - action: input_select.select_option
                 target:
@@ -831,15 +904,14 @@ automation:
                   entity_id: script.pergola_post_rain_recovery
 
           # ── RULE 2 → USER OVERRIDE: User overrides while in rain state ──────────────
-          # User operated a cover during rain (originator = user): respect it, go to
+          # User operated a cover during rain (lock = user): respect it, go to
           # user_override. When that lock clears, rain entry (listed first) wins in the same
           # run if it is still raining; otherwise the user-override exit runs.
           - conditions:
               - condition: template
                 value_template: >
                   {{ states('input_select.pergola_automation_state') == 'rain'
-                     and (states('sensor.dach_links_priority_lock_originator') == 'user'
-                          or states('sensor.dach_rechts_priority_lock_originator') == 'user') }}
+                     and states('sensor.pergola_lock') == 'user' }}
             sequence:
               - action: script.turn_off
                 target:
@@ -851,13 +923,12 @@ automation:
                   option: user_override
 
           # ── RULE 4 ENTRY: USER OVERRIDE ───────────────────────────────────────────
-          # A cover's originator = 'user'. Never overrides frost, rain or rain_stopped;
-          # skipped when already in user_override.
+          # Lock = user. Never overrides frost, rain or rain_stopped; takes over a
+          # device_lock whose source became the user; skipped when already in user_override.
           - conditions:
               - condition: template
                 value_template: >
-                  {{ (states('sensor.dach_links_priority_lock_originator') == 'user'
-                      or states('sensor.dach_rechts_priority_lock_originator') == 'user')
+                  {{ states('sensor.pergola_lock') == 'user'
                      and states('input_select.pergola_automation_state') not in
                      ['frost', 'rain', 'rain_stopped', 'user_override'] }}
             sequence:
@@ -868,14 +939,13 @@ automation:
                   option: user_override
 
           # ── RULE 4 EXIT: USER OVERRIDE CLEAR ─────────────────────────────────────
-          # Both originators back to 'unknown'. Same exit as frost clear:
+          # Unlocked (both timers 0). Same exit as frost clear:
           # script.pergola_exit_to_normal (drain if hourly rain > 0, else rules 5–9).
           - conditions:
               - condition: template
                 value_template: >
                   {{ states('input_select.pergola_automation_state') == 'user_override'
-                     and states('sensor.dach_links_priority_lock_originator') == 'unknown'
-                     and states('sensor.dach_rechts_priority_lock_originator') == 'unknown' }}
+                     and states('sensor.pergola_lock') == 'none' }}
             sequence:
               - action: script.turn_on
                 target:
@@ -889,7 +959,7 @@ automation:
               - condition: template
                 value_template: >
                   {{ states('input_select.pergola_automation_state') in
-                     ['frost', 'rain', 'rain_stopped', 'user_override'] }}
+                     ['frost', 'device_lock', 'rain', 'rain_stopped', 'user_override'] }}
             sequence: []
 
         # ── DEFAULT: delegate to evaluate_state (rules 5–9) ───────────────────────
@@ -920,7 +990,8 @@ automation:
       - condition: template
         value_template: >
           {{ states('input_select.pergola_automation_state') not in
-             ['frost', 'rain', 'rain_stopped', 'user_override', 'sun_down', 'no_sun_behind_house'] }}
+             ['frost', 'device_lock', 'rain', 'rain_stopped', 'user_override', 'sun_down',
+              'no_sun_behind_house'] }}
     actions:
       - action: input_select.select_option
         target:
@@ -991,13 +1062,15 @@ automation:
     conditions: []
     actions:
       - choose:
-          # ── Safety / protected states: frost, rain, rain_stopped, user_override, sun_down ──
+          # ── Protected states and sun_down: frost, device_lock, rain, rain_stopped, ──
+          # ── user_override, sun_down ──
           # Covers must not move in these states: explicit no-op branch.
           - conditions:
               - condition: template
                 value_template: >
                   {{ states('input_select.pergola_automation_state') in
-                     ['frost', 'rain', 'rain_stopped', 'user_override', 'sun_down'] }}
+                     ['frost', 'device_lock', 'rain', 'rain_stopped', 'user_override',
+                      'sun_down'] }}
             sequence: []
 
           # ── No sun behind house ───────────────────────────────────────────────────
@@ -1125,15 +1198,16 @@ automation:
 script:
 
   # ── Pergola Exit to Normal ───────────────────────────────────────────────────────
-  # Shared frost-clear / user_override-clear exit: hourly rain > 0 (rain fell while the
-  # covers were inactive) → rain_stopped + drain; else script.pergola_evaluate_state.
+  # Shared exit of every non-rain lock state (frost, device_lock, user_override): hourly
+  # rain > 0 (rain fell while the covers were inactive) → rain_stopped + drain; else
+  # script.pergola_evaluate_state. → doc/pergola/design.md#PG-2.2
   pergola_exit_to_normal:
-    alias: "Pergola: Exit to Normal (post-frost / post-override)"
+    alias: "Pergola: Exit to Normal (post-frost / post-lock / post-override)"
 
     description: >
-      Shared handler for frost-clear and user_override-clear transitions. Checks
-      hourly rain and either enters rain_stopped + starts drain, or calls
-      script.pergola_evaluate_state to return to normal sun-based operation.
+      Shared handler for the frost-clear, device_lock-clear and user_override-clear
+      transitions. Checks hourly rain and either enters rain_stopped + starts drain, or
+      calls script.pergola_evaluate_state to return to normal sun-based operation.
     sequence:
       - choose:
           - conditions:
@@ -1309,10 +1383,10 @@ script:
   # ── Pergola Post-Rain Recovery ───────────────────────────────────────────────────
   # Step-drain after rain (8° → 15°) to shed water pooled on the flat slats, then
   # script.pergola_evaluate_state leaves rain_stopped. Started on entry to rain_stopped:
-  # rain exit, frost/override exit with hourly rain > 0 (via exit_to_normal), HA start
-  # while rain_stopped. No deadband (draining must complete); the master switch still
-  # applies. mode: restart re-drains from the start (safe); frost/rain entry stops it
-  # with script.turn_off. → doc/pergola/design.md#PG-6.1
+  # rain exit, frost/device_lock/override exit with hourly rain > 0 (via exit_to_normal),
+  # HA start while rain_stopped. No deadband (draining must complete); the master switch
+  # still applies. mode: restart re-drains from the start (safe); frost/device_lock/rain
+  # entry stops it with script.turn_off. → doc/pergola/design.md#PG-6.1
   pergola_post_rain_recovery:
     alias: "Pergola: Post-Rain Recovery"
 
@@ -1400,8 +1474,8 @@ script:
                 state: rain_stopped
 
       # ── Exit: re-evaluate state, leaving rain_stopped ──────────────────────────────
-      # Rules 1–4 cannot apply here (frost/rain entry would have stopped this script;
-      # user_override cannot start from rain_stopped), so evaluate rules 5–9 directly.
+      # Rules 1–4 cannot apply here (frost/device_lock/rain entry would have stopped this
+      # script; user_override cannot start from rain_stopped), so evaluate rules 5–9 directly.
       # Must be called explicitly: no input changed, so the state manager would not fire.
       - action: script.turn_on
         target:

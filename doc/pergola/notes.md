@@ -28,9 +28,11 @@ This note holds what you must not break.
   `input_*` entity IDs directly.
 - **State writers:** only those listed in `PG-2` (and on `input_select.pergola_automation_state`)
   write the state; a new writer is added to both.
-- **Protected states** (frost, rain, rain_stopped, user_override) leave only via their own exit
-  rule; only the recovery script leaves `rain_stopped` (frost/rain entry may abort it). Priority
-  order: `PG-2.2`.
+- **Protected states** (frost, device_lock, rain, rain_stopped, user_override) leave only via
+  their own exit rule; only the recovery script leaves `rain_stopped` (frost/device_lock/rain
+  entry may abort it). Every non-rain lock exit goes through `script.pergola_exit_to_normal`.
+  Lock rules read only `sensor.pergola_lock`; while it is unavailable no lock rule may match.
+  Priority order: `PG-2.2`.
 - **One cover mover.** `script.pergola_set_slat_angle` is the only place that converts slat
   angle → tilt and sends `cover.set_cover_tilt_position` (always both covers). Never inline the
   formula; `sensor.pergola_tilt_position` only mirrors it (`PG-4.6`).
