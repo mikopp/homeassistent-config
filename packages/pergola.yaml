@@ -461,6 +461,40 @@ template:
           {% endif %}
         icon: mdi:water-sync
 
+      # ── Lock ──────────────────────────────────────────────────────────────────────
+      # Somfy priority lock of the roof: none / user / rain / device. The timers decide
+      # whether it is locked (either > 0; `unknown` = no lock), the originators only why;
+      # a lock with any other originator (`unknown` = frost) is `device`. The state manager
+      # and the card read only this. → doc/pergola/design.md#PG-2.4, (device SBP-1)
+      - name: "Pergola Lock"
+        unique_id: pergola_lock
+        default_entity_id: sensor.pergola_lock
+        # `unavailable` (gateway dropout) is no answer: the sensor goes unavailable and the
+        # state manager holds its state; `unknown` is a valid "no lock" / "no source".
+        availability: >
+          {{ states('sensor.dach_links_priority_lock_timer') != 'unavailable'
+             and states('sensor.dach_rechts_priority_lock_timer') != 'unavailable'
+             and states('sensor.dach_links_priority_lock_originator') != 'unavailable'
+             and states('sensor.dach_rechts_priority_lock_originator') != 'unavailable' }}
+        state: >
+          {% set timers = [states('sensor.dach_links_priority_lock_timer'),
+                           states('sensor.dach_rechts_priority_lock_timer')] %}
+          {% set origins = [states('sensor.dach_links_priority_lock_originator'),
+                            states('sensor.dach_rechts_priority_lock_originator')] %}
+          {% set locked = timers | reject('eq', 'unknown') | map('int') | select('gt', 0)
+                          | list | count > 0 %}
+          {# user before rain: the state manager's rain rule yields to a user lock (PG-2.2) #}
+          {% if not locked %}
+            none
+          {% elif 'user' in origins %}
+            user
+          {% elif 'rain' in origins %}
+            rain
+          {% else %}
+            device
+          {% endif %}
+        icon: mdi:lock
+
 
     binary_sensor:
 
@@ -1391,6 +1425,7 @@ group:
       - input_boolean.pergola_cooling_optimized
       # ── State machine ─────────────────────────────────────────────────────────────
       - input_select.pergola_automation_state
+      - sensor.pergola_lock
       # ── User-configurable parameters ──────────────────────────────────────────────
       - input_number.pergola_pv_conversion_factor
       - input_number.pergola_shading_sensitivity

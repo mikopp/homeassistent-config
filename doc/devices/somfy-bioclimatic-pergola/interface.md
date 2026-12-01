@@ -61,7 +61,7 @@ How the drives are reached and what they answer. What a drive does with a state 
 | ID | Register / path | Decode (type, scale, unit) | Values / range | Access | Evidence |
 |---|---|---|---|---|---|
 | SBP-6 | `io:PriorityLockOriginatorState` | string enum | `rain`, `user`, `wind`, `temperature`, `timer`, `localUser`, `externalGateway`, `myself`, `SAAC`, `SFC`, `LSC`, `UPS`, `security` [PYO]; raw `unknown` (not in that list) for unnamed sources; omitted when unlocked [F564] | r | [PYO] [T1] |
-| SBP-7 | `core:PriorityLockTimerState` | int, s | 0 = no lock; counts down for finite locks (900 after rain); `7680` = unlimited (SBP-12) | r | [T1] [T2] [T4] |
+| SBP-7 | `core:PriorityLockTimerState` | int, s | 0 = no lock [T6]; `7680` held while a lock's cause lasts (SBP-12), then a 900 s countdown to 0 (SBP-13) | r | [T1] [T2] [T4] [T6] [T7] |
 | SBP-8 | `io:PriorityLockLevelState` | string enum | `humanProtection`, `environmentProtection`, `userLevel1`, `userLevel2`, `comfortLevel1` … `comfortLevel4`; order and meaning SBP-11; `comfortLevel1` during every lock read on this unit so far | r, no HA entity | [PYO] [KLF] [T1] [T4] |
 | SBP-9 | `core:CommandLockLevelsState` | list | gateway-side locks set via `addLockLevel` (SBP-16); `[]` during the drive's own locks | r, no HA entity | [PYO] [T1] [T4] [T5] |
 | SBP-10 | `core:SlatsOrientationState` | int, % | HA tilt = 100 − value (26 ↔ tilt 74 = slats 90°) | r | [T1] [T5] |

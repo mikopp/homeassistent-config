@@ -13,7 +13,7 @@ states are read: `interface.md`.
     happen on this unit [T1] [T4] [T5], and on other Somfy io drives as a frost "hardware lock"
     [F315].
   - So: `unknown` + timer > 0 = locked by a source the gateway cannot name. `unknown` + timer 0
-    or no value = no lock (OBSERVED).
+    or no value = no lock (OBSERVED). With no lock this unit reports timer `0` [T6].
   - When no lock is set, the gateway may leave the originator out entirely [F564].
 - **SBP-2** **Frost lock on this unit:**
   - originator `unknown`;
@@ -23,9 +23,12 @@ states are read: `interface.md`.
   - both drives identical [T1] [T2] [T5].
 
   Whether it clears by itself above the frost threshold: `## Open questions`.
-- **SBP-13** **A finite lock with an unnamed source** also happens. On 2026-11-29 both drives
-  showed originator `unknown`, timer 870 s (counting down, about 30 s into a 900 s lock) and
-  level `comfortLevel1` [T4]. This was before the frost lock started, and the source is unknown.
+- **SBP-13** **Every lock on this unit runs the same course: timer `7680`, held while the cause
+  lasts → 900 s countdown once the cause ends → 0, lock lifted** [T7]. Seen for rain, user and
+  frost locks. The drive is still locked during the countdown.
+  - The 870 s on 2026-11-29 (originator `unknown`, level `comfortLevel1`) was the countdown of
+    a lock that had ended about 30 s before. Its start was never seen, because the sensors
+    refresh only after a forced report [T4] [T7]. Its source is unknown.
 - **SBP-14** **The level does not identify the lock source.** Recorded lock snapshots:
 
   | Originator | Timer (s) | Level | Drive | Evidence |
@@ -70,9 +73,9 @@ states are read: `interface.md`.
   - seconds = raw × 30 + 30; raw 254 = 7650 s is the longest finite lock; raw 255 = unlimited
     [KLF] [KLFAPI];
   - the gateway reports raw 255 as `7680` (= 255 × 30 + 30), which is held while the lock is
-    active [T1] [T2], and also seen elsewhere [F259]. That the gateway decodes it this way is
-    inferred, not documented;
-  - the 900 s countdown after rain is raw 29.
+    active [T1] [T2] [T7], and also seen elsewhere [F259]. That the gateway decodes it this way
+    is inferred, not documented;
+  - the 900 s countdown that ends every lock (SBP-13) is raw 29.
 
 ## Setting, clearing and overriding locks
 
@@ -105,23 +108,25 @@ states are read: `interface.md`.
 - **SBP-3** **Frost protection (installer configuration):**
   - When the frost threshold is crossed with the slats closed, the drives move the slats to the
     frost position (installer: "70 %", slats at 90°).
-  - Manual operation still works.
+  - It blocks only the TaHoma app's automatic moves (scenarios, sensor rules) and the wired rain
+    sensor; manual commands from the app are sent at a different level and pass [INST]. On this
+    unit the app moved the slats during the frost lock [T8]. A maker of pergolas on Somfy io
+    drives says the opposite (frost position cannot be overruled by remote) [REN] (other
+    product); this unit wins.
+  - Whether a local API command (HA) passes is not known: `## Open questions`.
   - The frost lock outranks the rain lock, so the rain sensor does not lock the roof while it
     holds [INST].
   - Seen: after the cold night of 2026-12-01 the slats reported the 90° position at 03:20 with
     no command from HA [T3].
-  - A maker of pergolas on Somfy io drives says the opposite about manual operation: the frost
-    and snow positions cannot be overruled by remote [REN] (other product). The unit wins once
-    tested: `## Open questions`.
   - The frost and snow positions are set with the procedures `save_anti_frost_position` and
     `save_secured_against_snow_position` [T1].
 
 ## Open questions
 
 All tracked in `plans/pergola-device-lock.md`:
-- the frost lock clears by itself (timer 7680 → 0);
+- the frost lock clears by itself (timer 7680 → 900 → 0, SBP-13);
 - the level a rain lock and a user lock report on this unit (SBP-14);
-- whether HA's normal-priority commands are blocked by the frost lock, and with which failure
-  type (SBP-18);
-- frost vs rain priority and manual override (SBP-3 vs [REN]);
+- whether HA's local API commands are blocked by the frost lock, and with which failure type
+  (SBP-18);
+- frost vs rain priority (SBP-3, installer claim only);
 - what set the 2026-11-29 lock (SBP-13).

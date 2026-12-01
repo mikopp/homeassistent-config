@@ -40,7 +40,8 @@ Goal:
     `script.pergola_exit_to_normal`: hourly rain > 0 → `rain_stopped` + drain, else rules 5-9.
   The device_lock exit must not call `script.pergola_evaluate_state` directly. Its script
   description and comment ("post-frost / post-override") then name device_lock too.
-  Open point: `sensor.wheatherstation_hourly_rain` only covers the last 60 min, and snow may
+  Decided (owner, 2026-12-01): keep the 60-min window for all exits; the gap below is accepted.
+  Was open: `sensor.wheatherstation_hourly_rain` only covers the last 60 min, and snow may
   only register once it melts. A long device lock with rain or snow earlier would skip the drain.
   Same gap as the frost exit today; decide in step 6 whether to use a longer rain window
   (e.g. rain since the lock started) for all three exits. Data for the owner's decision
@@ -205,23 +206,28 @@ current state, `last_changed` / `last_updated` / `last_reported`, and automation
    - Settles the TaHoma command budget constraint above.
 
 ### Phase 1: settle the unit facts it rests on
-1. [TODO] Timer value without a lock: read `sensor.dach_*_priority_lock_timer` (ha-mcp, read-only)
+1. [DONE] Timer value without a lock: `0` (owner, device T6; SBP-1 / SBP-7 updated). The
+   sensor also takes `unknown` as no lock. Original: read `sensor.dach_*_priority_lock_timer` (ha-mcp, read-only)
    while no lock is set. Is it `unknown`, 0 or `unavailable`? Settles the unlocked definition
    (device SBP-7). History: not settleable. Past timer and originator values are not stored
    (H, sources), and the drives have been locked the whole time since 11-29. Read it live after
    the thaw.
 2. [TODO] Frost lock clears by itself: on the first day above the installer's threshold, watch
-   whether both timers drop from 7680 to 0. Owner observation plus ha-mcp read. Settles SBP-2
+   whether both timers drop from 7680 to 900, count down and reach 0 (every lock on this unit
+   ends that way, owner: device SBP-13, T7). Owner observation plus ha-mcp read. Settles SBP-2
    (UNPROVEN: `7680` = io "unlimited"; 7680 = 256 × 30 s). History (H1): 7680 held since
    12-01 02:40, never cleared, no thaw yet. The threshold is not a station-temperature crossing.
    When it clears, also record the station temperature.
-3. [TODO] Frost vs rain: if it rains while the frost lock holds, record the originator, timer and
+3. [TODO] Frost vs rain (manual part settled: the TaHoma app moves the slats during the frost
+   lock, device T8; the technician says the frost lock blocks only the app's automatic moves and
+   the wired rain sensor, SBP-3): if it rains while the frost lock holds, record the originator, timer and
    level (diagnostics download). Settles SBP-3 (installer claim vs [REN], UNPROVEN). Also
    download diagnostics during any rain lock and any remote "user" lock: settles SBP-14 on this
    unit (forum data says `comfortLevel1` for both). History (H2): no rain since 11-27, nothing
    during the 7680 lock. Past rain and user locks cannot be read (no timer or originator
    history), so the drive vs station rain timing needs a live rain event.
-4. [TODO] Is HA blocked by the frost lock? With the owner's consent, the owner sends one tilt
+4. [TODO] Is HA blocked by the frost lock? Still unknown: app commands go at a different level
+   than local API calls (technician, SBP-3). No consent given yet. With the owner's consent, the owner sends one tilt
    command from HA while the frost lock holds and records whether the slats move and what the
    lock states report; with DEBUG logging for `homeassistant.components.overkiz` / `pyoverkiz`
    the failure type names the blocking source. Settles SBP-18 / SBP-19 (UNPROVEN: the io level
@@ -231,7 +237,8 @@ current state, `last_changed` / `last_updated` / `last_reported`, and automation
    (`last_reported` about 27 s later), so stop commands reach the drives while the lock holds.
 
 ### Phase 2: implement
-5. [TODO] `sensor.pergola_lock` (state-based template) + group + card.
+5. [DONE] `sensor.pergola_lock` (state-based template) + group + card; test
+   `test_lock_sensor` (15 cases, mutation-checked, 20× stable).
 6. [TODO] State manager:
    - add the `device_lock` rule;
    - make the rain / user_override / frost exits timer-based;
@@ -301,18 +308,14 @@ current state, `last_changed` / `last_updated` / `last_reported`, and automation
     - delete this plan.
 
 ## Status
-PLAN ONLY, nothing implemented. Device doc `doc/devices/somfy-bioclimatic-pergola/` holds
-SBP-1 … SBP-20 (lock facts in `locks.md`, OBSERVED / DOC / forum-graded) on branch
-`pergola/frost-lock`; design option decided (separate `device_lock` state). Phase 0 done
-(SBP-21 … SBP-23); command budget approved (≤ 10 per 5 min, invariant in the note). Next: Phase 1 (other agent does the HA reads; waiting for its commit)
-(owner observations). Each step needs explicit approval (root CLAUDE rules 2-5).
-2026-12-01: Overkiz integration switched from mDNS to IP (owner); watch whether the
-`unavailable` dropouts stop (step 9, last candidate row).
-History read 2026-12-01 (section History, H1-H3):
-- recorded: the command baseline, the dropout statistics, the frost-lock timeline and the
-  rain-window data;
-- no step is settled by history, because the lock sensors keep no past values;
-- steps 1-3 still need live scenarios (thaw, rain).
+Phase 0 done (device SBP-21 … SBP-23; command budget ≤ 10 per 5 min, invariant in the note).
+Phase 1: history read (other agent, section History) settled nothing; owner answers settled
+step 1 (timer 0 = no lock, T6), the lock course 7680 → 900 → 0 (SBP-13, T7) and manual app moves
+during frost (T8). Steps 2-3 wait for a live thaw / rain; step 4 for owner consent.
+Rain window: keep 60 min (owner). Phase 2 started (owner, 2026-12-01): step 5 done; next step 6.
+Each step needs explicit approval (root CLAUDE rules 2-5).
+2026-12-01: Overkiz integration switched from mDNS to IP (owner); judge only on dropouts after
+20:32 (History H3).
 
 ## Knowledge homes touched
 `doc/devices/somfy-bioclimatic-pergola/` (facts, T rows), `doc/pergola/design.md` (state

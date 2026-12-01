@@ -34,7 +34,7 @@ Only the unit, independent of HA. Format and evidence tags: `.claude/rules/devic
 | FQF | forum | forum.somfy.fr question 3392537 (2024-08) and HA community "Overkiz API and Somfy API" page 82, post 1637 (2021-10) | "Execution queue is full on gateway … (soft limit: 10)"; 11th parallel command fails, passes after about 30 s | https://forum.somfy.fr/questions/3392537-overkiz-execution-queue-is-full-gateway-xxx-yyy-zzz-soft-limit-10/answers/8804042, https://community.home-assistant.io/t/overkiz-api-and-somfy-api/61448?page=82 |
 | F217 | forum | Somfy-TaHoma-Developer-Mode issue #217 (TaHoma Switch, firmware 2025.6.4-4 → 2026.1.3-4) | io devices stuck `available: false`; new io keys as a temporary fix | https://github.com/Somfy-Developer/Somfy-TaHoma-Developer-Mode/issues/217 |
 | F142094 | forum | home-assistant/core issue #142094 | A/M Manual blocks HA executions (`PRIORITY_LOCK__USER`), high-priority passes | https://github.com/home-assistant/core/issues/142094 |
-| INST | vendor | installer's oral statement to the owner, 2026-12, DE | frost protection behaviour (`behaviour.md` SBP-3) | none (oral) |
+| INST | vendor | installer's / technician's oral statements to the owner, 2026-12, DE | frost protection behaviour, what the frost lock blocks (`locks.md` SBP-3) | none (oral) |
 
 ## Files
 

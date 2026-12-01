@@ -89,6 +89,7 @@ _TEMPLATE_UIDS = {
     "tilt": ("sensor", "pergola_tilt_position"),
     "pv": ("sensor", "pergola_pv_power"),
     "step": ("sensor", "pergola_rain_recovery_step"),
+    "lock": ("sensor", "pergola_lock"),
     "shining": ("binary_sensor", "pergola_sun_shining"),
     "indicator": ("sensor", "heating_cooling_indicator"),
 }
@@ -1121,6 +1122,42 @@ async def test_pv_power_wrapper(pergola_env: _Env) -> None:
     if env.state("shining") == "unavailable":
         failures.append("MPPT back: sun shining still unavailable")
     assert not failures, f"{len(failures)} PV check(s) failed:\n" + "\n".join(failures)
+
+
+# ── sensor.pergola_lock: timers decide "locked", originators "why" (device SBP-1) ──────
+# (timer links, timer rechts, originator links, originator rechts) → state. Literal anchors.
+_LOCK_CASES = [
+    ("unknown", "unknown", "unknown", "unknown", "none"),  # production "no lock"
+    ("0", "0", "none", "none", "none"),  # the shared baseline's "no lock"
+    ("7680", "7680", "unknown", "unknown", "device"),  # frost lock (device SBP-2)
+    ("7680", "unknown", "unknown", "unknown", "device"),  # links timer alone
+    ("unknown", "870", "unknown", "unknown", "device"),  # rechts timer alone (SBP-13)
+    ("870", "0", "wind", "unknown", "device"),  # any other named source
+    ("300", "unknown", "user", "unknown", "user"),
+    ("unknown", "900", "unknown", "rain", "rain"),
+    ("900", "300", "rain", "user", "user"),  # user before rain (PG-2.2 rule 2 guard)
+    ("unknown", "unknown", "rain", "user", "none"),  # stale originator, no timer: unlocked
+    ("0", "0", "rain", "unknown", "none"),
+    ("unavailable", "7680", "unknown", "unknown", "unavailable"),  # dropout: no answer
+    ("7680", "unavailable", "unknown", "unknown", "unavailable"),
+    ("0", "0", "unavailable", "unknown", "unavailable"),
+    ("0", "0", "unknown", "unavailable", "unavailable"),
+]
+
+
+async def test_lock_sensor(pergola_env: _Env) -> None:
+    """sensor.pergola_lock (PG-2.4) for each lock-sensor combination. The state manager is off,
+    so its lock rules do not start the drain; the sensor alone is under test."""
+    env = pergola_env
+    manager = entity_id(env.hass, "automation", "automation", "pergola_state_manager")
+    await env.act("automation", "turn_off", {"entity_id": manager})
+    failures: list[str] = []
+    for t_l, t_r, o_l, o_r, want in _LOCK_CASES:
+        await env.seed({_TIMER["links"]: t_l, _TIMER["rechts"]: t_r,
+                        _ORIGIN["links"]: o_l, _ORIGIN["rechts"]: o_r})
+        if (got := env.state("lock")) != want:
+            failures.append(f"timers {t_l}/{t_r}, originators {o_l}/{o_r}: {got!r}, want {want!r}")
+    assert not failures, f"{len(failures)} lock case(s) failed:\n" + "\n".join(failures)
 
 
 # ── Season sync: sensor.heating_cooling_indicator → input_boolean.pergola_heating ───────
