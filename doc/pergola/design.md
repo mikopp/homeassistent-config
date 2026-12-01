@@ -107,9 +107,12 @@ State manager: `numeric_state` outdoor temp below 2.5 (`frost_entry`) and above 
 
 ### PG-2.4 Somfy lock lifecycle and forced state reports
 
-- `sensor.dach_{links,rechts}_priority_lock_originator`: `unknown` = no lock, `rain` = the
-  cover-mounted rain sensor closed and locked the cover (faster than the weather station),
-  `user` = user blocked the cover (automation must not move it).
+- `sensor.dach_{links,rechts}_priority_lock_originator`: `rain` = the cover-mounted rain sensor
+  closed and locked the cover (faster than the weather station), `user` = user blocked the cover
+  (automation must not move it), `unknown` = no *named* source. A lock is active when the timer is
+  > 0; the frost lock shows `unknown` with the timer held (device SBP-1). Known gap: the rules
+  read only the originator, so they take the frost lock for "no lock"
+  (`plans/pergola-device-lock.md`).
 - `sensor.dach_*_priority_lock_timer`: very large while raining; after rain it counts down from
   900 s to 0 inside the Somfy, then the originator resets to `unknown`.
 - The Somfy does not push timer or originator changes. HA learns them only when a command forces

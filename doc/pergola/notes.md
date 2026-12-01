@@ -10,7 +10,9 @@ paths:
 
 Read before touching `packages/pergola.yaml`, its tests or its dashboard. Scope: tilt control of
 the two Somfy bioclimatic covers `cover.dach_links` / `cover.dach_rechts` (state machine, slat
-formulas, rain/frost protection). Design (state machine, formulas, deadband, verification table):
+formulas, rain/frost protection). Device: `doc/devices/somfy-bioclimatic-pergola/` (`behaviour.md`
+before reasoning about locks or how the drives react; `interface.md` before reading a new Somfy
+state). Design (state machine, formulas, deadband, verification table):
 `doc/pergola/design.md` (`PG-1` … `PG-8`), on demand: read it only to change the architecture or check an addition against it; for one rule, follow the `→ design.md#ID` at that line.
 This note holds what you must not break.
 
@@ -38,6 +40,8 @@ This note holds what you must not break.
 ## Hardware / integration quirks
 - Somfy: lock/timer changes are never pushed, HA sees them only after a forced state report
   (`PG-2.4`). Tilt reported while locked is unreliable: never base a decision on it.
+- Somfy: a lock is active when its timer is > 0; originator `unknown` does not mean unlocked
+  (frost lock) (device SBP-1).
 - Weather station prefix is spelled `sensor.wheatherstation_` (sic).
 
 ## Entity map
