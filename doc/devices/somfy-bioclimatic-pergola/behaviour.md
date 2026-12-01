@@ -14,12 +14,13 @@ What the drives do, independent of HA. Lock and slat states as delivered: `inter
   shows `unknown` for frost and other unnamed sources (SBP-1, `locks.md`).
 - **Frost protection:** installer-configured; it moves closed slats to 90° and holds an unlimited
   lock (SBP-2, SBP-3, `locks.md`).
-- **SBP-24** **Rain sensor:** the roof has a wired rain sensor [INST] [T12]. On rain it closes
-  the slats to flat (tilt 0) and the drives set a rain lock (originator `rain`, course SBP-13)
-  [T7] [T12]. The sensor talks Somfy RTS, a one-way protocol, so the close is not reported: the
-  next forced report shows the lock but the old slat position, which updates only once the lock
-  enters its 900 s countdown (SBP-26) [T12]. That it reacts before a separate weather station:
-  [ASSUMED].
+- **SBP-24** **Rain sensor:** wired directly to the motor, no radio link [INST] [T14]. On rain
+  it closes the slats to flat (tilt 0) and the drives set a rain lock (originator `rain`, course
+  SBP-13) [T7] [T12]. Nothing of this is reported until a command (a stop counts) forces a report
+  (SBP-25) [T14]; that report shows the lock but the old slat position, which updates only once
+  the lock enters its 900 s countdown (SBP-26) [T12]. It is a heated capacitive plate that reacts on the
+  first drop, so it locks before a volume-based rain gauge (which needs a minimum amount of rain
+  to register) reports anything [T13].
 - **SBP-27** **Slat travel:** one direction only, flat 0° (closed) → vertical 90° → 122° (32°
   past vertical, the back face then points the other way); 122°–180° is unreachable [T9].
 

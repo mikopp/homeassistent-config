@@ -102,8 +102,9 @@ plus `to: device` held 30 s for rule 1a), `binary_sensor.pergola_sun_shining`,
 
 ### PG-2.4 Somfy lock lifecycle and forced state reports
 
-Why this section exists (owner): the roof's rain sensor talks Somfy RTS, a one-way protocol, so
-neither its close nor the slat position it leaves is reported. The whole lock handling (derived
+Why this section exists (owner): the roof's rain sensor is wired directly to the motor, and the
+drives report nothing on their own, so neither the sensor's close, nor the lock, nor the slat
+position it leaves is seen until a command forces a report. The whole lock handling (derived
 lock sensor, forced reports, never trusting the tilt while locked) is built around that limit.
 Rests on: (device SBP-24), (device SBP-25), (device SBP-26).
 

@@ -282,8 +282,9 @@ current state, `last_changed` / `last_updated` / `last_reported`, and automation
    Identity). Design PG-1 / PG-2.4 / PG-3.1 / PG-4.6 and the note quirks now cite them; PG-3.2
    keeps the helper baselines. Skipped: the dropout row (fails the gate until the IP switch is
    judged, see below). Owner confirmed (T9-T12): SBP-27, SBP-28, SBP-10
-   scale, slat 22 × 3 cm with 20 cm axis spacing, SBP-24 (rain sensor closes to tilt 0; RTS, so the
-   position stays stale until the 900 s countdown, SBP-26). Only "before the station" stays ASSUMED.
+   scale, slat 22 × 3 cm with 20 cm axis spacing, SBP-24 (rain sensor wired to the motor closes to tilt
+   0; seen only after a forced report, position stale until the 900 s countdown, SBP-26; T14). Faster than the station: T13 (heated
+   capacitive plate vs volume gauge).
    Dropout follow-up (HYPOTHESIS):
      On 2026-12-01 the owner pointed the Overkiz
      integration at the gateway's IP instead of the mDNS name. If the cause was the mDNS lookup,
