@@ -828,7 +828,7 @@ SUN_CASES = [
 # "PV alone counts as shining" cases are fed by the real Victron MQTT sensors (victron.yaml).
 @pytest.mark.package("heating_cooling_indicator", "victron")
 async def test_sun_rules(pergola_env: _Env) -> None:
-    """Rules 5-9 and sun shining (PG-2.2, PG-8) on real sun positions; one HA, one assert.
+    """Rules 5-9 and sun shining (PG-2.5, PG-8) on real sun positions; one HA, one assert.
 
     Per case (each on its own day): the case's start state is set, the clock jumps to the case
     time, the inputs are set, then 8 min pass (two /5 ticks; sun shining's delays). Checked:

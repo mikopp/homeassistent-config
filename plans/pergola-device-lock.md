@@ -276,29 +276,16 @@ current state, `last_changed` / `last_updated` / `last_reported`, and automation
    Run `.github/scripts/ci-local.sh --package pergola`, then the full run.
 
 ### Phase 3: knowledge
-9. [TODO] Extract the Somfy unit facts from the pergola package knowledge into
-   `doc/devices/somfy-bioclimatic-pergola/` (`device-knowledge` skill: device gate, tags,
-   `doc/KNOWLEDGE.md#K-9` boundary, K-6 one-liner).
-   - **Rule:** the package doc keeps the mechanism, decision and entity; the device doc gets what
-     the drive does. Each moved fact gets an `SBP-n` ID and an evidence tag. A fact with no source
-     beyond "it was written in the design" is tagged `[ASSUMED]`, or OBSERVED with a T row if the
-     owner confirms it. The package side keeps one line citing `(device SBP-n)` and no copy.
-   - **Candidates found** (2026-12-01 survey of `doc/pergola/notes.md` and `design.md`):
-
-     | Where now | Fact | Target |
-     |---|---|---|
-     | `PG-2.4` | rain sensor mounted on the drive closes and locks the roof (faster than the weather station) | `behaviour.md` States |
-     | `PG-2.4` | rain lock: timer very large while raining, then counts down from 900 s; originator resets to `unknown` at 0 | `behaviour.md` States (with SBP-1) |
-     | `PG-2.4`, note quirk | lock / timer changes are not pushed; any command forces a state report | `behaviour.md` Control (replaces the pointer there) |
-     | `PG-2.4` | a movement command while locked: drive does not move, reports its lock | `behaviour.md` Control / Does not work |
-     | `PG-2.4`, note quirk | tilt reported while locked is unreliable | `interface.md` (SBP-10 area) |
-     | `PG-1` | tilt scale: 0 = flat/closed, 74 = slats 90°, 100 = 122°; values > 100 are a dead zone | `interface.md` SBP-10 |
-     | `PG-3.1` | drive turns one way only, flat → vertical → 122° (32° past vertical); 122.1°–180° unreachable | `behaviour.md` States |
-     | `PG-4.6` comment | drive barely moves at small angles, small overshoot ("jerk") above vertical: the reason for the `corr` terms | `behaviour.md` Control (formula stays in PG-4.6) |
-     | `PG-3.2` | physical slat geometry 22 cm wide (20 cm usable), 20 cm pivot spacing, 3 cm thick, max 122° | README Identity (helpers stay in PG-3.2) |
-     | live system | TaHoma local API drops out (mDNS lookup fails, timeouts); covers go `unavailable` many times a day (28-30 Nov 2026) | `interface.md` Access quirk, only if it passes the gate (cause unknown: maybe an issue instead) |
-
-     Follow-up on the last row (HYPOTHESIS): on 2026-12-01 the owner pointed the Overkiz
+9. [DONE] (owner confirmation open) Moved: SBP-24 (wired rain sensor, rain lock), SBP-25 (not
+   pushed; a command forces a report), SBP-26 (tilt while locked), SBP-27 (one-way travel to
+   122°), SBP-28 (non-linear response), SBP-10 scale end points, slat geometry (README
+   Identity). Design PG-1 / PG-2.4 / PG-3.1 / PG-4.6 and the note quirks now cite them; PG-3.2
+   keeps the helper baselines. Skipped: the dropout row (fails the gate until the IP switch is
+   judged, see below). **Open (owner):** confirm the `[ASSUMED]` parts (tilt 0 = flat, 100 = 122°;
+   one-way travel; barely moves below ~20°, overshoot above vertical; slat 22/20/20/3 cm; drives
+   close the slats on rain) → one T row each (design PG-9).
+   Dropout follow-up (HYPOTHESIS):
+     On 2026-12-01 the owner pointed the Overkiz
      integration at the gateway's IP instead of the mDNS name. If the cause was the mDNS lookup,
      the dropouts should stop. Check the covers' `unavailable` history (ha-mcp, read-only) at each
      Phase 1 step, and which of the three causes each dropout had (device SBP-23): only a failed
@@ -309,14 +296,14 @@ current state, `last_changed` / `last_updated` / `last_reported`, and automation
      then none from 11-30 05:16. That is 39 h *before* the IP switch, so the quiet stretch
      cannot be credited to the IP. Judge the IP switch only on dropouts after 12-01 20:32.
 
-   - Not device facts (stay in the package): both covers always move together, state machine,
-     watchdog / responder design, slat formulas, deadband, master switch.
-   - `doc/pergola/background.md` is guarded: never mined or cited.
    - Out of scope, noted for a separate plan: `doc/airflow/notes.md` "Boost/preset hardware model"
      holds ComfoAir Q350 unit facts. They belong in a ComfoAir device doc.
-   - Run `.github/scripts/check_knowledge_layout.py`; grep every moved ID
-     (`.claude/rules/devices.md` §Graduation).
-10. [TODO] Close: per `doc/KNOWLEDGE.md#K-6`:
+10. [PARTLY_DONE] Close: done: design PG-1 / PG-2.1 / 2.2 / 2.3 / 2.4 / PG-4.7 / PG-6 / PG-7
+    updated, the PG-2.4 known-gap sentence dropped, rules 5-9 + shared exit split off to the new
+    PG-2.5 (PG-2.2 was over the section cap), PG-9 Known gaps added (60-min rain window, ASSUMED
+    slat facts, HA vs frost lock); note invariant and quirks. Left: T rows for steps 2-4 and the
+    step 9 confirmations, then delete this plan.
+    Original: per `doc/KNOWLEDGE.md#K-6`:
     - design `PG-2.1` / `2.2` / `2.3` / `2.4` / `PG-7` updated; drop the known-gap sentence in
       PG-2.4;
     - device T rows for steps 1-4 with the new tags;
@@ -329,8 +316,10 @@ Phase 1: history read (other agent, section History) settled nothing; owner answ
 step 1 (timer 0 = no lock, T6), the lock course 7680 → 900 → 0 (SBP-13, T7) and manual app moves
 during frost (T8). Steps 2-3 wait for a live thaw / rain; step 4 for owner consent.
 Rain window: keep 60 min (owner). Phase 2: steps 5-7 done (lock = named originator OR timer > 0;
-device_lock with 30 s debounce) and step 8 (tests) done. Phase 2 complete: deployable. Next:
-Phase 3 step 9 (move Somfy facts to the device doc), then Close; steps 2-4 stay open (live events).
+device_lock with 30 s debounce) and step 8 (tests) done. Phase 2 complete: deployable. Phase 3:
+step 9 done except the owner's confirmation of the `[ASSUMED]` slat facts; Close done except the
+T rows for steps 2-4 and the plan deletion. Open: steps 2-4 (live thaw, rain during frost, HA
+tilt test with consent), step 9 confirmations; then delete this plan.
 Each step needs explicit approval (root CLAUDE rules 2-5).
 2026-12-01: Overkiz integration switched from mDNS to IP (owner); judge only on dropouts after
 20:32 (History H3).

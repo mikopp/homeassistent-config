@@ -45,7 +45,8 @@ This note holds what you must not break.
 
 ## Hardware / integration quirks
 - Somfy: lock/timer changes are never pushed, HA sees them only after a forced state report
-  (`PG-2.4`). Tilt reported while locked is unreliable: never base a decision on it.
+  (device SBP-25, mechanism `PG-2.4`).
+- Somfy: tilt reported while locked is unreliable: never base a decision on it (device SBP-26).
 - Somfy: a lock is active when its timer is > 0; originator `unknown` does not mean unlocked
   (frost lock) (device SBP-1).
 - HA drops a service call to an `unavailable` cover and only logs "Referenced entities …

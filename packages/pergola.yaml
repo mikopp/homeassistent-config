@@ -973,7 +973,7 @@ automation:
 
   # ── Not Enough Sun Entry ──────────────────────────────────────────────────────────
   # sun_shining → off enters not_enough_sun unless a higher-priority state holds.
-  # No for: (the sensor's delay_off 5 min debounces). → doc/pergola/design.md#PG-2.2
+  # No for: (the sensor's delay_off 5 min debounces). → doc/pergola/design.md#PG-2.5
   - id: 'pergola_not_enough_sun_entry'
     alias: 'Pergola: Not Enough Sun — Entry'
 
@@ -1200,7 +1200,7 @@ script:
   # ── Pergola Exit to Normal ───────────────────────────────────────────────────────
   # Shared exit of every non-rain lock state (frost, device_lock, user_override): hourly
   # rain > 0 (rain fell while the covers were inactive) → rain_stopped + drain; else
-  # script.pergola_evaluate_state. → doc/pergola/design.md#PG-2.2
+  # script.pergola_evaluate_state. → doc/pergola/design.md#PG-2.5
   pergola_exit_to_normal:
     alias: "Pergola: Exit to Normal (post-frost / post-lock / post-override)"
 
@@ -1236,7 +1236,7 @@ script:
   # Evaluates the sun-based rules 5–9, first match wins: sun_down → no_sun_behind_house →
   # not_enough_sun → sun_automatik_heating → sun_automatik_cooling (default).
   # Callers: state manager default, exit_to_normal, end of the post-rain drain. Never checks
-  # rules 1–4; callers guarantee they do not apply. → doc/pergola/design.md#PG-2.2
+  # rules 1–4; callers guarantee they do not apply. → doc/pergola/design.md#PG-2.5
   pergola_evaluate_state:
     alias: "Pergola: Evaluate State (Rules 5–9)"
 
