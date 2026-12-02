@@ -110,12 +110,8 @@ setpoint.
   **retained**, on change and re-sent **every hour** (owner). Loxone does not control room valves.
 - **Loops: ground floor throttled a bit** from last year's balancing so the upper floor gets more
   flow; no flow-meter readings available (owner, 2026-11-21).
-- **Day/night via the time program (owner, 2026-11-30, read back):** `mc/OperatingMode` =
-  **`auto`**, HK2 program 00:00–08:00 and 16:00–24:00 every day (`TempDesired` 22.0), outside it
-  setback `TempDesiredLow` **21.5** (`plans/heating-curve-tuning.md` 2.4). So the frost floor is
-  21.5 for now: `off` heats to 21.5 below 3 °C (device VWS-6). Before `off` is used or the writer
-  is armed (it writes mode `on`), set `TempDesiredLow` back to 20; the writer and slab logic get
-  reworked for this after tuning (owner).
+- `mc/OperatingMode` = **`on`**, set by hand until Phase 2 is armed; `mc/TempDesiredLow` 20 °C
+  (frost floor, device VWS-6). Both read back 2026-12-03.
 - Frost delay: `uih/FrostOverRideTime` 3 h (set at the unit, read back 2026-11-23; HA does not
   read it). The owner's reading "it then kicks in only every 3 h while `off`" is UNPROVEN:
   documented as a delay only (device VWS-6). Whether the room temperature is ignored then is
@@ -123,10 +119,10 @@ setpoint.
   step 15.
 - Outdoor calibration `ehp/OutsideTempOffset` 0 K (owner, 2026-11-21); `mc/OtShutdownLimit`
   15 °C at last read.
-- Heating curve 0.14 since 2026-11-20 (0.15 until about 2026-11-14, then 0.13; owner,
-  read-back confirmed), read by `sensor.geotherm_heating_curve`. `TempDesired` 22.0 with setback
-  21.5 (above); the comfort control is off (owner) and Loxone `warm_enough` is ignored for now.
-  Tuning: `plans/heating-curve-tuning.md`. `ehp/CompIntegral` −180 °min and `ehp/CompHysteresis` 7 K at last read:
+- Heating curve **0.10**, `TempDesired` **23.0** since 2026-12-03 (owner, read back; 0.14 /
+  21.5–22.0 before, 0.15 and 0.13 in early November), read by `sensor.geotherm_heating_curve`; why
+  this pair: device VWS-30 (the setpoint steps). The comfort control is off (owner) and Loxone
+  `warm_enough` is ignored for now. Tuning: `plans/heating-curve-tuning.md`. `ehp/CompIntegral` −180 °min and `ehp/CompHysteresis` 7 K at last read:
   check `sensor.geotherm_heating_compressor_{start_integral,hysteresis}` before relying on them.
 
 ## Entity map (key entities)

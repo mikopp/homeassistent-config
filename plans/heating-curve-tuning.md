@@ -135,6 +135,8 @@ automatically.
 | 2026-11-27 20:15 – 20:25 | unknown (W 26 → 29, fine unchanged 26.5) | set back | Owner test, setting unknown; compressor off. **Ignore this window in every analysis** |
 | 2026-11-27 20:56 – 21:15 | VR 90 cooling mode, Raumaufschaltung | off → auto → off; Keine → Thermostat → Keine | Owner test (device T62) |
 | 2026-11-30 19:01 – 19:03 | `TempDesired`; `TempDesiredLow`; mode; HK2 program | 21.5 → 22.0; 20 → 21.5; `on` → `auto`; 00–08 + 16–24 h every day | Owner at the panel (2.4). `read -f`: 22.0, 21.5, auto, `Timer_*` `00:00–08:00;16:00–-:-;Mo_Su`, `mc/Mode` daynight `day`, `mc` / `uih` W 27.0 (was 26) at −1.1 |
+| 2026-12-02 23:34 – 23:40 | `HeatingCurve`, `TempDesired` | sweep 0.14 / 0.12 / 0.11 / 0.10 × 17…25, restored to 0.14 / 22.0 | Owner-consented ebus sweep (0.7, device T65), each value held seconds. **Ignore this window in every analysis** |
+| 2026-12-03 ≈ 00:00 | `HeatingCurve`; `TempDesired`; mode; `TempDesiredLow` | 0.14 → 0.10; 22.0 → 23.0; `auto` → `on`; 21.5 → 20 | Owner at the panel (2.5). `read -f` 00:01: 0.10, 23.0, on, 20.0, `mc` fine 28.0 at −5.75 (was 29), `uih` 28.00 after ≈ 50 s |
 | before 2026-11-21 | `CompHysteresis` | likely 6 → 7 K | Owner, during the cycling tuning |
 | unchanged | everything else | — | current values: the note's "Owner-side configuration" |
 
@@ -181,32 +183,12 @@ whole-degree W and the curve's jumps (f).
   sensor cools faster). Daily 11-24…28: −1.95 (clear night, sunny day), −0.9, −0.2, +0.2, 0.0
   (overcast): ≈ 0 when overcast, up to −2 K after clear nights (OBSERVED). So the cold step (0.7)
   fires most on clear nights, which come before sunny days: step and sun add up.
-- [TODO] **0.7** Map the setpoint jumps (hypothesis (f), device VWS-30). Passive. From the
-  "Curve check" graph (5 min statistics, ≈ 10 days kept): every jump of the fine setpoint outside
-  hot water, with time, size and geoTHERM outdoor value, per `TempDesired`, next to the formula.
-  Questions: fixed step size? Hysteresis? Whole curve stepped? Why: with steps, a slope change of
-  0.01 may do nothing or shift a whole step. Candidate causes of W 0–2 K below the formula
-  (UNPROVEN): W's floor, the steps, the colder outdoor value. Enough when edges span about −5 to
-  +10 °C; once CONFIRMED → device VWS-30. Edges so far (geoTHERM outdoor value):
-
-  | `TempDesired` | Edge (outdoor) | Levels (fine) | Seen |
-  |---|---|---|---|
-  | 22.5 | ≈ −2.5 | 29.5 ↔ 27.5 (2 K) | 11-22 02:11 / 08:20 |
-  | 22.0 | ≈ 1.9 (1.81 ↔ 2.06) | 27 ↔ 26 (1 K) | 11-22 11:10 / 16:30 |
-  | 21.5 | ≈ 1.4 (1.31 ↔ 1.56) | 26.5 ↔ 25.5 (1 K) | 11-23 10:45 down, 15:40 up |
-  | 21.5 | ≈ −3.5 (−3.38 ↔ −3.69) | 26.5 ↔ 28.5 (2 K) | 11-23 18:25 up; 11-24 ≈ 09:40 down, 17:35 up; 11-25 08:40 down: no hysteresis |
-  | 21.5 | ≈ 1.4 | 26.5 ↔ 25.5 | again 11-24 12–14 h, 11-27 11–15 h |
-
-  The steps follow the **live** outdoor value, not the 24 h mean `Broadcast/Tot24h` (owner
-  question 2026-11-28): the mean stayed ≈ −4 while the live value crossed −3.5 three times
-  (device T64, behaviour.md "Outdoor value and setpoint"). What the unit uses `Tot24h` for is
-  open (candidates, UNPROVEN: the heating cut-off `OtShutdownLimit`, the cooling release); not
-  read by HA.
-
-  HYPOTHESIS (two pairs): an edge moves along the outdoor axis by the same amount as
-  `TempDesired` (mild edge −0.5 K for −0.5 K, cold edge ≈ −1 K for −1 K), and each level drops by
-  the same amount, as if the curve were a stepped function of (`TempDesired` − outdoor). At 21.5
-  the 26.5 level is flat over ≈ 5 K outdoor (−3.5…1.4), far wider than the formula's slope.
+- [DONE] **0.7** Setpoint steps mapped 12-02 by an ebus sweep (device VWS-30, T65): fine =
+  `TempDesired` + n, n by x = curve × (`TempDesired` − outdoor): +4 below 2.8, +5 from 2.8, +7
+  from 3.5, +8 from 4.2, the same for 0.10–0.14. The slope only moves where the steps fall; the
+  2 K step at x 3.5 exists at every slope. The edges of the passive log (11-22…12-02) all fit it.
+  Open: x below 2.3 (mild weather), where a +2 ↔ +4 step is known from 0.13 (device T23): 2.5.
+  `Tot24h`: not the curve input (device T64); its use is open, not read by HA.
 - [TODO] **0.8** Outdoor offset hypotheses (a) and (b). Tested when the Phase 2 table first calls
   for an offset change. Settles VWS-36 (format: device `registers-ehp.md`; no report of a
   non-integer write found, manuals cover only the panel's 1 K steps). Test, in mild weather away
@@ -251,7 +233,7 @@ minutes that W moved as intended; if not, the step did nothing.
 | d < −0.5 K (both classes, or the only one) | `TempDesired` up to the next value that **raises W** | from x.5: +0.5 K; from x.0: +1.0 K | W +1 K ≈ room +0.6…+0.7 K |
 | +0.3 < d ≤ +0.5 K (both classes, or the only one) | outdoor offset **up** | +0.5 K via `ebusctl` (1 K if rounded, 0.8) | ≈ −0.12 K mean flow ≈ room −0.1 K |
 | −0.5 ≤ d < −0.3 K (both classes, or the only one) | outdoor offset **down** | −0.5 K (or 1 K) | mirror |
-| Within ±0.3 K mild, below −0.3 K cold | slope up | 0.01 | ≈ +0.25 K flow mild, +0.45 K at −10 °C, as moved jumps |
+| Within ±0.3 K mild, below −0.3 K cold | slope up | 0.01 | moves the step edges milder (device VWS-30): compute W per band first |
 | Within ±0.3 K cold, above +0.3 K mild | slope down | 0.01 | mirror |
 | d within ±0.3 K, other rooms out of band | no curve change: Phase 3 | — | — |
 | A sunny day overshoots | no change (Phase 5) | — | — |
@@ -285,38 +267,35 @@ configuration".
   - Check 11-30 18:48 (HA): with colder days (11-29/30 geoTHERM −2.0 / −1.2, W 26 all day) the
     upper floor kept falling ≈ 0.1–0.3 K/day; bathroom 21.34 (below band), extract air 21.28
     ("Observations", 11-28…30). Superseded by 2.4.
-- [TODO] **2.3** Cold-step overshoot (HYPOTHESIS: the 2 K step at −3.5 °C, 26.5 → 28.5, is too
-  big). Evidence so far 11-23…25: nights at 28.5 raised the rooms 0.3–0.7 K before any sun
-  (office 22.9 → 23.2, Kilian 21.7 → 22.4, 20 → 08 h), extract air 22.4–22.5 for two days; sun on
-  11-24/25 added to it. Test passively: at the next cold clear night (geoTHERM < −3.5 for
-  several hours), followed if possible by an overcast day, log hours at 28.5, extract air and
-  office/bathroom from 20 h to 20 h next day. Confirmed → candidates, one at a time: outdoor
-  offset +1 K (the north sensor reads up to 2 K cold on clear nights, 0.5; moves the cold edge
-  down, but also the 1.4 edge, so 0.8 first) or slope 0.13 (map its edges first, 0.7). Both also
-  lower the mild side slightly. Depends on: 2.2, 0.8 for the offset.
-- [IN_PROGRESS] **2.4** Day/night level through `auto` (owner, set 2026-11-30 19:03, change
-  log). `TempDesired` 22.0 in the HK2 windows 00:00–08:00 and 16:00–24:00 (W 27 on the flat
-  part), setback `TempDesiredLow` 21.5 from 08:00 to 16:00 (W 26), so the sun hours stay at
-  today's level. No bus write needed (device behaviour.md, heating-circuit modes).
-  - Why: at W 26 all day the house did not settle; on the colder 11-29/30 it kept cooling (the
-    curve holds 26.5 from −3.5 to +1.4 geoTHERM outdoor, so it does not react in that range).
-  - Expected (HYPOTHESIS, mean flow ≈ W): 16 h at +1 K ≈ W +0.65 K mean ≈ rooms +0.4 K; bathroom
-    back to ≈ 21.7, Kilian and bedroom in band, living ≈ 22.6. On cold nights the step at 22.0
-    starts at ≈ −3 and goes to **29** (not 28) inside the windows: watch for the 11-23…25
-    overshoot (2.3).
-  - Checks, tonight and tomorrow (HA history of W and fine setpoint; `mc/Mode` daynight): W stays
-    27 across 23:00–01:00, falls to 26 at 08:00 and returns to 27 at 16:00. The second window's
-    end reads `-:-` over ebus, presumably the 24:00 entered at the panel (UNPROVEN until W holds
-    across midnight).
-  - Analysis from now: `TempDesired` alone no longer gives the level; read W and the fine
-    setpoint per hour. The Phase 2 table assumes one setpoint: judge 2.4 as a whole first.
-  - Evaluate after ≥ 4 qualifying days as 1.2 (indicators of "Judging"). Too cool still: a longer
-    window. Ground floor too warm: 3.1c (living loop one step). Kilian alone low: open its valve a
-    little (estimated < 0.1 K cooler bathroom, HYPOTHESIS). **Loops unchanged so far (owner,
-    11-30): no valve change until the slab has reacted to 2.4.**
-  - Catches: `TempDesiredLow` is also the frost floor (device VWS-6), now 21.5: back to 20
-    before mode `off` is used. The HA writer would write mode `on` back: keep it off (5.1, 5.2).
-  Depends on: 2.2.
+- [DONE] **2.3** Cold-step overshoot. OBSERVED twice: nights at W 28 (11-23…25, 21.5) and W 29–30
+  (12-01/02, 22.0) raised every room 0.3–0.9 K overnight without sun, while W 26 on mild days let
+  the house cool. Cause (device VWS-30): the +5 → +7 step at x 3.5, 2 K where the house needs
+  about 1 K between −2 and −8. → 2.5.
+- [DONE] **2.4** Day/night via `auto`, 2026-11-30 19:03 – 12-03 00:00. The windows worked (W
+  27 across midnight, 26 at 08:00, 27 at 16:00; the `-:-` end is 24:00). Then the cold snap
+  (−12.6) gave W 29–30 in the windows: rooms 1–1.6 K up in 30 h ("Observations"). Replaced by
+  2.5; owner: one setting, no toggling between modes.
+- [IN_PROGRESS] **2.5** Flatter staircase: curve **0.10**, `TempDesired` **23.0**, mode `on`,
+  `TempDesiredLow` 20 (owner, 2026-12-03 ≈ 00:00, change log). Chosen from the 0.7 map so that
+  every step from −2 to −12 is 1 K. W by geoTHERM outdoor (fine = W, `TempDesired` x.0):
+
+  | Outdoor | Needed (≈) | 0.14 / 21.5 | 0.14 / 22.0 | 0.10 / 23.0 |
+  |---|---|---|---|---|
+  | above ≈ +2 | ≈ 25–26 | 25 | 26 | 27, or 25 above the +2 ↔ +4 edge (unmapped) |
+  | +2 … −5 | 26.5–27 | 26 (above −3.5) | 27 (above −3) | **27** |
+  | −5 … −12 | 27.5–28.5 | 28 | 29 (30 below −8) | **28** |
+  | below −12 | — | 29 | 30 | 30 |
+
+  - Checks: within days the rooms settle into their bands (bedroom ≈ 21.5, office ≈ 22); judge
+    as 1.2 after ≥ 4 qualifying days, per outdoor band, by the indicators of "Judging".
+  - Watch: −10 … −12 (W 28 may be low there; W 30 overheated); mild days above ≈ 0 °C, where
+    the +2 ↔ +4 step may give W 25 (x below 2.3 unmapped). Map it with a short consented sweep
+    (`HeatingCurve` 0.03…0.09 at `TempDesired` 23, restore 0.10 / 23.0) or passively on the
+    first mild days.
+  - If a band is off by a whole step: pick another pair from the 0.7 rule (W = `TempDesired` + n,
+    edge at outdoor = `TempDesired` − x / curve), one change at a time.
+  - Loops unchanged (owner): no valve change until 2.5 has settled.
+  Depends on: 0.7, 2.3.
 
 Success metrics, on qualifying days: office and bathroom daily mean in band, extract air near its
 target, every other room in its band
@@ -358,8 +337,8 @@ together, the pump speed cannot be set (device VWS-23), no flow meters.
 - [TODO] **5.2** Deferred until `warm_enough` works: switch `off` only on very sunny days; the
   slab is charged the night before, so a cut at the moment of overshoot does little. Below 3 °C
   `off` still heats to `TempDesiredLow`. Depends on: 2.2, `warm_enough` fixed.
-  With 2.4 in place the writer and slab logic must change anyway (they assume mode `on` and
-  `TempDesiredLow` as a low frost floor): redesign after tuning is done (owner, 2026-11-30).
+  Writer and slab logic: review against the final curve (2.5) after tuning is done (owner,
+  2026-11-30); the frost floor is 20 again and the mode `on`.
 
 ### Phase 6 — geoTHERM device knowledge
 
@@ -415,6 +394,11 @@ on 11-23…25 only because nights below −3.5 gave W 28 (with sun): the flat pa
 does not follow the outdoor temperature, so −0.5 days settle and −2.5 days cool. Bedroom and
 Kilian rise ≈ 0.5 K from 22 to 05 h at constant W (closed doors, people), fall by day. → 2.4.
 
+**2026-11-30 19:00 → 12-02 07:00, 2.4 in a cold snap** (geoTHERM −1.1 → −12.6, sun as on
+11-29/30): W 27 → 29 (from −3.0) → 30 (from −8.0). Living 22.4 → 23.45, office 21.9 → 23.15,
+bathroom 21.2 → 22.6, bedroom 20.8 → 22.4, Kilian 21.0 → 22.8, extract air 21.5 → 22.2; the
+upper rooms rose most at night (22–04 h), fell by day: heating, not sun. → 2.3, 2.5.
+
 **How runs start and end** (`ehp/Integral`, 5 min statistics; `CompIntegral` −180,
 `CompHysteresis` 7 K):
 - Runs start just past `CompIntegral` and end on whichever comes first: the integral back at
@@ -463,17 +447,16 @@ References table of `doc/devices/vaillant-vws-83-2/README.md`.
 
 ## Status
 
-- [DONE] 0.1–0.4, 0.6, 0.9, 0.12; [DROPPED] 0.10; [TODO] 0.5 (informative), 0.7 (edges, before any
-  slope change), 0.8 (offset test at the first offset change; baseline read 11-23), 0.11
-  (`TempDesired` write vs compressor, at the next 2.2 change)
+- [DONE] 0.1–0.4, 0.6, 0.7 (steps mapped, device VWS-30), 0.9, 0.12; [DROPPED] 0.10; [TODO] 0.5
+  (informative), 0.8 (offset test at the first offset change), 0.11 (`TempDesired` write vs
+  compressor)
 - [DONE] 1.1, 1.2 (11-28: gap 0.3–0.4 K, Phase 2)
-- [DONE] 2.1 (22.0 did nothing); [DONE] 2.2 21.5 all day (11-28 hold; 11-30 too cool on colder
-  days); [IN_PROGRESS] 2.4 day/night via `auto` since 2026-11-30 19:03 (22.0 at 00–08 and 16–24 h,
-  21.5 between): check W at the window edges, evaluate after ≥ 4 qualifying days, loops unchanged
-  until then; [TODO] 2.3 cold-step overshoot, at the next cold clear night (now with 29 at ≈ −3)
+- [DONE] 2.1, 2.2, 2.3 (2 K step at x 3.5), 2.4 (replaced); [IN_PROGRESS] 2.5 curve 0.10 /
+  `TempDesired` 23.0 / mode `on` since 2026-12-03 ≈ 00:00: settle, judge per outdoor band, map the
+  mild side (x below 2.3); loops unchanged until then
 - [TODO] 3.1–3.2 balancing
 - [DONE] 4.3, 4.5–4.10; [DROPPED] 4.2, 4.4; [TODO] 4.1 optional
-- [DONE] 5.1; [TODO] 5.2 deferred; writer/slab redesign for 2.4 after tuning (owner)
+- [DONE] 5.1; [TODO] 5.2 deferred; writer/slab review against 2.5 after tuning (owner)
 - [DONE] 6.1 geoTHERM device docs (#193)
 - [TODO] Close
 

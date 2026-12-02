@@ -55,16 +55,17 @@ The flow setpoint is capped by `FlowTempMax` whatever the curve (`protections.md
 
 ## How closely this unit follows it
 
-- **VWS-30** The unit's setpoint jumps where the table is smooth: at 0.14 / `TempDesired` 22.5 one
-  edge at ≈ −2.5 °C (unit's outdoor value) was seen, crossed once each way, 27.5 ↔ 29.5 with no
-  hysteresis, flat on both sides (27.5 from +1.06 to −2.38 °C where the formula goes
-  28.5 → 29.2; 29.5 from −2.62 to −4.25 °C, formula 29.3 → 29.6) [T21]; at 0.13 / 22 the
-  setpoint jumped 24 ↔ 26, never 25 [T23]; at 0.14 / 22.0 W stepped 27 ↔ 26 at ≈ 1.9 °C, a
-  1 K step, no hysteresis [T49]. Step sizes and edges elsewhere: `behaviour.md` Open questions.
-- The unit's whole-degree setpoint runs 0–2 K below the formula, mostly 0.5–1.5 K: 0.15 / 22
-  within −1.4 … +0.1 K; 0.13 / 22 and 0.14 / 22.5 0.8–2.1 K below; 0.13 / 22 ≈ 2 K below at 8 °C,
-  more than whole-degree readings explain [T24]. Measured on `mc/Status0a` field 4 (= floor of
-  `mc/FlowTempDesired`, up to 1 K below it, like `uih/FlowTempDesired` [T25]) against the house
-  weatherstation (±1 K, night and evening hours), which reads warmer than the unit's outdoor
-  sensor (`behaviour.md` VWS-31).
+- **VWS-30** The setpoint is a staircase, not the smooth curve: fine setpoint = `TempDesired` + n,
+  n set by x = curve × (`TempDesired` − outdoor) alone: **+4 below x 2.8, +5 from 2.8, +7 from
+  3.5 (a 2 K step), +8 from 4.2**, the same for curves 0.10, 0.11, 0.12 and 0.14 [T65]. So the
+  slope only stretches the staircase along the outdoor axis (edge at outdoor = `TempDesired` −
+  2.8 / curve, and so on) and never changes the step heights; `TempDesired` moves it along both
+  axes. No hysteresis; the live outdoor value counts [T64]. Below x 2.3 not mapped: at 0.13 / 22
+  the setpoint jumped 24 ↔ 26 in mild weather [T23], so a 2 K step +2 ↔ +4 lies there; its edge
+  is unknown (2.1 if the edges sit on a 0.7 grid as 2.8 / 3.5 / 4.2 do: UNPROVEN). A write moves
+  `mc/FlowTempDesired` within 3 s, the `uih/FlowTempDesired` copy 30–60 s later [T65].
+- Against the formula [KF] the staircase lies 0–1.6 K below it inside a band and ≈ 0.2 K above
+  just past the 3.5 and 4.2 edges (our comparison with [T65]). W, the whole degree the
+  integral uses, is the floor of the fine setpoint (`mc/Status0a` field 4 and
+  `uih/FlowTempDesired` alike) [T25].
 - Every fine setpoint seen so far (2026-11-21…22) is `TempDesired` + a whole number [T20].
