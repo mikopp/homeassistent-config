@@ -1,0 +1,21 @@
+# Somfy io bioclimatic pergola: tests on this unit
+
+Each row is cited by a fact in this folder. Numbers are never reused, rows never deleted
+(`.claude/rules/devices.md`).
+
+| # | Date | Method | What was seen | Grade |
+|---|---|---|---|---|
+| T1 | 2026-12-01 | Overkiz device diagnostics (raw TaHoma states) downloaded by the owner during the installer's frost lock | originator `unknown`, timer 7680, level `comfortLevel1`, command lock levels `[]`, `SlatsOrientationState` 26 while HA showed tilt 74; firmware `5145655A11`, controllable `io:SimpleBioclimaticPergolaIOComponent` | OBSERVED |
+| T2 | 2026-12 | owner watching the HA lock sensors over rain, user and frost locks | timer > 0 whenever the originator shows a source; during the frost lock the timer stays at 7680 without counting down while the originator stays `unknown` | OBSERVED |
+| T3 | 2026-12-01 | HA entity states and core log read via ha-mcp (read-only) | originators `unknown` on both drives since 2026-11-30 17:20, timers 7680 since 2026-12-01 02:40; both covers reported a new tilt at 03:20, no HA move command in the log | OBSERVED |
+| T4 | 2026-11-29 | gateway local API `GET …/setup/devices`, saved by the owner (09:53) | both drives: originator `unknown`, timer 870, level `comfortLevel1`, command lock levels `[]`; slats 26 (rechts, io node `10044991`) / 24 (links, io node `7064385`); both firmware `5145655A11` | OBSERVED |
+| T5 | 2026-12-01 | Overkiz diagnostics download (local API, HA 2026.11.3), 18:40 | both drives: originator `unknown`, timer 7680, level `comfortLevel1`, command lock levels `[]`; slats 26 / 24 | OBSERVED |
+| T6 | 2026-11 | owner watching the HA lock timer sensors on days with no lock | timer `0` on both drives | OBSERVED |
+| T7 | 2026-12 | owner watching the HA lock sensors over every lock seen on this unit (rain, user, frost); values refresh only after a forced report (stop command) | every lock: the timer jumps to `7680` and holds while the cause lasts; when the cause ends it drops to 900 and counts down; the lock lifts at 0 | OBSERVED |
+| T8 | 2026-12 | owner moving the slats from the Somfy TaHoma app while the frost lock held (timer 7680) | the slats moved | OBSERVED |
+| T9 | 2026-12 | owner, from operating the drives (physical stops; the automation was built on it) | slats turn one way only, flat → vertical → 122°; nothing past 122° | CONFIRMED |
+| T10 | 2026-12 | owner listening to the drives while they move | barely moves for small steps near flat; slight overshoot above vertical | OBSERVED |
+| T11 | 2026-12 | owner, slat dimensions and tilt scale of the installed roof | slats 22 × 3 cm, pivot axes 20 cm apart (overlap); tilt 0 = flat, 100 = 122° | OBSERVED |
+| T12 | 2026-12 | owner watching HA over rain events (lock sensors refreshed by the watchdog stop) | wired rain sensor (Somfy RTS, one-way) closes the slats to tilt 0; the forced report shows the rain lock but the old position, which updates only when the timer drops to the 900 s countdown | OBSERVED |
+| T13 | 2026-12 | owner, rain sensor hardware and its reaction compared with the weather station's gauge | heated capacitive sensor plate, reacts on the first drop; the station's volume-based gauge registers only after a minimum amount of rain, so the drive's rain lock comes first | OBSERVED |
+| T14 | 2026-12 | owner, rain sensor wiring | the rain sensor is wired directly to the motor, no RTS or other radio link; contradicts T12's "Somfy RTS"; its close and lock are seen only after a command (stop included) forces a report | OBSERVED |

@@ -89,6 +89,7 @@ _TEMPLATE_UIDS = {
     "tilt": ("sensor", "pergola_tilt_position"),
     "pv": ("sensor", "pergola_pv_power"),
     "step": ("sensor", "pergola_rain_recovery_step"),
+    "lock": ("sensor", "pergola_lock"),
     "shining": ("binary_sensor", "pergola_sun_shining"),
     "indicator": ("sensor", "heating_cooling_indicator"),
 }
@@ -827,7 +828,7 @@ SUN_CASES = [
 # "PV alone counts as shining" cases are fed by the real Victron MQTT sensors (victron.yaml).
 @pytest.mark.package("heating_cooling_indicator", "victron")
 async def test_sun_rules(pergola_env: _Env) -> None:
-    """Rules 5-9 and sun shining (PG-2.2, PG-8) on real sun positions; one HA, one assert.
+    """Rules 5-9 and sun shining (PG-2.5, PG-8) on real sun positions; one HA, one assert.
 
     Per case (each on its own day): the case's start state is set, the clock jumps to the case
     time, the inputs are set, then 8 min pass (two /5 ticks; sun shining's delays). Checked:
@@ -1014,6 +1015,144 @@ async def _cover_lock(env: _Env, check: Check) -> None:
           tilt_calls=_move(env))
 
 
+async def _lock_start_timer_first(env: _Env, check: Check) -> None:
+    """A lock whose timer is seen just before its originator (the report's two state changes
+    arrive one by one) keeps the existing flows: from sun tracking a user lock goes straight to
+    user_override, and a user lock during the drain neither stops it nor leaves rain_stopped
+    (the 30 s device_lock debounce, PG-2.2 rule 1a)."""
+    env.clear()
+    await env.seed({_TIMER["links"]: "7680"})
+    check("timer first: no device_lock yet", state="sun_automatik_cooling", tilt_calls=[])
+    await env.seed({_ORIGIN["links"]: "user"})
+    check("originator arrives → user_override", state="user_override", tilt_calls=[])
+    await env.hold(31)
+    check("31 s later: still user_override", state="user_override", tilt_calls=[])
+    await env.seed({_TIMER["links"]: "900"})
+    await env.seed({_ORIGIN["links"]: "unknown", _TIMER["links"]: "0"})
+    check("user lock clears (dry) → exit_to_normal", state="sun_automatik_cooling")
+    # The drain (as _rain_rate): a user lock starts during it, timer first.
+    await env.seed({_RAIN_RATE: ("2.5", {"unit_of_measurement": "mm/h"})})
+    await env.seed({_RAIN_RATE: ("0", {"unit_of_measurement": "mm/h"})})
+    check("rain ends → drain", state="rain_stopped", step=1)
+    await env.seed({_TIMER["rechts"]: "7680"})
+    await env.seed({_ORIGIN["rechts"]: "user"})
+    await env.hold(31)
+    check("user lock during the drain: drain goes on", state="rain_stopped", step=3,
+          tilt_calls=["state_manager: tilt=18"])
+    await env.seed({_TIMER["rechts"]: "900"})
+    await env.seed({_ORIGIN["rechts"]: "unknown", _TIMER["rechts"]: "0"})
+    await _far(env)
+    env.clear()
+    # Sub-second offsets from the earlier settle delays: check either side of the 5 min.
+    await env.hold(297)
+    check("drain: 15° held about 5 min", state="rain_stopped", step=3, tilt_calls=[])
+    await env.hold(3)
+    check("drain: 5 min → evaluate", state="sun_automatik_cooling", step=0,
+          tilt_calls=_move(env))
+
+
+_FROST_LOCK = {_TIMER["links"]: "7680", _TIMER["rechts"]: "7680"}  # originators stay unknown
+_LOCK_ENDS = ({_TIMER["links"]: "900", _TIMER["rechts"]: "900"},  # countdown, still locked
+              {_TIMER["links"]: "0", _TIMER["rechts"]: "0"})  # lifted (device SBP-13)
+_WATCHDOGS = ["watchdog_links: stop dach_links", "watchdog_rechts: stop dach_rechts"]
+
+
+async def _device_lock(env: _Env, check: Check) -> None:
+    """The drives' frost lock (originator unknown, timer 7680, device SBP-2) from sun tracking:
+    device_lock after the 30 s debounce, no move; the watchdogs keep forcing reports; an
+    unavailable lock sensor holds; the countdown holds; timers 0 → exit_to_normal, dry → sun
+    tracking (PG-2.2 rule 1a)."""
+    env.clear()
+    await env.seed(_FROST_LOCK)
+    check("frost lock seen: debounce", state="sun_automatik_cooling", lock="device",
+          tilt_calls=[])
+    await env.hold(31)
+    check("30 s later → device_lock", state="device_lock", tilt_calls=[], stop_calls=[])
+    # Timers set 12:00:30: the 12:05 tick finds them 4.5 min old, the 12:10 tick stale.
+    await env.hold(9 * 60)
+    check("device_lock, 10 min: one watchdog stop per drive, no move", state="device_lock",
+          tilt_calls=[], stop_calls=_WATCHDOGS)
+    env.clear()
+    await env.seed({_TIMER["links"]: "unavailable"})
+    check("dropout: lock unavailable", state="device_lock", lock="unavailable")
+    await env.seed({_TIMER["links"]: "0"})  # comes back unlocked on one drive only
+    check("one drive back unlocked: still device_lock", state="device_lock", lock="device")
+    await env.seed({_TIMER["links"]: "7680"})
+    await env.seed(_LOCK_ENDS[0])
+    check("countdown: still device_lock", state="device_lock", tilt_calls=[])
+    await _far(env)
+    env.clear()
+    await env.seed(_LOCK_ENDS[1])
+    check("timers 0 → exit_to_normal, dry → sun tracking", state="sun_automatik_cooling",
+          lock="none", tilt_calls=_move(env))
+
+
+async def _device_lock_unavailable_exit(env: _Env, check: Check) -> None:
+    """Timers lost (unavailable) while device_lock holds never count as unlocked; the exit
+    comes only when the drives report 0."""
+    await env.seed(_FROST_LOCK)
+    await env.hold(31)
+    check("device_lock", state="device_lock")
+    env.clear()
+    await env.seed({_TIMER["links"]: "unavailable", _TIMER["rechts"]: "unavailable"})
+    await env.hold(10 * 60)
+    check("both timers unavailable 10 min: hold, no move", state="device_lock", tilt_calls=[])
+    await _far(env)
+    env.clear()
+    await env.seed(_LOCK_ENDS[1])
+    check("drives report 0 → sun tracking", state="sun_automatik_cooling",
+          tilt_calls=_move(env))
+
+
+async def _device_lock_exit_drains(env: _Env, check: Check) -> None:
+    """device_lock exit with rain in the last hour: exit_to_normal → rain_stopped and the
+    drain (rain may have fallen unseen while the drives were locked)."""
+    await env.seed({_HOURLY_RAIN: ("0.4", {"unit_of_measurement": "mm"})})
+    await env.seed(_FROST_LOCK)
+    await env.hold(31)
+    check("device_lock", state="device_lock")
+    env.clear()
+    await env.seed(_LOCK_ENDS[1])
+    check("timers 0 with hourly rain → rain_stopped", state="rain_stopped", step=1,
+          tilt_calls=[])
+    await env.hold(30)
+    check("drain: 30 s → 8°", step=2, tilt_calls=["state_manager: tilt=12"])
+    await env.seed({_HOURLY_RAIN: ("0", {"unit_of_measurement": "mm"})})  # no drying wait
+    await env.hold(300)
+    check("drain: 5 min → 15°", step=3)
+    await _far(env)
+    env.clear()
+    await env.hold(300)
+    check("drain: 5 min → evaluate", state="sun_automatik_cooling", step=0,
+          tilt_calls=_move(env))
+
+
+async def _frost_handover(env: _Env, check: Check) -> None:
+    """Station frost while the drives also hold their frost lock: frost wins (rule 1 above
+    1a); the station warms while the lock is unavailable → frost holds; the lock is back and
+    settled (30 s) with the drives still locked → device_lock, no move; the drives unlock →
+    exit_to_normal."""
+    await env.seed({_TEMP: ("-1.5", _T)})
+    check("station frost", state="frost")
+    await env.seed(_FROST_LOCK)
+    await env.hold(31)
+    check("drive lock under frost: frost stays", state="frost")
+    env.clear()
+    await env.seed({_TIMER["links"]: "unavailable", _TIMER["rechts"]: "unavailable"})
+    await env.seed({_TEMP: ("3.5", _T)})
+    check("station warm, lock unavailable: frost holds", state="frost", tilt_calls=[])
+    await env.seed(_FROST_LOCK)
+    check("lock back (device): debounce, frost holds", state="frost", tilt_calls=[])
+    await env.hold(31)
+    check("30 s later: drives still locked → device_lock", state="device_lock", tilt_calls=[])
+    await env.seed(_LOCK_ENDS[0])
+    await _far(env)
+    env.clear()
+    await env.seed(_LOCK_ENDS[1])
+    check("drives unlock → sun tracking", state="sun_automatik_cooling",
+          tilt_calls=_move(env))
+
+
 async def _user_override(env: _Env, check: Check) -> None:
     """User lock from sun tracking → user_override, which rain cannot take over (guard on the
     user lock); the lock clears while it still rains → the state manager's rain entry (rule 2,
@@ -1065,6 +1204,11 @@ PROTECTED = {
     "rain_rate": _rain_rate,
     "cover_rain_lock_then_user": _cover_lock,
     "user_override": _user_override,
+    "lock_start_timer_first": _lock_start_timer_first,
+    "device_lock": _device_lock,
+    "device_lock_unavailable_exit": _device_lock_unavailable_exit,
+    "device_lock_exit_drains": _device_lock_exit_drains,
+    "frost_handover": _frost_handover,
     "master_switch": _master_switch,
 }
 
@@ -1121,6 +1265,57 @@ async def test_pv_power_wrapper(pergola_env: _Env) -> None:
     if env.state("shining") == "unavailable":
         failures.append("MPPT back: sun shining still unavailable")
     assert not failures, f"{len(failures)} PV check(s) failed:\n" + "\n".join(failures)
+
+
+# ── sensor.pergola_lock: named originator OR timer > 0 = locked (device SBP-1) ────────
+# (timer links, timer rechts, originator links, originator rechts) → state. Literal anchors.
+_LOCK_CASES = [
+    ("unknown", "unknown", "unknown", "unknown", "none"),  # production "no lock"
+    ("0", "0", "none", "none", "none"),  # the shared baseline's "no lock"
+    ("7680", "7680", "unknown", "unknown", "device"),  # frost lock (device SBP-2)
+    ("7680", "unknown", "unknown", "unknown", "device"),  # links timer alone
+    ("unknown", "870", "unknown", "unknown", "device"),  # rechts timer alone (SBP-13)
+    ("870", "0", "wind", "unknown", "device"),  # any other named source
+    ("300", "unknown", "user", "unknown", "user"),
+    ("unknown", "900", "unknown", "rain", "rain"),
+    ("900", "300", "rain", "user", "user"),  # user before rain (PG-2.2 rule 2 guard)
+    ("unknown", "unknown", "rain", "user", "user"),  # a named originator alone locks
+    ("0", "0", "rain", "unknown", "rain"),  # (the original originator rule)
+    ("unavailable", "7680", "unknown", "unknown", "unavailable"),  # dropout: no answer
+    ("7680", "unavailable", "unknown", "unknown", "unavailable"),
+    ("0", "0", "unavailable", "unknown", "unavailable"),
+    ("0", "0", "unknown", "unavailable", "unavailable"),
+]
+
+
+async def test_lock_sensor(pergola_env: _Env) -> None:
+    """sensor.pergola_lock (PG-2.4) for each lock-sensor combination. The state manager is off,
+    so its lock rules do not start the drain; the sensor alone is under test."""
+    env = pergola_env
+    manager = entity_id(env.hass, "automation", "automation", "pergola_state_manager")
+    await env.act("automation", "turn_off", {"entity_id": manager})
+    failures: list[str] = []
+    for t_l, t_r, o_l, o_r, want in _LOCK_CASES:
+        await env.seed({_TIMER["links"]: t_l, _TIMER["rechts"]: t_r,
+                        _ORIGIN["links"]: o_l, _ORIGIN["rechts"]: o_r})
+        if (got := env.state("lock")) != want:
+            failures.append(f"timers {t_l}/{t_r}, originators {o_l}/{o_r}: {got!r}, want {want!r}")
+    # A lock keeps its rain / user source until it lifts: the originators reset one report
+    # before the timers reach 0 (the two state changes arrive one by one).
+    for source in ("rain", "user"):
+        steps = [({_TIMER["links"]: "0", _TIMER["rechts"]: "0", _ORIGIN["links"]: "unknown",
+                   _ORIGIN["rechts"]: "unknown"}, "none"),
+                 ({_ORIGIN["links"]: source, _ORIGIN["rechts"]: source,
+                   _TIMER["links"]: "7680", _TIMER["rechts"]: "7680"}, source),
+                 ({_TIMER["links"]: "900", _TIMER["rechts"]: "900"}, source),
+                 ({_ORIGIN["links"]: "unknown", _ORIGIN["rechts"]: "unknown"}, source),
+                 ({_TIMER["links"]: "0", _TIMER["rechts"]: "0"}, "none"),
+                 ({_TIMER["links"]: "7680", _TIMER["rechts"]: "7680"}, "device")]
+        for i, (seed, want) in enumerate(steps):
+            await env.seed(seed)
+            if (got := env.state("lock")) != want:
+                failures.append(f"{source} lock course step {i}: {got!r}, want {want!r}")
+    assert not failures, f"{len(failures)} lock case(s) failed:\n" + "\n".join(failures)
 
 
 # ── Season sync: sensor.heating_cooling_indicator → input_boolean.pergola_heating ───────
