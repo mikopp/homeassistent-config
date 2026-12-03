@@ -88,8 +88,7 @@ change; their current values are kept by the package note named in `README.md` U
 
 ## Open questions
 
-- What is the recurring ~50 W level seen in summer, besides 10 W and 150 W [T54]?
-  `plans/heating-spf-correction.md`
+- What is the recurring ~50 W level seen in summer, besides 10 W and 150 W [T54]? #206
 - Electrical plan 3 (`README.md` Identity): is a network-operator block contact wired to terminal
   13 "EVU", when does it block, and does it explain `off` spells such as VWS-17 (`ehp/PowerCut`)?
   Menu 1 also shows "Sperrzeit Warmwasser" / "Sperrzeit Bereitschaft" [IA p.54], which the
