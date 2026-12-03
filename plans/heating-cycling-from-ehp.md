@@ -5,7 +5,7 @@
 Run statistics now come from the ehp's own counters and `ehp/Comp`. Energy and efficiency are
 split by `sensor.heating_energy_mode`. All of this is implemented and deployed. Where it lives:
 - The mode table and design: design HPB-2.
-- Entities and owner decisions: `doc/heating_pv_boost/notes.md` "Energy modes".
+- Entities and owner decisions: `doc/heating/notes.md` "Energy modes".
 - The unit's run behaviour: device VWS-11…13.
 - `ehp/Comp` lag against the supply draw: device `interface.md`.
 - The return temperature during a hot-water charge: device VWS-12.
@@ -38,6 +38,25 @@ Knowledge homes this plan will update:
     system: the 30-day yield sum reads them. Check the `days` attribute of
     `space_heating_yield_30d` first (8.9 on 2026-11-21, so the earliest is about 2026-12-12).
     Then drop the "Rolling 30 days" pre-merge clause from notes "Energy modes".
+18. [TODO] Unit questions behind the heating mode (device VWS-17, VWS-6; from HA history and
+    reads, no setting changes):
+    - The next `off` spell below `mc/OtShutdownLimit` (like 2026-10-16 at about 13 °C): note the
+      outdoor value, mode and time program (VWS-17).
+    - Does `ehp/Hc1Pump` read on while hcmode is `off`? Recorded Shelly power showed about 83 W
+      in `heat` (idle) and about 9 W in `off`, which does not obviously match a pump running while
+      `off`; `Hc1Pump` is read now, so this can be checked.
+    - Frost protection with mode `off` below 3 °C (VWS-6): does heating follow the room
+      temperature, and does it come on once after `uih/FrostOverRideTime` (3 h) or repeat every
+      3 h (owner reading, UNPROVEN)?
+    - Electrical plan 3 EVU block. Hypothesis (owner, unconfirmed): the block contact is wired;
+      the panel shows "Sperrzeit" at some times around lunch. Test: `ebusctl read -f PowerCut`
+      (device `registers-ehp.md`) during such a spell and outside it, or poll it for a few days;
+      note the menu 1 status text at the same time ("Sperrzeit" there may be compressor timing,
+      not EVU). `1` at lunch: wired, times from the device; `0` during a panel Sperrzeit:
+      compressor timing. Outside a spell `PowerCut` answers forced reads, `no` on 2026-11-23
+      20:20 (device T53); the lunch-time reading is still open. Does a block explain the `off`
+      spells?
+    - Result (all four): device `protections.md` (T rows).
 
 ## Status
 
@@ -45,7 +64,8 @@ Knowledge homes this plan will update:
 - [DONE] 17: the hot-water end is settled from statistics (device VWS-13); no valve test needed.
 - [TODO] 14 (cooling season)
 - [TODO] 15 (owner, earliest about 2026-12-12)
-- [TODO] 13 Close: after 14 and 15, or once the owner agrees to close without the cooling
+- [TODO] 18 (unit questions on `off`, `Hc1Pump`, frost delay, EVU block)
+- [TODO] 13 Close: after 14, 15 and 18, or once the owner agrees to close without the cooling
   check. In that case, note the cooling row as UNPROVEN in design HPB-2.
 
 ## Close

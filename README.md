@@ -40,40 +40,31 @@ MQTT-based monitoring of a Victron solar/battery/grid installation (MPPT charger
 - **Utility meters**: monthly billing meters aligned to the Austrian tariff reset date (1st of month)
 - **Status**: charger/inverter mode detection, system state
 
-### `packages/heating_pv_boost.yaml` — PV Slab Pre-Charging (Vaillant geoTHERM via ebusd)
+### `packages/heating.yaml` — Vaillant geoTHERM via ebusd
 
-Uses midday PV surplus to over-charge the underfloor slab, so the house coasts through the evening
-without drawing grid or house battery. The slab is the only thermal store in the system — there is
-no buffer tank — so the heat pump's return temperature reads directly on its charge state.
+Tracks the heat pump over ebusd and keeps the numbers for tuning it by hand. The only thing HA
+writes automatically is the heating mode, and that stays off until the owner arms it.
 
 - **Division of responsibility**: Loxone owns human comfort and publishes one boolean (*is the
-  house warm enough?*); Home Assistant owns energy and decides when to charge; the Vaillant owns
-  the machine (weather compensation, frost protection, compressor protection; room influence is
-  off)
-- **Surplus**: PV generation minus house load *excluding the heating circuit*, so the figure does
-  not collapse the moment the boost starts drawing — grid export is unusable here because the
-  battery absorbs surplus first
-- **Setpoint**: derived from the HA helper `input_number.heating_comfort_temp`, the only comfort
-  knob while the writer is armed (with it off, `number.geotherm_heating_temp_desired` sets it by hand); `mc/TempDesiredLow` is the machine's frost floor and HA ignores it. Nothing is captured or
-  restored, and the target is always absolute so a retry or restart cannot compound it
-- **Interlocks**: cooling (the same hydraulics serve both), hot-water charging (which masks the
-  return temperature), the resistive backup heater, battery state of charge, and the heat pump's
-  own 20-minute compressor restart lock
-- **Mode law**: HA writes only `on` or `off` (the Vaillant's time program is unused): `off` when
-  Loxone says warm enough or in cooling season, `on` otherwise or for a slab boost (heating mode
-  only — cooling is a separate register); nothing on an unknown season, at most one change per
-  30 min. Below 3 °C outdoor the Vaillant's frost protection still heats in `off`
-- **Slab boost only in active heating season** — not in neutral (shoulder) season
-- **Compressor cycling observation**: energy integral, flow setpoint, compressor demand, the
-  start-integral / hysteresis settings, lifetime counters, and derived starts per day, average and
-  last run length (hot-water runs excluded) and 24 h duty cycle, plus daily SPF (incl. hot water) — to tune away short compressor runs (see
-  `doc/heating_pv_boost/notes.md`)
+  house warm enough?*); the Vaillant owns the machine (weather compensation, frost protection,
+  compressor protection; room influence is off); the owner sets `mc/TempDesired` by hand with
+  `number.geotherm_heating_temp_desired`
+- **Registers**: every ebusd register the package reads (flow, return, outdoor, integral,
+  hysteresis, pump, compressor, counters) as a sensor, polled through a registration automation
+- **Run statistics and SPF**: starts per day, average and last run length, 24 h duty cycle, energy
+  modes with per-mode electricity and yield meters, daily and rolling 30-day SPF (see
+  `doc/heating/notes.md`)
+- **Interlocks**: season (heating, neutral, cooling), the hot-water return-temperature mask, ebusd
+  and Loxone liveness
+- **Mode law**: when armed, HA writes `mc/OperatingMode` only, `on` or `off` (the Vaillant's time
+  program is unused): `off` when Loxone says warm enough or in cooling season, `on` otherwise;
+  nothing on an unknown season, at most one change per 30 min. Below 3 °C outdoor the Vaillant's
+  frost protection still heats in `off`
 - **Transport**: `ebusd/*` reaches HA through a Mosquitto bridge that is an explicit per-topic
   allowlist — every new register needs its bridge lines added on the broker host after deploy
 
-*Phase 1 (current): read-only. Every sensor and the full decision are live, but nothing is written
-to the heat pump. See `plans/ebusd-pv-heating-optimization.md` for the rollout and
-`doc/devices/vaillant-vws-83-2/interface.md` for the verified ebusd register decodes.*
+*Decision and open questions: `doc/heating/design.md` (HPB-3 records why a PV slab boost was
+rejected); `doc/devices/vaillant-vws-83-2/interface.md` for the verified ebusd register decodes.*
 
 ### `packages/energy.yaml` — Metered Devices for the Energy Dashboard
 MQTT sensors for every individually metered appliance, plus the wallbox abstraction layer.
@@ -100,7 +91,7 @@ Custom [Lovelace](https://www.home-assistant.io/dashboards/) dashboards in YAML 
 |------|-----|---------|
 | `dashboards/Pergola-management.yaml` | `/pergola-management` | Full pergola control panel: cover positions, sun angles, mode selector, state history |
 | `dashboards/airflow-dashboard.yaml` | `/airflow-monitoring` | Ventilation monitoring: ERV profile, humidity sensors, dew point, boost controls |
-| `dashboards/heating-dashboard.yaml` | `/heating-pv-boost` | Heat pump status, slab boost decision, every `heating_pv_boost` entity, and its settings |
+| `dashboards/heating-dashboard.yaml` | `/heating-pv-boost` | Heat pump status, run statistics, energy modes and SPF, comfort control and its settings |
 
 Dashboard element fragments live in `dashboards/elements/` and are included via `!include`.
 
@@ -169,5 +160,5 @@ The `tests/` directory contains a `pytest` suite:
 | `ha/test_heating_cooling_indicator.py` | In-process: indicator thresholds, order clamp and 1 °C hysteresis |
 | `ha/test_energy_wallbox.py` | In-process: wallbox wrapper sensors, unit normalisation (W/kW, Wh/kWh) and availability propagation |
 | `ha/test_victron.py` | In-process, real MQTT broker: Victron instant-power formulas (Venus OS payloads, expiry); on real minute ticks the energy accumulators (η, conversion loss, counter-delta baselines, battery residual) and the grid import/export integration; keep-alive publish |
-| `ha/test_heating_pv_boost.py` | In-process, real MQTT broker: PV surplus, compressor and cycling formulas, cooling interlock, derived setpoint (ebusd, Shelly and Victron payloads); on a frozen clock the hot-water return mask, slab decision delays, last compressor run, history_stats and daily meter reset |
+| `ha/test_heating.py` | In-process, real MQTT broker: compressor and cycling formulas, cooling interlock (ebusd and Shelly payloads); on a frozen clock the hot-water return mask, last compressor run, history_stats and daily meter reset |
 | `ha/test_energy_pool_pump.py` | In-process, real MQTT broker: pool pump Shelly payloads through the real value_templates |

@@ -55,16 +55,25 @@ The flow setpoint is capped by `FlowTempMax` whatever the curve (`protections.md
 
 ## How closely this unit follows it
 
-- **VWS-30** The unit's setpoint jumps where the table is smooth: at 0.14 / `TempDesired` 22.5 one
-  edge at ≈ −2.5 °C (unit's outdoor value) was seen, crossed once each way, 27.5 ↔ 29.5 with no
-  hysteresis, flat on both sides (27.5 from +1.06 to −2.38 °C where the formula goes
-  28.5 → 29.2; 29.5 from −2.62 to −4.25 °C, formula 29.3 → 29.6) [T21]; at 0.13 / 22 the
-  setpoint jumped 24 ↔ 26, never 25 [T23]; at 0.14 / 22.0 W stepped 27 ↔ 26 at ≈ 1.9 °C, a
-  1 K step, no hysteresis [T49]. Step sizes and edges elsewhere: `behaviour.md` Open questions.
-- The unit's whole-degree setpoint runs 0–2 K below the formula, mostly 0.5–1.5 K: 0.15 / 22
-  within −1.4 … +0.1 K; 0.13 / 22 and 0.14 / 22.5 0.8–2.1 K below; 0.13 / 22 ≈ 2 K below at 8 °C,
-  more than whole-degree readings explain [T24]. Measured on `mc/Status0a` field 4 (= floor of
-  `mc/FlowTempDesired`, up to 1 K below it, like `uih/FlowTempDesired` [T25]) against the house
-  weatherstation (±1 K, night and evening hours), which reads warmer than the unit's outdoor
-  sensor (`behaviour.md` VWS-31).
-- Every fine setpoint seen so far (2026-11-21…22) is `TempDesired` + a whole number [T20].
+- **VWS-30** The setpoint is a staircase, not the smooth curve: fine setpoint = `TempDesired` + n,
+  n set by x = curve × (`TempDesired` − outdoor) alone:
+
+  | x | below 1.4 (seen to 0.88) | 1.4–2.1 | 2.1–2.8 | 2.8–3.5 | 3.5–4.2 | from 4.2 (seen to 4.31) |
+  |---|---|---|---|---|---|---|
+  | n | +1.5 | +2.5 | +4 | +5 | +7 | +8 |
+
+  The same for every curve tested (0.03–0.14) [T65] [T66]; the edges were bracketed at
+  1.17–1.47, 2.05–2.35, 2.78–2.83, 3.47–3.57 and 4.17–4.31, all consistent with multiples of 0.7
+  (the exact values are our reading). So the slope only stretches the staircase along the outdoor
+  axis (edge at outdoor = `TempDesired` − edge x / curve) and never changes the step heights;
+  `TempDesired` moves it along both axes. Trap: below x 2.1 the fine setpoint is `TempDesired` +
+  x.5, so W (its floor) steps 2 K at x 2.1 with a whole-degree `TempDesired` (27 → 25 at 23.0) but
+  1 K with a half-degree one (27 → 26 at 23.5). No hysteresis; the live outdoor value counts
+  [T64]. A write moves `mc/FlowTempDesired` within 3 s, the `uih/FlowTempDesired` copy 30–60 s
+  later [T65].
+- Against the formula [KF] the staircase lies 0–1.6 K below it inside a band and ≈ 0.2 K above
+  just past the 3.5 and 4.2 edges (our comparison with [T65]). W, the whole degree the
+  integral uses, is the floor of the fine setpoint (`mc/Status0a` field 4 and
+  `uih/FlowTempDesired` alike) [T25].
+- Every fine setpoint seen 2026-11-21…22 is `TempDesired` + a whole number [T20]: all at x ≥ 2.1
+  (VWS-30).

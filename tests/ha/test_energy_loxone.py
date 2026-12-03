@@ -2,7 +2,7 @@
 
 The six appliance meters of packages/energy.yaml (washer, tumble dryer, dishwasher: power in kW,
 lifetime energy in kWh) and the comfort flag `loxone/heating/warm_enough` of
-packages/heating_pv_boost.yaml get real payloads over the real broker; their resulting state (and
+packages/heating.yaml get real payloads over the real broker; their resulting state (and
 units) is asserted. The FIRST payload of every topic is the exact string seen on the live broker
 (MQTT Explorer, 2026-11-12: bare numbers with 3 decimals, `On` for the flag); the following ones are
 variants derived from the templates (rounding, a running load, whitespace, empty, the flag in
@@ -104,8 +104,8 @@ _FLAG: list[tuple[str, Callable[[str], bool], str]] = [
 ]
 
 
-# warm_enough drives the real heating_pv_boost entities: also runs under `--package heating_pv_boost`.
-@pytest.mark.package("heating_pv_boost")
+# warm_enough drives the real heating entities: also runs under `--package heating`.
+@pytest.mark.package("heating")
 async def test_loxone_inputs(ha: HomeAssistant, broker: Broker) -> None:
     """Every Loxone payload of the tables, one HA; every failing step is named in the one assert."""
     ids = {m.unique_id: entity_id(ha, "sensor", "mqtt", m.unique_id) for m in METERS}

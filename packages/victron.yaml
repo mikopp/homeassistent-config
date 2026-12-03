@@ -391,7 +391,7 @@ template:
 
       # ── PV net power / PV surplus (whole-house, AC-referenced) ───────────────
       # net = solar_ac + ac_pv - ac_load (AC side). victron_pv_net_power stays signed, because
-      # consumers that add a load back (packages/heating_pv_boost.yaml) need the deficit;
+      # a consumer that adds a load back needs the deficit;
       # victron_pv_surplus_power is the same clamped at 0.
       # Availability on the load side only; a missing PV term is 0 W (VIC-10).
       - name: "Victron PV Net Power"

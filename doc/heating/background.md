@@ -1,9 +1,10 @@
-Background only: not design-relevant; current facts are in doc/heating_pv_boost/notes.md.
+Background only: not design-relevant; current facts are in doc/heating/notes.md.
 
-# heating_pv_boost: background
+# heating: background
 
-History, investigations and one-day snapshots for `packages/heating_pv_boost.yaml`. Never cite this
-file as current behaviour; current package facts are in `doc/heating_pv_boost/notes.md`,
+History, investigations and one-day snapshots for `packages/heating.yaml` (named
+`heating_pv_boost.yaml` until 2026-12-03). Never cite this
+file as current behaviour; current package facts are in `doc/heating/notes.md`,
 register decodes in `doc/devices/vaillant-vws-83-2/registers-*.md`. IDs `HPB-B<n>` are stable.
 Text below is kept as written at the time (moved out of the note and the YAML comments).
 
@@ -124,6 +125,78 @@ From the closed plan `heating-compressor-cycling`.
   0.15 → 0.13 (≈ 11-14) → 0.14 (11-20 evening, read-back confirmed), `TempDesired` 22.5 (HA) and
   the mode change to `on`. Integral and flow at run stop were not extracted.
 - **Owner decision (2026-11-21):** no `CompHysteresis` +1 K for now; the plan was closed.
+
+## HPB-B5 PV slab pre-charging: the closed rollout plan (2026-10 to 2026-12)
+
+Story of `plans/ebusd-pv-heating-optimization.md`, closed 2026-12-03 when the boost was dropped
+(design HPB-3).
+
+**Context.** Vaillant geoTHERM on ebus, Victron PV + battery, a Loxone Miniserver that decided when
+the house needs heat. Goal: use midday PV surplus to over-charge the underfloor slab so the house
+coasts through evening and night without grid or battery draw. The slab is the only thermal store
+(no buffer tank: `uih/EhpHeatBufferAvailable` `off`, buffer sensors `cutoff`), which is why
+`ehp/HcReturnTemp` reads as slab charge state.
+
+**Division of responsibility.** Loxone: comfort only, publishes one boolean `warm_enough`, stopped
+writing the heat pump 2026-10-30, never controls room valves (all loops open, no bedroom
+throttling, owner 2026-11-06). HA: energy, PV surplus, slab decision, writes `mc/OperatingMode`
+and `mc/TempDesired`, mode only `on`/`off`, never `auto`/`low` (owner 2026-11-14). Vaillant: weather
+compensation, compressor protection, outdoor cutoff.
+
+**10-30 law replaced (2026-11-14).** `auto` normally and `on` for "not warm enough" let Loxone only
+add heat; once Loxone stopped writing `low`, nothing turned the heating down and the house
+overheated. Decided: heat = `on` (the time program is ignored; `TempDesiredLow` is only the frost
+floor), warm enough = `off`, not warm / unknown / 24 h silent = `on`, one mode change per 30 min,
+cooling season = `off`, unknown season = no write. Accepted risk: a stuck "warm enough" could
+leave the house unheated; mitigations 24 h silence heats and garbage payloads count as not warm.
+
+**Why grid export is not the surplus signal.** The battery absorbs surplus first, so grid export
+turns positive only once the battery is full, too late to charge a slab; "generation minus load"
+self-cancels once the boost draws 2 kW. The surplus sensor therefore excluded the heating
+circuit's own draw.
+
+**Rejected alternatives.** HA rebuilding room comfort from HA room sensors (Loxone holds per-room
+setpoints); HA toggling the VR 90 Raumaufschaltung (its write is not in the catalog, and the
+architecture does not need room trim: one-time manual `Keine` instead); never writing `off` in
+heating season (house overheats); `auto` with the unit's time program; `--mqttjson` (breaks the
+Loxone integration's plain `;` payloads).
+
+**Transport.** Option A: repoint ebusd at HA's broker (rejected: moves data out from under
+Loxone's display). Option B: bridge HA's Mosquitto to ebusd's broker, additive, chosen and
+deployed 2026-10-30 as an explicit per-topic allowlist (`in` per state topic, `/get out` per poll,
+`/set out` per write), not the `ebusd/# in` snippet first drafted, which could not carry the
+outbound polls.
+
+**Observations (2026-10-17, ~46 h, boost disabled).**
+1. Read path works; the hot-water mask `delay_off` ended exactly 25 min after the generator left
+   `water`; `warm_enough` was the exact inverse of `mc/OperatingMode` (Loxone still wrote the
+   mode then).
+2. Night-time surplus spikes (net + heater summed from two sources with different latency, 1232 W
+   with no sun); fixed by capping at PV generation.
+3. The battery SOC gate was a no-op (battery sat at the Victron floor of 30 %).
+4. Loxone derives activity from hcmode, `ActualEnvironmentPower` and `Hc1Pump`; a Loxone `on` is a
+   permission, not a command; Shelly power ~83 W in `heat` idle and ~9 W in `off`.
+5. Heating draw never exceeds ~2 kW, usually ~1.8 kW; hot water ~3.5 kW.
+6. After a restart the slab decision went unavailable, unknown, then off after the 20 min delay.
+7. Possible outdoor shutdown above `mc/OtShutdownLimit` (one day, 10-17); 10-16 `off` at ~13 °C
+   unexplained (now a unit question in `plans/heating-cycling-from-ehp.md`).
+8. After the 2026-10-30 owner changes (Loxone stopped writing, `auto` time program,
+   `CompIntegral` −180, curve 0.15) the compressor still started about hourly in mild weather;
+   see the short-cycling section above.
+
+**Status history.** Phase 1 read-only decision layer deployed (surplus clamp, season thresholds as
+helpers, poll registration automation, transport confirmed live 2026-10-17); Loxone mode writing
+stopped 2026-10-30; Phase 2 comfort control implemented 2026-11-14 (mode plus setpoint writer,
+never armed); catalog generation confirmed (ebusd 26.1); short-cycling plan closed 2026-11-21.
+Phases 3 (slab boost) and 4 never started.
+
+## HPB-B6 Decision: PV slab boost and the TempDesired writer removed (2026-12-03)
+
+The owner dropped the boost after an analysis of 2026 data and the Kremsmünster normals; the
+reasons stand in design HPB-3. The `mc/TempDesired` writer of the comfort control, the surplus and
+slab-decision sensors, their helpers and dashboard cards went with it; the mode writer
+(`warm_enough`) stays, disarmed. Package, docs and tests were renamed `heating` in the same change;
+entity ids and `unique_id`s did not change.
 
 ## Efficiency → SPF H4: YieldTotal is environmental yield (2026-11-26 to 2026-12-03)
 

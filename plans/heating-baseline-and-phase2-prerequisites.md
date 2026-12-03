@@ -8,7 +8,7 @@ and unaffected. This was meant to be temporary: revert to 5 once the tuning work
 raw history older than 5 days.
 
 Everything else this plan covered is done and lives in its homes: the `/set out` bridge rule
-(`doc/heating_pv_boost/notes.md` "Invariants", device VWS-41), the counting rules (the note's
+(`doc/heating/notes.md` "Invariants", device VWS-41), the counting rules (the note's
 "Decisions in force"), the `count` unit on `sensor.geotherm_heating_compressor_starts` (YAML).
 SOC 50 is slab plan step 8c. The story is in git history (#129-#134 era, this plan's earlier text).
 
@@ -28,4 +28,4 @@ Knowledge homes touched at close: `configuration.yaml` comment only.
 
 ## Close
 - [TODO] Close: point the `configuration.yaml` comment to its final reason (or none), drop this
-  plan from `doc/heating_pv_boost/notes.md` "Related", delete this plan (`doc/KNOWLEDGE.md#K-6`)
+  plan from `doc/heating/notes.md` "Related", delete this plan (`doc/KNOWLEDGE.md#K-6`)

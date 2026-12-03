@@ -19,7 +19,6 @@ BASELINE_ACTIONS: list[tuple[str, str, dict]] = [
     ("input_boolean", "turn_off", {"entity_id": "input_boolean.pergola_heating"}),
     ("input_boolean", "turn_on", {"entity_id": "input_boolean.pergola_cooling_optimized"}),
     ("input_boolean", "turn_off", {"entity_id": "input_boolean.airflow_cooling_automatic_enabled"}),
-    ("input_boolean", "turn_off", {"entity_id": "input_boolean.heating_pv_boost_enabled"}),
     ("input_select", "select_option", {
         "entity_id": "input_select.pergola_automation_state",
         "option": "sun_automatik_cooling",
@@ -47,13 +46,6 @@ BASELINE_NUMBERS: dict[str, float] = {
     "input_number.pergola_slat_thickness": 3,
     "input_number.airflow_bypass_efficiency_max": 0.818,
     "input_number.airflow_bypass_efficiency_min": 0.05,
-    # The owner's comfort value (in-season setpoint 22.0).
-    "input_number.heating_comfort_temp": 21,
-    "input_number.heating_boost_offset": 1.5,
-    "input_number.heating_pv_surplus_threshold": 1500,
-    "input_number.heating_pv_deficit_threshold": 500,
-    "input_number.heating_pv_min_battery_soc": 70,
-    "input_number.heating_return_temp_max": 30,
     # Production values for the indicator thresholds (heating below / passive cooling
     # above / active cooling above).
     "input_number.heating_indicator_heating_below": 12,
@@ -193,8 +185,7 @@ BASELINE_STATES: dict[str, tuple[str, dict]] = {
     "sensor.airflow_wheatherstation_outdoor_temp_5min": ("21.5", {"unit_of_measurement": "°C", "device_class": "temperature"}),
     # Heating/cooling indicator (template sensor from another package)
     "sensor.heating_cooling_indicator": ("neutral", {}),
-    # Shelly Pro 3EM on the heating circuit (MQTT). Load-bearing for sensor.heating_pv_surplus,
-    # which subtracts it so the surplus figure is invariant under the heat pump's own draw.
+    # Shelly Pro 3EM on the heating circuit (MQTT): the electricity input of the heating energy meters.
     "sensor.technikraum_heizung_heizung_power": ("0", {"unit_of_measurement": "W", "device_class": "power", "state_class": "measurement"}),
     # ebusd heat-pump telemetry (MQTT — no broker in CI). Values mirror a real idle reading:
     # generator off, flow ~25 °C, return ~25 °C, setpoint 21.0.

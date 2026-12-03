@@ -11,9 +11,9 @@ service calls (root `CLAUDE.md` "MCP usage").
   (`.claude/rules/ha-yaml.md` "Entity IDs"). The dedup session had no ha-mcp, so the live ids
   are still unverified:
   - **Confirmed by use:** `sensor.technikraum_heizung_heizung_power`. It is referenced by
-    `packages/heating_pv_boost.yaml` and `dashboards/heating-dashboard.yaml:228`.
+    `packages/heating.yaml` and `dashboards/heating-dashboard.yaml:228`.
   - **Unverified:** `sensor.technikraum_heizung_heizung_energy`. It is the `source:` of
-    `heating_electricity_daily` and `heating_electricity_by_mode` (`packages/heating_pv_boost.yaml`,
+    `heating_electricity_daily` and `heating_electricity_by_mode` (`packages/heating.yaml`,
     `source: sensor.technikraum_heizung_heizung_energy`), and the YAML comment above the first
     says "verify it after deploy".
   - **Unverified:** the pool pump ids `sensor.pool_pump_*` and `binary_sensor.pool_pump_switch`.
@@ -62,7 +62,7 @@ service calls (root `CLAUDE.md` "MCP usage").
    "unverified" / "not live-verified" marks only for ids that were looked up. Mark any id that
    is not found as such.
 4. [TODO] If any live id differs from a reference in the repo, fix the reference and say so:
-   - `packages/heating_pv_boost.yaml`: both `source: sensor.technikraum_heizung_heizung_energy`
+   - `packages/heating.yaml`: both `source: sensor.technikraum_heizung_heizung_energy`
      meters and the `statistic_id IN ('sensor.technikraum_heizung_heizung_energy')` query; remove
      the "verify it after deploy" comment once the id is confirmed
    - `tests/baseline.py` (go-e seeds)

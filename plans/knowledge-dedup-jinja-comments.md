@@ -8,7 +8,7 @@ style in `doc/KNOWLEDGE.md` K-5 and `.claude/rules/ha-yaml.md`). Branch
 `grep -rc '{#' packages custom_templates`.
 
 ## Overview
-The earlier dedup PRs (victron #144, heating_pv_boost #145, pergola #150, airflow #152) only
+The earlier dedup PRs (victron #144, heating #145, pergola #150, airflow #152) only
 touched YAML `#` comments. Jinja `{# #}` comments inside templates were left alone because they
 are template text. #152 showed they hold the same kind of duplication (repeated "no default
 needed", "was ...", rules already in design/notes). This plan applies the same dedup to them for
@@ -17,7 +17,6 @@ the packages that are otherwise done. No behaviour change.
 | File | `{#` comments | Notes |
 |---|---|---|
 | `packages/victron.yaml` | 4 (`:305`, `:331`, `:482`, `:496`) | `float(0)` rationale for expiring MQTT sensors (ha-mqtt skill), "gate identical to ..." pair |
-| `packages/heating_pv_boost.yaml` | 3 (`:580`, `:584`, `:848`) | PV net/clamp explanation, boost-season gate with a dated "owner decision 2026-10-30" |
 | `packages/heating_cooling_indicator.yaml` | 3 (`:99`, `:104`, `:118`) | thresholds / hysteresis, already in design AF-4; was out of scope of the airflow plan |
 | `packages/pergola.yaml`, `packages/energy.yaml` | 0 | nothing to do today; `energy` has its own plan |
 
@@ -28,7 +27,7 @@ MUST pass before a commit:
 1. **Render-equivalence (the one that proves the code is untouched):**
    ```bash
    .venv/bin/python .github/scripts/yaml_semantic_equal.py --ignore-jinja-comments master \
-     packages/victron.yaml packages/heating_pv_boost.yaml packages/heating_cooling_indicator.yaml
+     packages/victron.yaml packages/heating_cooling_indicator.yaml
    ```
    Must print `OK` for every file. It strips `{# ... #}` and collapses whitespace in every string,
    then compares the data trees: any change to template code, quoted literals, keys, values or
@@ -43,7 +42,7 @@ edit (comment text is data). Do not use it as the gate for this plan. Use it onl
 `#`-only edits.
 
 Also run `.github/scripts/ci-local.sh`, `git ls-files --eol` (no `w/crlf`/`i/crlf`), and let CI run
-the behavioural tests (`tests/test_victron.py`, `tests/test_heating_pv_boost.py`,
+the behavioural tests (`tests/test_victron.py`, `tests/test_heating.py`,
 `tests/test_heating_cooling_indicator.py`). Docker-based `check_config` and pytest cannot run
 locally.
 
@@ -63,16 +62,13 @@ locally.
 2. [TODO] `victron.yaml`: dedupe the 4 comments (point the `float(0)` reasoning at the `ha-mqtt`
    skill / note; merge the two "gate identical to ..." comments into one cross-reference). Run the
    gate. Update this plan's status.
-3. [TODO] `heating_pv_boost.yaml`: dedupe the 3 comments (PV net/clamp pointer to the design
-   section that holds it; drop the dated owner decision, keeping only the current rule). Run the
-   gate.
-4. [TODO] `heating_cooling_indicator.yaml`: dedupe the 3 comments against design AF-4 (airflow
+3. [TODO] `heating_cooling_indicator.yaml`: dedupe the 3 comments against design AF-4 (airflow
    design holds the thresholds and hysteresis). Run the gate.
-5. [TODO] Run the negative test of the gate (see above), `ci-local.sh`, `git ls-files --eol`.
-6. [TODO] Review: one sonnet agent checks that no current fact was lost; a second sonnet agent
+4. [TODO] Run the negative test of the gate (see above), `ci-local.sh`, `git ls-files --eol`.
+5. [TODO] Review: one sonnet agent checks that no current fact was lost; a second sonnet agent
    challenges its findings; apply corrections.
-7. [TODO] Push; CI green.
-8. [TODO] Close: every removed fact has a home. Delete this plan in the PR's last commit
+6. [TODO] Push; CI green.
+7. [TODO] Close: every removed fact has a home. Delete this plan in the PR's last commit
    (`doc/KNOWLEDGE.md#K-6`).
 
 ## Risks

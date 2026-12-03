@@ -39,14 +39,11 @@ views:
             name: Circuit Return Temp (raw, includes hot water)
           - entity: sensor.heating_circuit_return_temp_valid
             name: Circuit Return Temp (valid, hot water masked)
-          - entity: input_number.heating_comfort_temp
           - entity: sensor.geotherm_heating_temp_desired
-          - entity: sensor.heating_target_temp
-            name: Target Temp (derived from comfort, written by Phase 2)
-          # Hand setter for mc/TempDesired while the comfort control is off; the curve is set at
-          # the panel only (plans/heating-curve-tuning.md).
+          # Hand setter for mc/TempDesired; nothing else writes it. The curve is set at the panel
+          # only (plans/heating-curve-tuning.md).
           - entity: number.geotherm_heating_temp_desired
-            name: Set Temp Desired (by hand; comfort control overwrites it while on)
+            name: Set Temp Desired (by hand)
           - entity: sensor.geotherm_heating_curve
             name: "Setting: heating curve"
           - entity: sensor.geotherm_heating_outdoor_temp
@@ -78,7 +75,7 @@ views:
           - entity: sensor.heating_circuit_return_temp_valid
           - entity: sensor.geotherm_heating_hvac_action
 
-      # ── 1b. Compressor cycling (doc/heating_pv_boost/notes.md) ─────────────
+      # ── 1b. Compressor cycling (doc/heating/notes.md) ─────────────
       # Goal: fewer, longer runs. Short-cycling looks like many runs of ~5 min.
       # Starts = the machine's own counters (heating + hot water = compressor starts). The average
       # run is the compressor's on-time over those starts, so a heating → hot water → heating run
@@ -148,7 +145,7 @@ views:
           - entity: sensor.heating_yield_daily
             name: All modes
 
-      # ── 1d. SPF H4, rolling 30 days (→ doc/heating_pv_boost/notes.md "Energy modes") ──
+      # ── 1d. SPF H4, rolling 30 days (→ doc/heating/notes.md "Energy modes") ──
       # From the 30-day sums of long-term statistics, up to ~1 h behind; unknown below
       # 10 kWh electricity. "Days covered" < 30 while the history is younger than the window.
       - type: entities
@@ -198,68 +195,20 @@ views:
           - entity: sensor.geotherm_heating_outdoor_temp
           - entity: sensor.geotherm_heating_hvac_mode
 
-      # ── 2. Slab boost status ───────────────────────────────────────────────
-      - type: entities
-        title: Slab Boost
-        entities:
-          - entity: input_boolean.heating_pv_boost_enabled
-          - entity: binary_sensor.heating_slab_mode_wanted
-            name: "Slab charge wanted (Phase 1, observation only)"
-          - entity: sensor.heating_pv_surplus
-          - entity: sensor.victron_battery_soc
-          - entity: schedule.heating_pv_window
-          - entity: sensor.heating_circuit_return_temp_valid
-            name: Return Temp (valid)
-          - entity: input_number.heating_return_temp_max
-            name: Return Temp saturation limit
-
-      # ── 2b. Comfort control (Phase 2 writer) ───────────────────────────────
-      # Master switch of the writer, with wanted vs actual and the hold stamps, so a lost write
-      # is visible. → doc/heating_pv_boost/notes.md
+      # ── 2. Comfort control (mode writer) ───────────────────────────────────
+      # Arming switch, wanted vs actual mode and the hold stamp, so a lost write is visible.
+      # → doc/heating/notes.md
       - type: entities
         title: Comfort Control
         entities:
           - entity: input_boolean.heating_comfort_control_enabled
-          - entity: input_number.heating_comfort_temp
           - entity: binary_sensor.loxone_heating_heating_loxone_warm_enough
             name: Loxone warm enough
           - entity: sensor.heating_wanted_operating_mode
             name: Mode wanted
           - entity: sensor.geotherm_heating_hvac_mode
             name: Mode actual
-          - entity: sensor.heating_target_temp
-            name: Setpoint wanted
-          - entity: sensor.geotherm_heating_temp_desired
-            name: Setpoint actual
           - entity: input_datetime.heating_mode_last_written
-          - entity: input_datetime.heating_temp_desired_last_written
-
-      - type: gauge
-        entity: sensor.heating_pv_surplus
-        name: PV Surplus
-        min: 0
-        max: 6000
-        needle: true
-        severity:
-          green: 1500
-          yellow: 500
-          red: 0
-
-      - type: history-graph
-        title: Surplus and Decision
-        hours_to_show: 24
-        entities:
-          - entity: sensor.heating_pv_surplus
-          - entity: binary_sensor.heating_slab_mode_wanted
-
-      - type: entities
-        title: PV Surplus Inputs
-        entities:
-          - entity: sensor.victron_pv_net_power
-            name: Whole-house PV net (AC-referenced, signed)
-          - entity: sensor.victron_pv_surplus_power
-          - entity: sensor.technikraum_heizung_heizung_power
-            name: Heating circuit draw (added back)
 
       # ── 3. All entities of the implementation ──────────────────────────────
       - type: entities
@@ -291,13 +240,10 @@ views:
       - type: entities
         title: Derived Sensors and Gates
         entities:
-          - entity: sensor.heating_pv_surplus
           - entity: sensor.heating_circuit_return_temp_valid
-          - entity: sensor.heating_target_temp
           - entity: sensor.heating_control_state
           - entity: binary_sensor.heating_season_active
           - entity: binary_sensor.heating_cooling_active
-          - entity: binary_sensor.heating_slab_mode_wanted
 
       - type: tile
         entity: automation.heating_ebusd_poll_registration
@@ -305,8 +251,6 @@ views:
         entity: automation.heating_ebusd_connectivity_changed
       - type: tile
         entity: automation.heating_energy_meters_follow_mode
-      - type: tile
-        entity: automation.heating_slab_charge_decision_changed
 
       - type: logbook
         title: Heating Activity
@@ -314,25 +258,12 @@ views:
         entities:
           - sensor.geotherm_heating_hvac_action
           - sensor.heating_control_state
-          - binary_sensor.heating_slab_mode_wanted
           - binary_sensor.heating_cooling_active
           - sensor.heating_energy_mode
           - binary_sensor.heating_ebusd_online
           - sensor.ebusd_heating_ebusd_scan_status
 
-      # ── 4. Settings ────────────────────────────────────────────────────────
-      - type: entities
-        title: Settings
-        entities:
-          - entity: input_boolean.heating_pv_boost_enabled
-          - entity: input_number.heating_boost_offset
-          - entity: input_number.heating_pv_surplus_threshold
-          - entity: input_number.heating_pv_deficit_threshold
-          - entity: input_number.heating_pv_min_battery_soc
-          - entity: input_number.heating_return_temp_max
-          - entity: schedule.heating_pv_window
-
-      # ── 5. Heating/cooling indicator settings ──────────────────────────────
+      # ── 4. Heating/cooling indicator settings ──────────────────────────────
       # Outdoor 48h mean thresholds. Hysteresis is fixed (1 °C); order is enforced in the template.
       - type: entities
         title: Indicator Settings

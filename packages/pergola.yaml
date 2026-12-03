@@ -1035,7 +1035,7 @@ automation:
   # ── Heating/cooling season sync ───────────────────────────────────────────────────
   # Drives input_boolean.pergola_heating from sensor.heating_cooling_indicator, so the pergola
   # follows the same season as ventilation and heat pump. Heating = active_heating OR neutral
-  # (same gate as binary_sensor.heating_season_active in packages/heating_pv_boost.yaml);
+  # (same gate as binary_sensor.heating_season_active in packages/heating.yaml);
   # passive_cooling / active_cooling = cooling. The boolean's own trigger in the state manager
   # re-evaluates the state. Unavailable/unknown indicator: boolean left as is (never flip the
   # season on missing data). Manual toggles are overwritten at the next change or HA start.

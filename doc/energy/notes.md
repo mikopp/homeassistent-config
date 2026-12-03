@@ -65,8 +65,8 @@ is open: `plans/energy-live-entity-ids.md`.
 |---|---|---|
 | `sensor.wallbox_power` / `sensor.wallbox_energy` | `wallbox_power` / `wallbox_energy` | template wrappers; the Energy Dashboard's wallbox entities |
 | `sensor.go_echarger_homekopp_power_total`, `sensor.go_echarger_homekopp_total_energy_charged` | (discovery) | wallbox wrapper sources |
-| `sensor.technikraum_heizung_heizung_power` | `shelly_pro3em_heizung_power` | used by `heating_pv_boost` and the heating dashboard |
-| `sensor.technikraum_heizung_heizung_energy` (unverified, derived like the power id) | `shelly_pro3em_heizung_energy` | source of `heating_pv_boost`'s `heating_electricity_daily` |
+| `sensor.technikraum_heizung_heizung_power` | `shelly_pro3em_heizung_power` | used by `heating` and the heating dashboard |
+| `sensor.technikraum_heizung_heizung_energy` (unverified, derived like the power id) | `shelly_pro3em_heizung_energy` | source of `heating`'s `heating_electricity_daily` |
 | pool pump: power, energy, voltage, current, `switch` (binary) | `shelly_pool_pump_*` | on a fresh registry (tests) `sensor.pool_pool_pump_pool_pump_*` (#146); live ids not verified |
 | rain water pump: same set | `shelly_rainwater_pump_*` | |
 | washer / tumble dryer / dishwasher: power (kW), energy (kWh) | `loxone_washer_*`, `loxone_tumble_dry_*`, `loxone_dishwasher_*` | |
@@ -87,5 +87,5 @@ is open: `plans/energy-live-entity-ids.md`.
   guards only the empty payload, so it would raise (warning, last value kept).
 
 ## Related
-- `doc/heating_pv_boost/notes.md` — consumer of the Heizung Pro 3EM power/energy.
+- `doc/heating/notes.md` — consumer of the Heizung Pro 3EM power/energy.
 - `ha-energy-metering`, `ha-mqtt` skills.

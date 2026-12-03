@@ -31,7 +31,7 @@ General rule (never derive an ID from `unique_id:` or `name:`; look it up): `.cl
 - Text sensor (no `device_class`, `unit_of_measurement`, `state_class`, `suggested_display_precision`):
   rendered `''` is STORED as the value, not ignored (CONFIRMED 2026.11.1, same function +
   `components/sensor/entity.py::_numeric_state_expected`). Map empty to a real value in the template.
-- Applied to the Loxone appliance sensors in `packages/energy.yaml` and `packages/heating_pv_boost.yaml`.
+- Applied to the Loxone appliance sensors in `packages/energy.yaml` and `packages/heating.yaml`.
 
 ## `expire_after`
 - Idle appliances without `expire_after` must keep their last value, so their `value_template` returns `''`, not `none`. Why: `none` would flip them to `unknown` on every empty message.

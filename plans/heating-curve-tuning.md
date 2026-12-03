@@ -10,8 +10,9 @@ Goal: stable room temperatures from the geoTHERM's own weather compensation alon
 heating curve (slope), `mc/TempDesired` (parallel shift) and the outdoor offset, plus hydraulic
 balancing of the floor loops where rooms differ. The goal is the real room temperature measured
 by the indoor Ecowitt sensors, not a particular setting (owner). Loxone's `warm_enough` is ignored
-for now (its publishing does not update, a separate issue); the comfort control stays off and the
-target is not adapted dynamically.
+for now (its publishing does not update, a separate issue). The `TempDesired` writer is removed
+(2026-12-03); the mode writer (`warm_enough`) remains, disarmed. The target is not adapted
+dynamically.
 
 Room targets (owner):
 
@@ -69,9 +70,8 @@ automatically.
 
 ## Design approach
 
-- **Design IDs touched:** HPB-1 (`doc/heating_pv_boost/design.md`) already carries the hand-setter
-  line (#186). The control law is unchanged. If the writer is armed later, `mc/TempDesired` =
-  `input_number.heating_comfort_temp` + 1 and a hand value is overwritten.
+- **Design IDs touched:** HPB-1 (`doc/heating/design.md`) is mode-only; HA has no `TempDesired`
+  writer, so a hand value is never overwritten.
 - **What the compressor acts on: the whole-degree setpoint** W = floor(`mc/FlowTempDesired`),
   passed on by `uih` (device VWS-3). Runs end at integral ≈ 0,
   so the mean flow ≈ W (HYPOTHESIS). A lever changes the room level only when it changes W, at
@@ -105,7 +105,10 @@ automatically.
   the second the cold step (slope or offset).
 - **Order (owner):** office-to-living gap > 0.5 K → Phase 3 before Phase 2. One change at a time,
   each followed by the settle time.
-- **Qualifying days:** daily radiation mean < 25 W/m². Cold class: daily outdoor mean < 3 °C; mild:
+- **Qualifying days:** not sunny, that is a daytime radiation mean (sunrise to sunset, `sun.sun`)
+  ≤ 120 W/m² (owner, 2026-12-03; replaces a 24 h mean < 25 W/m² that the owner never set). A
+  clear December day is expected to peak at 300–500 W/m²; 11-20…12-03 the daytime mean was 8–76,
+  so all of these days qualify. Cold class: daily outdoor mean < 3 °C; mild:
   > 7 °C. Comparable: same class, daily means within ±2 K. With one class only, only
   `TempDesired` or the offset may change; slope rows need both classes.
 - **Settle time:** ≥ 4 full qualifying days after a change before the next evaluation.
@@ -134,6 +137,10 @@ automatically.
 | 2026-11-27 08:16 – 08:21 | Raumaufschaltung | Keine → Thermostat → Keine | Owner test (device T58): heating mode off ≈ 5 min, setpoint 0 |
 | 2026-11-27 20:15 – 20:25 | unknown (W 26 → 29, fine unchanged 26.5) | set back | Owner test, setting unknown; compressor off. **Ignore this window in every analysis** |
 | 2026-11-27 20:56 – 21:15 | VR 90 cooling mode, Raumaufschaltung | off → auto → off; Keine → Thermostat → Keine | Owner test (device T62) |
+| 2026-11-30 19:01 – 19:03 | `TempDesired`; `TempDesiredLow`; mode; HK2 program | 21.5 → 22.0; 20 → 21.5; `on` → `auto`; 00–08 + 16–24 h every day | Owner at the panel (2.4). `read -f`: 22.0, 21.5, auto, `Timer_*` `00:00–08:00;16:00–-:-;Mo_Su`, `mc/Mode` daynight `day`, `mc` / `uih` W 27.0 (was 26) at −1.1 |
+| 2026-12-02 23:34 – 23:40 | `HeatingCurve`, `TempDesired` | sweep 0.14 / 0.12 / 0.11 / 0.10 × 17…25, restored to 0.14 / 22.0 | Owner-consented ebus sweep (0.7, device T65), each value held seconds. **Ignore this window in every analysis** |
+| 2026-12-03 ≈ 00:00 | `HeatingCurve`; `TempDesired`; mode; `TempDesiredLow` | 0.14 → 0.10; 22.0 → 23.0; `auto` → `on`; 21.5 → 20 | Owner at the panel (2.5). `read -f` 00:01: 0.10, 23.0, on, 20.0, `mc` fine 28.0 at −5.75 (was 29), `uih` 28.00 after ≈ 50 s |
+| 2026-12-03 06:57 – 06:58 | `HeatingCurve` | sweep 0.09 … 0.03 at 23.0, restored to 0.10 | Owner-consented ebus sweep (device T66), each value held seconds. **Ignore this window in every analysis** |
 | before 2026-11-21 | `CompHysteresis` | likely 6 → 7 K | Owner, during the cycling tuning |
 | unchanged | everything else | — | current values: the note's "Owner-side configuration" |
 
@@ -180,32 +187,17 @@ whole-degree W and the curve's jumps (f).
   sensor cools faster). Daily 11-24…28: −1.95 (clear night, sunny day), −0.9, −0.2, +0.2, 0.0
   (overcast): ≈ 0 when overcast, up to −2 K after clear nights (OBSERVED). So the cold step (0.7)
   fires most on clear nights, which come before sunny days: step and sun add up.
-- [TODO] **0.7** Map the setpoint jumps (hypothesis (f), device VWS-30). Passive. From the
-  "Curve check" graph (5 min statistics, ≈ 10 days kept): every jump of the fine setpoint outside
-  hot water, with time, size and geoTHERM outdoor value, per `TempDesired`, next to the formula.
-  Questions: fixed step size? Hysteresis? Whole curve stepped? Why: with steps, a slope change of
-  0.01 may do nothing or shift a whole step. Candidate causes of W 0–2 K below the formula
-  (UNPROVEN): W's floor, the steps, the colder outdoor value. Enough when edges span about −5 to
-  +10 °C; once CONFIRMED → device VWS-30. Edges so far (geoTHERM outdoor value):
-
-  | `TempDesired` | Edge (outdoor) | Levels (fine) | Seen |
-  |---|---|---|---|
-  | 22.5 | ≈ −2.5 | 29.5 ↔ 27.5 (2 K) | 11-22 02:11 / 08:20 |
-  | 22.0 | ≈ 1.9 (1.81 ↔ 2.06) | 27 ↔ 26 (1 K) | 11-22 11:10 / 16:30 |
-  | 21.5 | ≈ 1.4 (1.31 ↔ 1.56) | 26.5 ↔ 25.5 (1 K) | 11-23 10:45 down, 15:40 up |
-  | 21.5 | ≈ −3.5 (−3.38 ↔ −3.69) | 26.5 ↔ 28.5 (2 K) | 11-23 18:25 up; 11-24 ≈ 09:40 down, 17:35 up; 11-25 08:40 down: no hysteresis |
-  | 21.5 | ≈ 1.4 | 26.5 ↔ 25.5 | again 11-24 12–14 h, 11-27 11–15 h |
-
-  The steps follow the **live** outdoor value, not the 24 h mean `Broadcast/Tot24h` (owner
-  question 2026-11-28): the mean stayed ≈ −4 while the live value crossed −3.5 three times
-  (device T64, behaviour.md "Outdoor value and setpoint"). What the unit uses `Tot24h` for is
-  open (candidates, UNPROVEN: the heating cut-off `OtShutdownLimit`, the cooling release); not
-  read by HA.
-
-  HYPOTHESIS (two pairs): an edge moves along the outdoor axis by the same amount as
-  `TempDesired` (mild edge −0.5 K for −0.5 K, cold edge ≈ −1 K for −1 K), and each level drops by
-  the same amount, as if the curve were a stepped function of (`TempDesired` − outdoor). At 21.5
-  the 26.5 level is flat over ≈ 5 K outdoor (−3.5…1.4), far wider than the formula's slope.
+  12-03 the other sign by day: geoTHERM **warmer** by up to +3.4 K (12 h: −1.5 vs −4.85,
+  radiation ≈ 100 W/m²), +0.4 K at 07 h; W fell 28 → 27 while the weatherstation stayed
+  −5…−6. HYPOTHESIS: the machine sensor exaggerates both swings (colder on clear nights, warmer
+  on bright days), so the curve runs lower on bright cold days and higher on clear nights.
+- [DONE] **0.7** Setpoint steps mapped 12-02 by an ebus sweep (device VWS-30, T65): fine =
+  `TempDesired` + n, n by x = curve × (`TempDesired` − outdoor): +4 below 2.8, +5 from 2.8, +7
+  from 3.5, +8 from 4.2, the same for 0.10–0.14. The slope only moves where the steps fall; the
+  2 K step at x 3.5 exists at every slope. The edges of the passive log (11-22…12-02) all fit it.
+  Mild side mapped 12-03 06:57 (device T66): +2.5 from x 1.4, +1.5 below, so all edges sit on a
+  0.7 grid (1.4 / 2.1 / 2.8 / 3.5 / 4.2).
+  `Tot24h`: not the curve input (device T64); its use is open, not read by HA.
 - [TODO] **0.8** Outdoor offset hypotheses (a) and (b). Tested when the Phase 2 table first calls
   for an offset change. Settles VWS-36 (format: device `registers-ehp.md`; no report of a
   non-integer write found, manuals cover only the panel's 1 K steps). Test, in mild weather away
@@ -220,11 +212,10 @@ whole-degree W and the curve's jumps (f).
   Baseline for step 1 (11-23 ≈ 20:15, `read -f`): offset **0.00**; `ehp`, `uih` and broadcast
   outdoor all −4.25;ok; `mc FlowTempDesired` 28.5, `uih` 28.00, `TempDesired` 21.5, curve 0.14.
   `uih OutsideTemp` is not cached: read it with `-f`.
-- [TODO] **0.11** Does a `TempDesired`-only write start or stop the compressor (device VWS-25,
-  design HPB-1 Known gaps)? At the next 2.2 change, with the integral far from 0 and VF2 far
+- [TODO] **0.11** Does a `TempDesired`-only write start or stop the compressor (device VWS-25)? At the next 2.2 change, with the integral far from 0 and VF2 far
   from the stop line, log compressor state, integral, VF2, W and fine setpoint to the second,
   5 min before to 10 min after. No change while W stays → no other path; a start or stop within
-  seconds → a direct path. Repeat once. Result → device VWS-25, design Known gaps.
+  seconds → a direct path. Repeat once. Result → device VWS-25.
 
 ### Phase 1 — settle the current setting
 
@@ -250,7 +241,7 @@ minutes that W moved as intended; if not, the step did nothing.
 | d < −0.5 K (both classes, or the only one) | `TempDesired` up to the next value that **raises W** | from x.5: +0.5 K; from x.0: +1.0 K | W +1 K ≈ room +0.6…+0.7 K |
 | +0.3 < d ≤ +0.5 K (both classes, or the only one) | outdoor offset **up** | +0.5 K via `ebusctl` (1 K if rounded, 0.8) | ≈ −0.12 K mean flow ≈ room −0.1 K |
 | −0.5 ≤ d < −0.3 K (both classes, or the only one) | outdoor offset **down** | −0.5 K (or 1 K) | mirror |
-| Within ±0.3 K mild, below −0.3 K cold | slope up | 0.01 | ≈ +0.25 K flow mild, +0.45 K at −10 °C, as moved jumps |
+| Within ±0.3 K mild, below −0.3 K cold | slope up | 0.01 | moves the step edges milder (device VWS-30): compute W per band first |
 | Within ±0.3 K cold, above +0.3 K mild | slope down | 0.01 | mirror |
 | d within ±0.3 K, other rooms out of band | no curve change: Phase 3 | — | — |
 | A sunny day overshoots | no change (Phase 5) | — | — |
@@ -264,7 +255,7 @@ configuration".
 
 - [DONE] **2.1** 22.5 → 22.0 left W unchanged (did nothing); office d ≈ +0.95 → **21.5** on 11-22
   17:07 (from 21.5 one +0.5 step raises W again). Expected: W −1 K, office ≈ +0.3.
-- [IN_PROGRESS] **2.2** Settle 21.5, then evaluate as 1.2. W moved 27 → 26 (forced reads, 11-22).
+- [DONE] **2.2** Settle 21.5, then evaluate as 1.2. W moved 27 → 26 (forced reads, 11-22).
   Checks: run length ≥ 20 min at the lower W (≈ 180 ÷ (VF2 − W) + ramp); daily starts. Then the table again,
   one change per evaluation, until the success metrics hold across one cold-class and one
   mild-class period. Any `CompHysteresis`/`CompIntegral` change waits until 2.2 is done.
@@ -281,15 +272,42 @@ configuration".
     ≈ 0.1–0.2 K cool overall; the only step up (22.0) adds 1 K W (≈ +0.6 K room) and raises the
     cold step to ≈ 29 at ≈ −3 °C. No finer lever on the flat part (0.5 K of the fine setpoint is
     floored away; offset and slope only move edges there).
-- [TODO] **2.3** Cold-step overshoot (HYPOTHESIS: the 2 K step at −3.5 °C, 26.5 → 28.5, is too
-  big). Evidence so far 11-23…25: nights at 28.5 raised the rooms 0.3–0.7 K before any sun
-  (office 22.9 → 23.2, Kilian 21.7 → 22.4, 20 → 08 h), extract air 22.4–22.5 for two days; sun on
-  11-24/25 added to it. Test passively: at the next cold clear night (geoTHERM < −3.5 for
-  several hours), followed if possible by an overcast day, log hours at 28.5, extract air and
-  office/bathroom from 20 h to 20 h next day. Confirmed → candidates, one at a time: outdoor
-  offset +1 K (the north sensor reads up to 2 K cold on clear nights, 0.5; moves the cold edge
-  down, but also the 1.4 edge, so 0.8 first) or slope 0.13 (map its edges first, 0.7). Both also
-  lower the mild side slightly. Depends on: 2.2, 0.8 for the offset.
+  - Check 11-30 18:48 (HA): with colder days (11-29/30 geoTHERM −2.0 / −1.2, W 26 all day) the
+    upper floor kept falling ≈ 0.1–0.3 K/day; bathroom 21.34 (below band), extract air 21.28
+    ("Observations", 11-28…30). Superseded by 2.4.
+- [DONE] **2.3** Cold-step overshoot. OBSERVED twice: nights at W 28 (11-23…25, 21.5) and W 29–30
+  (12-01/02, 22.0) raised every room 0.3–0.9 K overnight without sun, while W 26 on mild days let
+  the house cool. Cause (device VWS-30): the +5 → +7 step at x 3.5, 2 K where the house needs
+  about 1 K between −2 and −8. → 2.5.
+- [DONE] **2.4** Day/night via `auto`, 2026-11-30 19:03 – 12-03 00:00. The windows worked (W
+  27 across midnight, 26 at 08:00, 27 at 16:00; the `-:-` end is 24:00). Then the cold snap
+  (−12.6) gave W 29–30 in the windows: rooms 1–1.6 K up in 30 h ("Observations"). Replaced by
+  2.5; owner: one setting, no toggling between modes.
+- [IN_PROGRESS] **2.5** Flatter staircase: curve **0.10**, `TempDesired` **23.0**, mode `on`,
+  `TempDesiredLow` 20 (owner, 2026-12-03 ≈ 00:00, change log). Chosen from the 0.7 map so that
+  every step from −2 to −12 is 1 K. W by geoTHERM outdoor (fine = W, `TempDesired` x.0):
+
+  | Outdoor | Needed (≈) | 0.14 / 21.5 | 0.14 / 22.0 | 0.10 / 23.0 |
+  |---|---|---|---|---|
+  | above +9 | ≈ 24 | 24–25 | 24–25 | **24** |
+  | +2 … +9 | ≈ 25–25.5 | 25 | 25–26 | **25** (fine 25.5) |
+  | +2 … −5 | 26.5–27 | 26 (above −3.5) | 27 (above −3) | **27** |
+  | −5 … −12 | 27.5–28.5 | 28 | 29 (30 below −8) | **28** |
+  | below −12 | — | 29 | 30 | 30 |
+
+  - Checks: within days the rooms settle into their bands (bedroom ≈ 21.5, office ≈ 22); judge
+    as 1.2 after ≥ 4 qualifying days, per outdoor band, by the indicators of "Judging".
+  - Watch: −10 … −12 (W 28 may be low there; W 30 overheated); the step at +2 outdoor is 2 K in
+    W (27 → 25; fine 27 → 25.5, floored). If mild days (+2 … +9) run cool, `TempDesired` 23.5
+    makes it 27 → 26 → 25 (1 K steps, device VWS-30) and moves every edge 0.5 K milder; the cold
+    side stays 28 (−4.5 … −11.5).
+  - Night 12-03 00–07 h (first hours): rise stopped ("Observations").
+  - Day 12-03 (qualifying day 1 of ≥ 4): stored heat going out, upper floor into band, office
+    22.5 still above, bedroom 21.3 at its lower edge ("Observations"). No change.
+  - If a band is off by a whole step: pick another pair from the 0.7 rule (W = `TempDesired` + n,
+    edge at outdoor = `TempDesired` − x / curve), one change at a time.
+  - Loops unchanged (owner): no valve change until 2.5 has settled.
+  Depends on: 0.7, 2.3.
 
 Success metrics, on qualifying days: office and bathroom daily mean in band, extract air near its
 target, every other room in its band
@@ -320,20 +338,19 @@ together, the pump speed cannot be set (device VWS-23), no flow meters.
   and a "Room deviation" card. Depends on: owner approval.
 - [DONE] **4.9** W from `uih/FlowTempDesired` (#191), stop line unavailable while W is 0 (hot
   water, #194). Whether the unit's stop line uses W: open, see "How runs start and end".
-- [IN_PROGRESS] **4.10** `sensor.geotherm_heating_rc_room_temp` from `mc/RcRoomTemp` (VR 90
-  dining room, the corrected value; `rcc/RoomTemp` is the raw one, 23.88 vs 22.38). A passive
-  `uw` message (owner fixed the CSV from `w`, device T63): cached reads only, so no poll and one
-  bridge line `topic ebusd/mc/RcRoomTemp in 0`; on the "Curve check" graph. Coded and tested in
-  this branch; after deploy: add the bridge line, restart Mosquitto, check the entity gets values.
-  Open: the exact MQTT payload (assumed `22.38`, as the cached read).
+- [DONE] **4.10** `sensor.geotherm_heating_rc_room_temp` from `mc/RcRoomTemp` (VR 90 dining
+  room, corrected value; passive `uw`, device T63; bridge line `topic ebusd/mc/RcRoomTemp in 0`).
+  Live since 11-28, updates ≈ every 2 min.
 
-### Phase 5 — writer and sunny-day exception
+### Phase 5 — mode writer and sunny-day exception
 
-- [DONE] **5.1** The comfort control stays off; `TempDesired` is set by hand. If the writer is
-  armed later, set `input_number.heating_comfort_temp` to `TempDesired` − 1 first.
-- [TODO] **5.2** Deferred until `warm_enough` works: switch `off` only on very sunny days; the
+- [DONE] **5.1** The `TempDesired` writer is removed (2026-12-03); `TempDesired` is set by hand
+  only, nothing to arm or restore.
+- [TODO] **5.2** Deferred until `warm_enough` works, via the mode writer (still disarmed): switch `off` only on very sunny days; the
   slab is charged the night before, so a cut at the moment of overshoot does little. Below 3 °C
   `off` still heats to `TempDesiredLow`. Depends on: 2.2, `warm_enough` fixed.
+  Mode-writer logic: review against the final curve (2.5) after tuning is done (owner,
+  2026-11-30); the frost floor is 20 again and the mode `on`.
 
 ### Phase 6 — geoTHERM device knowledge
 
@@ -345,24 +362,8 @@ together, the pump speed cannot be set (device VWS-23), no flow meters.
 **2026-11-22, 0.14 / 22.5** (detail at commit `91d6f1b`): every room rose 0.8–1.2 K overnight;
 the 6 h at 29.5 (02:11–08:20, cold edge) charged the slab (return 24.3 → 26.2 °C).
 
-**2026-11-23 (to 20 h), `TempDesired` 21.5 / 0.14, day 1 after the change, not settled** (cold
-class: outdoor mean 1.5 °C, radiation 18 W/m², sun 10–15 h; bathroom shower 06–07 h left out;
-bedroom and Kilian on 08–19 h):
-
-| Room (band) | Mean 11-23 | 08–19 h | 18 h | vs band | Trend 11-23 |
-|---|---|---|---|---|---|
-| Living (21.7–23.3) | 23.06 | — | 23.26 | in band, top | flat, sun bump 13–15 h |
-| Bathroom (21.7–22.3) | 22.25 | — | 21.90 | in band | falling ≈ 0.04 K/h |
-| **Office (21.7–22.3)** | **22.89** | 23.06 | 23.10 | **+0.6** | **rising 22.5 (07 h) → 23.3 (16 h)** |
-| Bedroom (21.2–21.8) | 21.91 | 21.70 | 21.41 | in band | falling ≈ 0.07 K/h |
-| Kilian (21.2–22.3) | 22.14 | 21.94 | 21.70 | in band | falling ≈ 0.05 K/h |
-
-OBSERVED: the office is the warmest upper-floor room, 0.17 K below living (0.57–0.81 in the
-baseline), and rose by day while the others fell: 11-23 was a Monday (occupied, owner), so it does
-not count. 11-22 (Sunday) also rose by day, but carried the 29.5 night and noon sun. If the office
-still runs warm on unoccupied days, weigh the bathroom more (superseded 11-28: indicators, "Judging").
-The three other upper-floor rooms were still falling at 20 h: the slab was still giving off the
-29.5 night (11-21/22); W 28 since 18:25 recharges it tonight.
+**2026-11-23, day 1 at 21.5** (table at commit `d418eb5`): office +0.6 K and rising on an
+occupied Monday (does not count); the other upper rooms falling from the 29.5 nights.
 
 **2026-11-23…28, 21.5 / 0.14, settle week** (all cold class; HA daily / hourly means; owner test
 windows and the living-room dip 11-26 15–18 h, airing, left out):
@@ -370,7 +371,7 @@ windows and the living-room dip 11-26 15–18 h, airing, left out):
 | | 11-24 ☀ | 11-25 | 11-26 | 11-27 (Fri) | 11-28 (to 10 h) |
 |---|---|---|---|---|---|
 | Outdoor ws / geoTHERM | −1.7 / −3.7 | −1.5 / −2.4 | −0.3 / −0.5 | −0.6 / −0.4 | −1.9 / −1.8 |
-| Radiation W/m² | 28 | 20 | 3 | 22 | — |
+| Radiation W/m² (24 h / daytime) | 28 / 76 | 20 / 55 | 3 / 8 | 22 / 61 | — |
 | Nights at 28.5 | 11-23/24 | 11-24/25 | — | — | — |
 | Extract air | 22.46 | 22.36 | 21.80 | 21.57 | ≈ 21.5 |
 | Living | 23.79 | 23.53 | 22.63 | 22.50 | 22.38 |
@@ -383,6 +384,47 @@ OBSERVED: after nights at 28.5 the whole house runs 0.5–1.2 K over target (2.3
 it falls back and levels off from 11-27 (extract air 21.4–21.7), every room in band, the
 bathroom at its lower edge, office-to-living gap 0.3–0.4 K (no Phase 3 trigger). Heating starts
 7–10/day (10 on 11-26), compressor 4–5 h/day.
+
+**2026-11-28…30, 21.5 / 0.14, colder days** (HA daily means; 11-30 to 18 h; showers not removed,
+the bathroom hourly shows none above the trend):
+
+| | 11-28 | 11-29 | 11-30 | 11-30 18:48 |
+|---|---|---|---|---|
+| Outdoor ws / geoTHERM | −0.7 / −0.8 | −2.7 / −2.0 | −2.3 / −1.2 | −1.0 / −1.1 |
+| Radiation W/m² (24 h / daytime) | 25 / 69 | 20 / 55 | 22 / 60 | — |
+| Hours at W 28 | 0 | 1 (07 h, −3.7) | 0 | — |
+| Extract air | 21.60 | 21.50 | 21.28 | 21.4 |
+| Living / VR 90 | 22.58 / 22.45 | 22.47 / 22.21 | 22.22 / 21.90 | 22.4 / 22.19 |
+| Office | 22.01 | 21.91 | 21.75 | 21.9 |
+| Bathroom | 21.79 | 21.64 | **21.34** | 21.2 |
+| Bedroom | 21.34 | 21.28 | 21.17 | 20.8 |
+| Kilian | 21.54 | 21.59 | 21.31 | 21.0 |
+
+OBSERVED: at W 26 nearly all day the upper floor kept falling 0.1–0.3 K/day and the bathroom
+left its band; the ground floor stayed in band (lower half). The same setting ran 0.5–1.2 K warm
+on 11-23…25 only because nights below −3.5 gave W 28 (with sun): the flat part from −3.5 to +1.4
+does not follow the outdoor temperature, so −0.5 days settle and −2.5 days cool. Bedroom and
+Kilian rise ≈ 0.5 K from 22 to 05 h at constant W (closed doors, people), fall by day. → 2.4.
+
+**2026-11-30 19:00 → 12-02 07:00, 2.4 in a cold snap** (geoTHERM −1.1 → −12.6, sun as on
+11-29/30): W 27 → 29 (from −3.0) → 30 (from −8.0). Living 22.4 → 23.45, office 21.9 → 23.15,
+bathroom 21.2 → 22.6, bedroom 20.8 → 22.4, Kilian 21.0 → 22.8, extract air 21.5 → 22.2; the
+upper rooms rose most at night (22–04 h), fell by day: heating, not sun. → 2.3, 2.5.
+
+**2026-12-03 00–07 h, first night at 0.10 / 23.0** (geoTHERM −5.8 → −6.3, W 28; the night before
+at the same outdoor W 29–30): living 23.2 → 23.0, office 22.9 flat, Kilian 22.4 flat, bathroom
+22.3 flat (22.6 at 07 h, morning shower likely), bedroom 21.9 → 22.3 (its usual night rise, half
+of the night before), extract air 21.7 flat. All still ≈ 0.5–1 K above target from the stored
+heat; the overnight rise stopped. 3 compressor runs 00–05 h.
+
+**2026-12-03, day 1 at 0.10 / 23.0** (Wednesday, qualifies: daytime radiation 56 W/m², peak
+126; weatherstation −7.0 … −4.5, geoTHERM −6.3 … −1.4; HA hourly means): W 28 to 09 h, 27 from
+09 to 19 h (geoTHERM above −5), 28 again from 19 h; no hour at 29/30; hot water 05–06 h and
+17 h; 6 starts 00–19 h. Rooms 07 h → 19 h: living 23.0 → 23.0, VR 90 22.84 → 22.69, office
+22.8 → 22.5, bathroom 22.5 (shower) → 21.9, bedroom 22.25 → 21.3 (band edge), Kilian 22.3 →
+21.6, extract air 22.0 → 21.8. The upper floor fell 0.03–0.08 K/h all day: the stored heat
+of 12-01/02 going out, as expected. Bedroom and Kilian rose 0.6–0.8 K the night before (usual
+night rise, W 29 to 23 h).
 
 **How runs start and end** (`ehp/Integral`, 5 min statistics; `CompIntegral` −180,
 `CompHysteresis` 7 K):
@@ -422,27 +464,27 @@ References table of `doc/devices/vaillant-vws-83-2/README.md`.
 
 - geoTHERM device docs (`doc/devices/vaillant-vws-83-2/`, 6.1): every unit fact confirmed here, graded by origin,
   incl. what does not work; the curve-step and offset results of 0.7 and 0.8.
-- `doc/heating_pv_boost/notes.md` "Owner-side configuration": the settled curve, `TempDesired`
+- `doc/heating/notes.md` "Owner-side configuration": the settled curve, `TempDesired`
   and offset values, the room targets and the judging indicators (office and bathroom, extract air), the
   loop valve settings after 3.1. Unit
   facts only as anchored one-liners.
-- Design doc: HPB-1 already carries the hand-setter line; no further change expected (K-4.1).
-- Story (the 0.13 episode, the spike analysis) → `doc/heating_pv_boost/background.md` at Close,
+- Design doc: HPB-1 is mode-only; no further change expected (K-4.1).
+- Story (the 0.13 episode, the spike analysis) → `doc/heating/background.md` at Close,
   from commit `4956e8a` of this file.
 
 ## Status
 
-- [DONE] 0.1–0.4, 0.6, 0.9, 0.12; [DROPPED] 0.10; [TODO] 0.5 (informative), 0.7 (edges, before any
-  slope change), 0.8 (offset test at the first offset change; baseline read 11-23), 0.11
-  (`TempDesired` write vs compressor, at the next 2.2 change)
+- [DONE] 0.1–0.4, 0.6, 0.7 (steps mapped, device VWS-30), 0.9, 0.12; [DROPPED] 0.10; [TODO] 0.5
+  (informative), 0.8 (offset test at the first offset change), 0.11 (`TempDesired` write vs
+  compressor)
 - [DONE] 1.1, 1.2 (11-28: gap 0.3–0.4 K, Phase 2)
-- [DONE] 2.1 (22.0 did nothing); [IN_PROGRESS] 2.2 `TempDesired` 21.5 since 2026-11-22 17:07;
-  checked 11-28: hold (level right within ≈ 0.2 K, judged by indicators, no hard office rule);
-  [TODO] 2.3 cold-step overshoot, at the next cold clear night
+- [DONE] 2.1, 2.2, 2.3 (2 K step at x 3.5), 2.4 (replaced); [IN_PROGRESS] 2.5 curve 0.10 /
+  `TempDesired` 23.0 / mode `on` since 2026-12-03 ≈ 00:00: settle, judge per outdoor band (mild side
+  mapped, T66; option 23.5 if +2 … +9 runs cool); loops unchanged until then; 12-03 qualifying
+  day 1, settling as expected
 - [TODO] 3.1–3.2 balancing
-- [DONE] 4.3, 4.5–4.9; [IN_PROGRESS] 4.10 VR 90 room sensor (coded, awaiting deploy + bridge
-  line); [DROPPED] 4.2, 4.4; [TODO] 4.1 optional
-- [DONE] 5.1; [TODO] 5.2 deferred
+- [DONE] 4.3, 4.5–4.10; [DROPPED] 4.2, 4.4; [TODO] 4.1 optional
+- [DONE] 5.1; [TODO] 5.2 deferred; mode-writer review against 2.5 after tuning (owner)
 - [DONE] 6.1 geoTHERM device docs (#193)
 - [TODO] Close
 

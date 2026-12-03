@@ -1,4 +1,4 @@
-"""Rolling 30-day heating efficiency (packages/heating_pv_boost.yaml), in-process.
+"""Rolling 30-day heating efficiency (packages/heating.yaml), in-process.
 
 The six `sql` sensors sum kWh over the last 30 days from the recorder's long-term statistics; the
 three template efficiencies divide those sums. Pure unit tests (owner): HA's long-term statistics
@@ -76,10 +76,10 @@ Row = tuple[str, float, float]
 
 def _sql_queries() -> dict[str, str]:
     """unique_id → query of the package's `sql:` entries, loaded from the YAML (never copied)."""
-    data = yaml.load((REPO / "packages" / "heating_pv_boost.yaml").read_text(), Loader=_AnyTagLoader)
+    data = yaml.load((REPO / "packages" / "heating.yaml").read_text(), Loader=_AnyTagLoader)
     queries = {e["unique_id"]: e["query"] for e in data.get("sql") or []}
     missing = sorted(SUMMED_IDS.keys() - queries.keys())
-    assert not missing, f"sql entries missing in packages/heating_pv_boost.yaml: {missing}"
+    assert not missing, f"sql entries missing in packages/heating.yaml: {missing}"
     return {uid: queries[uid] for uid in SUMMED_IDS}
 
 
