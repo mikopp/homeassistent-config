@@ -1,7 +1,6 @@
 # Pergola field calibration
 
-**Status:** PLAN ONLY (open since the original implementation; was "Phase 5 Step 6" of the old
-design doc). Each step needs explicit approval (root CLAUDE rules 2-5).
+**Status:** Phase 2 (rain) done (owner, 2026-12); Phase 1 (sun detection) open. Each step needs explicit approval (root CLAUDE rules 2-5).
 **Depends on:** `packages/pergola.yaml` deployed and running for at least one sunny and one
 rainy day.
 
@@ -27,10 +26,11 @@ changes; if a formula turns out wrong, open a separate plan.
    needed (window and A_eff re-derive). Design: `#PG-3`.
 
 ### Phase 2: rain
-4. [TODO] Post-rain drain angles (8° / 15°, `#PG-6.1`): after the first real rain confirm the
+4. [DONE] Owner (2026-12): the slats drain as designed at 8° / 15°; no change. Was: Post-rain drain angles (8° / 15°, `#PG-6.1`): after the first real rain confirm the
    slats drain; if not, change the angles in `script.pergola_post_rain_recovery` (code change,
    run `tests/ha/test_pergola.py`).
-5. [TODO] Rain lock originator: log `sensor.dach_links_priority_lock_originator` during rain and
+5. [DONE] Owner (2026-12): the originator reads `rain` during rain and the covers resume after
+   the drain. Was: Rain lock originator: log `sensor.dach_links_priority_lock_originator` during rain and
    verify the covers move again after rain stops (`#PG-2.4`).
 
 ### Phase 3: close
