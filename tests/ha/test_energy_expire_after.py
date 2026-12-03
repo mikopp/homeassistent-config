@@ -3,7 +3,7 @@
 The Shelly entities (pool pump, rain water pump, Heizung Pro 3EM) have `expire_after: 120`: they
 go `unavailable` once their device stops publishing. The Loxone appliance meters and every ebusd
 register have NONE, on purpose: the Loxone meters publish only on change, ebusd does not re-report an unchanged register, and a run must never be split
-by a measurement dropout (doc/energy/notes.md, doc/heating_pv_boost/notes.md). Neither half is
+by a measurement dropout (doc/energy/notes.md, doc/heating/notes.md). Neither half is
 checked anywhere else for the pump plugs, and nothing fails if an expiry is added to an entity
 that must hold its value.
 
@@ -100,13 +100,13 @@ def _states(hass: HomeAssistant, ids: dict[str, str]) -> dict[str, str | None]:
     return {uid: (s.state if (s := hass.states.get(eid)) else None) for uid, eid in ids.items()}
 
 
-# The ebusd registers are heating_pv_boost entities: also runs under
-# `--package heating_pv_boost`.
-@pytest.mark.package("heating_pv_boost")
+# The ebusd registers are heating entities: also runs under
+# `--package heating`.
+@pytest.mark.package("heating")
 async def test_expire_after(ha: HomeAssistant, broker: Broker, clock: Clock) -> None:
     """Shelly entities expire after 120 s and come back; Loxone meters and ebusd never expire.
 
-    The Loxone comfort flag expires after 24 h: tested in test_heating_pv_boost_comfort.py.
+    The Loxone comfort flag expires after 24 h: tested in test_heating_comfort.py.
     """
     ids = {uid: entity_id(ha, domain, "mqtt", uid) for domain, uid in _EXPIRING + _HOLDING}
     topics = _EXPIRING_TOPICS | _HOLDING_TOPICS

@@ -48,7 +48,7 @@ stack trace, or deterministic repro. **OBSERVED** / **UNPROVEN** = weaker; never
   - A NULL result logs a WARNING on every poll: wrap columns in `COALESCE`.
   - The literal word `entity_id` in the query logs an error (full-table-scan guard, `sql/util.py`).
   - Extra result columns become attributes; `sql:` has no `default_entity_id` (id from `name:`).
-  - Up to ~1 h behind (hourly compilation). Example: `packages/heating_pv_boost.yaml` 30-day sums.
+  - Up to ~1 h behind (hourly compilation). Example: `packages/heating.yaml` 30-day sums.
   - Tests: render the query and run it on a standalone SQLite with a minimal two-table schema (no recorder statistics).
 
 ## Recorder vs Energy Dashboard

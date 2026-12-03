@@ -22,7 +22,7 @@ Filter and statistics sensors may not support `default_entity_id`; Step 1 must c
 
 ## Problem (CONFIRMED by the in-process spike, HA 2026.10.4)
 - **How HA picks an ID.** HA gives an entity its ID once, at first registration, and stores it in `.storage`. Later YAML changes do not move it. Without `default_entity_id:`, HA builds the ID from area + device + entity name (`.claude/rules/ha-yaml.md`).
-- **Which sensors.** Most MQTT sensors in `packages/victron.yaml` and all in `packages/energy.yaml` have no `default_entity_id`. `packages/heating_pv_boost.yaml` (ebusd) has not been checked.
+- **Which sensors.** Most MQTT sensors in `packages/victron.yaml` and all in `packages/energy.yaml` have no `default_entity_id`. `packages/heating.yaml` (ebusd) has not been checked.
 - **What a fresh registry gives:**
 
   | Fresh registry gives | Config reads |
@@ -40,7 +40,7 @@ Filter and statistics sensors may not support `default_entity_id`; Step 1 must c
 ## Step 1 – Research (read-only)
 1. Read the `FROM` line of `.github/ha-versions/ha/Dockerfile`, and the `ha-mqtt` skill (default_entity_id vs UI rename).
 2. Confirm in HA source at the pinned tag (`helpers/entity_platform.py`, `helpers/entity_registry.py`, MQTT entity setup) that `default_entity_id` is used only at first registration. An existing registry entry must keep its ID and history.
-3. List every MQTT sensor without `default_entity_id` in `victron.yaml`, `energy.yaml` and `heating_pv_boost.yaml`.
+3. List every MQTT sensor without `default_entity_id` in `victron.yaml`, `energy.yaml` and `heating.yaml`.
 4. For each one, look up the live entity ID via ha-mcp by `unique_id` (read-only). Never derive an ID. An ID renamed in the UI stays as the registry has it; note it.
 
 ## Step 2 – YAML change

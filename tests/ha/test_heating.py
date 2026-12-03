@@ -1,12 +1,11 @@
-"""PV slab pre-charging (packages/heating_pv_boost.yaml), in-process.
+"""Heating package (packages/heating.yaml), in-process.
 
-Tables 1-4: the surplus formula, the compressor activity and cycling formulas, the cooling
-interlock and the derived setpoint. Section 5 needs the clock: the master-switch decision
-(`heating_slab_mode_wanted` delay_on 15 / delay_off 20 min), `heating_compressor_last_run` (a
+Tables 2-3b: the compressor activity and cycling formulas, the cooling interlock, the season gate
+and control state (3a) and the energy modes. Section 5 needs the clock: the hot-water return mask, `heating_compressor_last_run` (a
 `last_changed` span), the REAL history_stats sensors (recorder) and the daily utility meters'
-midnight reset. The hot-water return mask follows the energy mode (no clock needed).
+midnight reset.
 
-Tables 1-4: ONE fresh HA each (stateless formulas). Each loops over its cases: publish
+Tables 2-3b: ONE fresh HA each (stateless formulas). Each loops over its cases: publish
 and check a reset vector, then the case's inputs (optionally followed by further steps without
 a reset), collect every failure, one assert at the end that names each failing case.
 Section 5: ONE fresh HA per test (delays, spans, recorder history, meter cycles), the
@@ -15,12 +14,11 @@ steps in order on a frozen clock; every check is collected, one assert at the en
 How the inputs get in (MQTT-fed entities only over the real broker):
 - ebusd registers: plain `;`-separated payloads on `ebusd/<circuit>/<name>` (positional fields,
   names or raw enum numbers, as ebusd sends them), so the real value_templates parse them.
-- Shelly Pro 3EM "Heizung": `em:0` / `emdata:0` JSON; Victron: Venus OS `{"value": x}`.
+- Shelly Pro 3EM "Heizung": `em:0` / `emdata:0` JSON.
 - "Unavailable" is a real `expire_after` (Clock), or a sensor that never got a message.
 - Seeded (no real source in the test HA): the 48h outdoor mean (statistics over a filter,
-  registry-dependent id #146) that drives the REAL heating/cooling indicator. In tables 1-2
-  also the η accumulators (as in tests/ha/test_victron.py's table) and the two history_stats
-  sensors behind the average run; section 5 has them real. The daily meters are the REAL
+  registry-dependent id #146) that drives the REAL heating/cooling indicator. In table 2
+  also the two history_stats sensors behind the average run; section 5 has them real. The daily meters are the REAL
   `utility_meter`s: reset with their own action in table 2, by their midnight cycle in
   section 5.
 - The clock is frozen (`clock` fixture) in the tests that need an expiry or a delay, so
@@ -44,7 +42,6 @@ from conftest import (
     Broker,
     Clock,
     SeedValue,
-    apply_baseline,
     check_states,
     entity_id,
     is_state,
@@ -57,8 +54,6 @@ from conftest import (
     wait_subscribed,
 )
 
-_GX = "N/c0619ab4c19e"
-_KWH = {"unit_of_measurement": "kWh", "device_class": "energy", "state_class": "total_increasing"}
 _UNAV = is_state("unavailable")
 _UNKNOWN = is_state("unknown")
 _ON, _OFF = is_state("on"), is_state("off")
@@ -72,11 +67,6 @@ class Input:
     topic: str
     expire: int | None
     payload: Callable[[Any], Any]
-
-
-def _venus(topic: str) -> Input:
-    """A Victron Venus OS topic (expire_after 120 s for every power reading used here)."""
-    return Input(f"{_GX}/{topic}", 120, lambda v: {"value": v})
 
 
 def _em(watts: float) -> dict:
@@ -103,13 +93,6 @@ def _status(mode: str) -> str:
     return f"25.2;1.5;1.2;{mode};0a01"
 
 
-_VICTRON = {
-    "dc_pv": _venus("system/0/Dc/Pv/Power"),
-    "ac_pv": _venus("pvinverter/20/Ac/Power"),
-    "ac_l1": _venus("system/0/Ac/Consumption/L1/Power"),
-    "ac_l2": _venus("system/0/Ac/Consumption/L2/Power"),
-    "ac_l3": _venus("system/0/Ac/Consumption/L3/Power"),
-}
 _HEAT = Input("shelly/shellypro3em-heizung/status/em:0", 120, _em)
 _HEAT_ENERGY = Input("shelly/shellypro3em-heizung/status/emdata:0", 120, _emdata)
 _HVAC = Input("ebusd/ehp/Status", None, _status)
@@ -228,95 +211,6 @@ async def _run_table(
 def _ids(hass: HomeAssistant, outputs: Mapping[str, tuple[str, str, str]]) -> dict[str, str]:
     """Registry ids of a table's outputs (repo rule: never derive an id)."""
     return {key: entity_id(hass, *spec) for key, spec in outputs.items()}
-
-
-def _load(watts: float) -> dict[str, float]:
-    """Split a house load over the three phases with integers that sum exactly.
-
-    The Docker test seeded load/3 per phase as floats; the MQTT sensors round to whole watts,
-    so an equal float split would no longer sum to the load.
-    """
-    third = watts // 3
-    return {"ac_l1": watts - 2 * third, "ac_l2": third, "ac_l3": third}
-
-
-# ── 1. Surplus: sensor.heating_pv_surplus ────────────────────────────────────────────────
-_SURPLUS_TABLE = Table(
-    inputs=_VICTRON | {"heat": _HEAT},
-    outputs={
-        "surplus": ("sensor", "template", "heating_pv_surplus"),
-        "solar": ("sensor", "template", "victron_solar_yield"),
-        "ac_out_energy": ("sensor", "template", "victron_multiplus_ac_out_energy"),
-        "dc_in_energy": ("sensor", "template", "victron_multiplus_dc_in_energy"),
-    },
-    defaults={"dc_pv": 0, "ac_pv": 0, **_load(0), "heat": 0},
-    # Reset: solar 100 × η 0.7 = 70; net = 70 + 3 - 37 + 7 = 43; PV cap 73 → 43 (no case has 43).
-    reset={"dc_pv": 100, "ac_pv": 3, **_load(37), "heat": 7},
-    reset_seeds={"ac_out_energy": ("7.0", _KWH), "dc_in_energy": ("10.0", _KWH)},
-    reset_expect={"surplus": near(43), "solar": near(70)},
-)
-# η 100 % bootstrap (Docker baseline 0.0 / 0.0) unless a case seeds otherwise.
-_ETA_100 = {"ac_out_energy": ("0.0", _KWH), "dc_in_energy": ("0.0", _KWH)}
-_ETA_90 = {"ac_out_energy": ("9.0", _KWH), "dc_in_energy": ("10.0", _KWH)}
-
-
-def _flows(dc_pv: float, ac_pv: float, house_load: float, heating: float) -> dict[str, float]:
-    """The four inputs of the surplus formula (Docker `_seed_power_flows`)."""
-    return {"dc_pv": dc_pv, "ac_pv": ac_pv, **_load(house_load), "heat": heating}
-
-
-# One case per former Docker test (same names, same values), plus one new.
-SURPLUS_CASES = [
-    # PV 4000, house 2500 of which heat pump 1500 → 3000, not 1500.
-    Case(name="surplus_excludes_the_heat_pumps_own_draw", inputs=_flows(3000, 1000, 2500, 1500),
-         seeds=_ETA_100, expect={"surplus": near(3000)}),
-    # MPPT 4000 W DC at η 90 % → 3600 AC; (3600 + 1000) - (2500 - 1500) = 3600.
-    Case(name="surplus_uses_ac_referenced_mppt_not_raw_dc", inputs=_flows(4000, 1000, 2500, 1500),
-         seeds=_ETA_90, expect={"solar": near(3600), "surplus": near(3600)}),
-    # A boost starting (+2000 W on the clamp and the house total) must not move the surplus.
-    Case(name="surplus_is_unchanged_when_only_the_heat_pump_draw_changes",
-         inputs=_flows(4000, 0, 1000, 0), seeds=_ETA_100, expect={"surplus": near(3000)},
-         then=[Step(inputs=_flows(4000, 0, 3000, 2000), expect={"surplus": near(3000)})]),
-    # PV 2000, house 2500 incl. 1500 heating → 1000 (the signed net keeps the deficit).
-    Case(name="surplus_keeps_the_deficit_when_adding_the_heat_pump_back",
-         inputs=_flows(2000, 0, 2500, 1500), seeds=_ETA_100, expect={"surplus": near(1000)}),
-    Case(name="surplus_clamps_at_zero", inputs=_flows(500, 0, 2500, 1500), seeds=_ETA_100,
-         expect={"surplus": near(0)}),
-    # GX outage: the load phases expire → a gap, not a false "no surplus".
-    Case(name="surplus_propagates_unavailable_when_no_victron_load_data", seeds=_ETA_100,
-         expire=frozenset({"ac_l1", "ac_l2", "ac_l3"}), expect={"surplus": _UNAV}),
-    Case(name="surplus_is_zero_not_negative_without_sun", inputs=_flows(0, 0, 500, 0),
-         seeds=_ETA_100, expect={"surplus": near(0)}),
-    # The AC inverter sleeps (its sensor expires) → 0, not unavailable.
-    Case(name="surplus_is_zero_when_inverter_sensor_unavailable", inputs=_flows(11, 0, 500, 80),
-         seeds=_ETA_100, expire=frozenset({"ac_pv"}), expect={"surplus": near(0)}),
-    # Live 2026-10-17: the clamp leads the Victron load at a night start; capped at PV (0).
-    Case(name="surplus_is_zero_at_night_even_when_heater_leads_the_victron_load",
-         inputs=_flows(0, 0, 500, 1562), seeds=_ETA_100, expect={"surplus": near(0)}),
-    Case(name="surplus_never_exceeds_pv_generation", inputs=_flows(1000, 0, 500, 1800),
-         seeds=_ETA_100, expect={"surplus": near(1000)}),
-    # New: the heating clamp's own sensor expires (expire_after 120) → unavailable.
-    Case(name="surplus_unavailable_when_the_heating_clamp_expires",
-         inputs=_flows(2000, 0, 500, 300), seeds=_ETA_100, expire=frozenset({"heat"}),
-         expect={"surplus": _UNAV}),
-]
-
-
-# The surplus reads the REAL Victron templates (solar yield, η accumulators, PV net power), fed by
-# Victron MQTT topics: a change to victron.yaml can fail this test, so it also runs under
-# `--package victron`.
-@pytest.mark.package("victron")
-async def test_surplus_table(ha: HomeAssistant, broker: Broker, clock: Clock) -> None:
-    """All surplus cases on one HA; every failing case is listed in the one assert."""
-    # The templates read the clamp under its production id. It has no default_entity_id; a
-    # fresh registry derives the same id (area + device + name), checked here so a drift shows
-    # as one clear message instead of every case failing.
-    assert entity_id(ha, "sensor", "mqtt", "shelly_pro3em_heizung_power") == (
-        "sensor.technikraum_heizung_heizung_power"
-    )
-    failures = await _run_table(ha, broker, clock, _SURPLUS_TABLE, SURPLUS_CASES,
-                                _ids(ha, _SURPLUS_TABLE.outputs))
-    assert not failures, f"{len(failures)} surplus check(s) failed:\n" + "\n".join(failures)
 
 
 # ── 2. Compressor activity and cycling formulas ──────────────────────────────────────────
@@ -506,6 +400,99 @@ async def test_cooling_interlock(ha: HomeAssistant, broker: Broker) -> None:
     assert not failures, f"{len(failures)} interlock check(s) failed:\n" + "\n".join(failures)
 
 
+# ── 3a. Season gate and control state ────────────────────────────────────────────────────
+# binary_sensor.heating_season_active and sensor.heating_control_state. The season is the REAL
+# sensor.heating_cooling_indicator, driven through its seeded 48h mean (thresholds 12 / 16 / 20
+# from the baseline); pinning the indicator would make its self-referencing template walk back.
+# The reset goes back to neutral (14) first; a case that leaves neutral for active_cooling
+# steps back down to neutral again. "ebusd offline" is a real 15 min silence of ehp/Status
+# (Clock), the others are real registers: ehp/Status (hcmode), ehp/Comp, ehp/Hc1Pump and the
+# Loxone warm_enough flag.
+_MEAN = "sensor.wheatherstation_outdoor_temperature_48h_mean"
+_TEMP = {"unit_of_measurement": "°C", "device_class": "temperature"}
+
+
+def _mean(value: float | None) -> dict[str, SeedValue]:
+    """Seed of the 48h mean (non-MQTT source); None seeds `unavailable` (indicator unavailable)."""
+    return {_MEAN: ("unavailable", {}) if value is None else (str(value), _TEMP)}
+
+
+# Same topic as _HVAC, with the 900 s liveness window of binary_sensor.heating_ebusd_online as
+# its expiry: a case that lists it in `expire` leaves ebusd silent for longer than that.
+_HVAC_LIVE = Input("ebusd/ehp/Status", 901, _status)
+_WARM_ENOUGH = Input("loxone/heating/warm_enough", None, str)
+_THRESHOLDS = {
+    "input_number.heating_indicator_heating_below": 12,
+    "input_number.heating_indicator_passive_cooling_above": 16,
+    "input_number.heating_indicator_active_cooling_above": 20,
+}
+_STATE_TABLE = Table(
+    inputs={"hvac": _HVAC_LIVE, "comp": _COMP, "pump": _PUMP, "warm": _WARM_ENOUGH},
+    outputs={
+        "season": ("binary_sensor", "template", "heating_season_active"),
+        "state": ("sensor", "template", "heating_control_state"),
+        "indicator": ("sensor", "template", "heating_cooling_indicator"),
+    },
+    defaults={"hvac": "heat", "comp": "off", "pump": "off", "warm": "OFF"},
+    # Reset: ebusd live, nothing running, not warm, neutral → heating (no case starts there
+    # except the plain heating one, which is a real change from the previous case's state).
+    reset={"hvac": "heat", "comp": "off", "pump": "off", "warm": "OFF"},
+    reset_seeds=_mean(14.0),
+    reset_expect={"indicator": is_state("neutral"), "season": _ON, "state": is_state("heating")},
+)
+_SEASON_OFF = {"season": _OFF, "state": is_state("off_season")}
+_NEUTRAL_BACK = Step(seeds=_mean(14.0), expect={"indicator": is_state("neutral"), "season": _ON})
+STATE_CASES = [
+    # Season: on for active_heating and neutral, off for both cooling states, unavailable with the
+    # indicator (availability gate; an unavailable input is "not season" for the control state).
+    Case(name="season_neutral_is_on", expect={"indicator": is_state("neutral"), "season": _ON}),
+    Case(name="season_active_heating_is_on", seeds=_mean(8.0),
+         expect={"indicator": is_state("active_heating"), "season": _ON}),
+    Case(name="season_passive_cooling_is_off", seeds=_mean(18.0),
+         expect={"indicator": is_state("passive_cooling"), "season": _OFF}),
+    Case(name="season_active_cooling_is_off", seeds=_mean(18.0),
+         expect={"indicator": is_state("passive_cooling"), "season": _OFF},
+         then=[Step(seeds=_mean(22.0),
+                    expect={"indicator": is_state("active_cooling"), "season": _OFF}),
+               Step(seeds=_mean(18.0), expect={"indicator": is_state("passive_cooling")}),
+               _NEUTRAL_BACK]),
+    Case(name="season_unavailable_indicator_is_unavailable", seeds=_mean(None),
+         expect={"indicator": _UNAV, "season": _UNAV, "state": is_state("off_season")}),
+    # Control state, one row per state of the template (first match wins).
+    Case(name="state_heating", expect={"state": is_state("heating")}),
+    Case(name="state_warm_enough", inputs={"warm": "ON"}, expect={"state": is_state("warm_enough")}),
+    Case(name="state_hot_water", inputs={"comp": "on", "pump": "on", "hvac": "water"},
+         expect={"state": is_state("hot_water")}),
+    Case(name="state_off_season", seeds=_mean(18.0), expect=_SEASON_OFF),
+    Case(name="state_cooling", inputs={"pump": "on", "hvac": "cooling"},
+         expect={"state": is_state("cooling")}),
+    Case(name="state_ebusd_offline", expire=frozenset({"hvac"}),
+         expect={"state": is_state("ebusd_offline")}),
+    # Precedence, each against the next lower row.
+    Case(name="ebusd_offline_wins_over_cooling", inputs={"pump": "on", "hvac": "cooling"},
+         expire=frozenset({"hvac"}), expect={"state": is_state("ebusd_offline")}),
+    Case(name="cooling_wins_over_off_season", seeds=_mean(18.0),
+         inputs={"pump": "on", "hvac": "cooling"}, expect={"state": is_state("cooling")}),
+    Case(name="off_season_wins_over_hot_water", seeds=_mean(18.0),
+         inputs={"comp": "on", "pump": "on", "hvac": "water"}, expect=_SEASON_OFF),
+    Case(name="hot_water_wins_over_warm_enough",
+         inputs={"warm": "ON", "comp": "on", "pump": "on", "hvac": "water"},
+         expect={"state": is_state("hot_water")}),
+]
+
+
+async def test_season_and_control_state(ha: HomeAssistant, broker: Broker, clock: Clock) -> None:
+    """All season / control-state cases on one HA; every failing case is listed in the one assert."""
+    # The indicator thresholds (production values; no baseline, whose actions do not run on the
+    # frozen clock).
+    for eid, value in _THRESHOLDS.items():
+        await ha.services.async_call("input_number", "set_value",
+                                     {"entity_id": eid, "value": value}, blocking=True)
+    failures = await _run_table(ha, broker, clock, _STATE_TABLE, STATE_CASES,
+                                _ids(ha, _STATE_TABLE.outputs))
+    assert not failures, f"{len(failures)} season/control-state check(s) failed:\n" + "\n".join(failures)
+
+
 # ── 3b. Energy mode: sensor.heating_energy_mode ──────────────────────────────────────────
 _MODE_TABLE = Table(
     inputs={"comp": _COMP, "pump": _PUMP, "hvac": _HVAC},
@@ -518,7 +505,7 @@ _MODE_TABLE = Table(
 _MODE = {m: is_state(m) for m in
          ("active_heating", "passive_heating", "water_heating", "cooling", "off")}
 # One case per row of the mode table (first match wins), the row order, raw enum numbers and
-# ebusd's raw on/off numbers. → doc/heating_pv_boost/design.md#HPB-2
+# ebusd's raw on/off numbers. → doc/heating/design.md#HPB-2
 MODE_CASES = [
     Case(name="compressor_heating_is_active_heating", inputs={"comp": "on", "pump": "on"},
          expect={"mode": _MODE["active_heating"]}),
@@ -682,77 +669,12 @@ async def test_energy_split_by_mode(ha: HomeAssistant, broker: Broker) -> None:
     assert not failures, f"{len(failures)} energy-split check(s) failed:\n" + "\n".join(failures)
 
 
-# ── 4. Derived setpoint: sensor.heating_target_temp ──────────────────────────────────────
-# The season is the REAL sensor.heating_cooling_indicator, driven through its seeded 48h mean
-# (thresholds 12 / 16 / 20 from the baseline). Pinning the indicator instead would make its
-# self-referencing template walk back (ha-test-harness skill). One mean per season, reached
-# from neutral in at most two steps; the reset goes back to neutral first.
-_MEAN = "sensor.wheatherstation_outdoor_temperature_48h_mean"
-_C = {"unit_of_measurement": "°C", "device_class": "temperature"}
-
-
-def _mean(value: float) -> dict[str, SeedValue]:
-    """Seed of the 48h mean (non-MQTT source, see the module docstring)."""
-    return {_MEAN: (str(value), _C)}
-
-
-_COMFORT = "input_number.heating_comfort_temp"
-
-
-def _comfort(value: float) -> dict[str, SeedValue]:
-    """Seed of the comfort helper (a non-MQTT input, like the 48h mean)."""
-    return {_COMFORT: (str(value), {"unit_of_measurement": "°C"})}
-
-
-_TARGET_TABLE = Table(
-    # No MQTT input: comfort and season are seeded per case.
-    inputs={},
-    outputs={
-        "target": ("sensor", "template", "heating_target_temp"),
-        "season_active": ("binary_sensor", "template", "heating_season_active"),
-        "indicator": ("sensor", "template", "heating_cooling_indicator"),
-    },
-    defaults={},
-    # Reset: comfort 18.0 in neutral → 19.0, a target no case expects.
-    reset={},
-    reset_seeds=_mean(14.0) | _comfort(18.0),
-    reset_expect={"indicator": is_state("neutral"), "target": near(19.0)},
-)
-TARGET_CASES = [
-    # Neutral counts as heating season → comfort + 1.
-    Case(name="target_temp_is_comfort_plus_one_in_heating_season",
-         seeds=_mean(14.0) | _comfort(21.0),
-         expect={"indicator": is_state("neutral"), "target": near(22.0)}),
-    # Out of season the setpoint collapses onto the comfort value (neutral → active_cooling).
-    Case(name="target_temp_falls_back_to_comfort_out_of_season",
-         seeds=_mean(22.0) | _comfort(21.0),
-         expect={"indicator": is_state("active_cooling"), "season_active": _OFF,
-                 "target": near(21.0)}),
-    # The only comfort knob: a changed comfort moves the setpoint (neutral → active_heating).
-    Case(name="target_temp_tracks_a_changed_comfort", seeds=_mean(8.0) | _comfort(20.0),
-         expect={"indicator": is_state("active_heating"), "target": near(21.0)}),
-]
-
-
-# The season comes from the REAL heating_cooling_indicator (seeded 48h mean): also runs under
-# `--package heating_cooling_indicator`.
-@pytest.mark.package("heating_cooling_indicator")
-async def test_target_temp(ha: HomeAssistant, broker: Broker) -> None:
-    """All setpoint cases on one HA; every failing case is listed in the one assert."""
-    # Helpers (indicator thresholds, boost offset, boost switch off) and the non-MQTT baseline.
-    await apply_baseline(ha, mqtt=False)
-    failures = await _run_table(ha, broker, None, _TARGET_TABLE, TARGET_CASES,
-                                _ids(ha, _TARGET_TABLE.outputs))
-    assert not failures, f"{len(failures)} setpoint check(s) failed:\n" + "\n".join(failures)
-
-
 # ── 5. Clock-dependent sensors ───────────────────────────────────────────────────────────
 # Each test is ONE fresh HA (delays, `last_changed` spans, recorder history, meters).
 # The clock is frozen right after start (`clock` fixture) and moved explicitly, so every delay
-# and span is exact. Inputs that expire (Shelly/Victron power, 120 s) are republished during
+# and span is exact. Inputs that expire (Shelly power, 120 s) are republished during
 # long waits, as the devices do (`Clock.hold`).
 _RETURN = Input("ebusd/ehp/HcReturnTemp", None, lambda t: f"{t};ok")  # field 1 = sensor status
-_SOC = _venus("system/0/Dc/Battery/Soc")
 
 
 async def _send(hass: HomeAssistant, broker: Broker, *values: tuple[Input, Any]) -> None:
@@ -761,11 +683,6 @@ async def _send(hass: HomeAssistant, broker: Broker, *values: tuple[Input, Any])
         await publish(hass, broker, inp.topic, inp.payload(value))
     await mqtt_sync(hass, broker)
 
-
-def _state(hass: HomeAssistant, eid: str) -> str | None:
-    """Current state string of an entity (None if it does not exist)."""
-    s = hass.states.get(eid)
-    return s.state if s else None
 
 
 async def test_return_temp_mask_follows_energy_mode(
@@ -821,100 +738,6 @@ async def test_return_temp_mask_follows_energy_mode(
     await _send(ha, broker, (_HVAC, "7"))
     check("unavailable energy mode", "unavailable", _UNAV)
     assert not failures, f"{len(failures)} return-mask check(s) failed:\n" + "\n".join(failures)
-
-
-# The slab decision's inputs, all live: PV and house load (Victron), the heating clamp, the
-# battery SOC, and ehp/Status (hcmode + the flow temperature that proves ebusd is online).
-_SLAB_HELPERS = {
-    "input_number.heating_pv_surplus_threshold": 1500,
-    "input_number.heating_pv_deficit_threshold": 500,
-    "input_number.heating_pv_min_battery_soc": 70,
-    "input_number.heating_return_temp_max": 30,
-    "input_number.heating_indicator_heating_below": 12,
-    "input_number.heating_indicator_passive_cooling_above": 16,
-    "input_number.heating_indicator_active_cooling_above": 20,
-}
-
-
-# The decision reads the REAL Victron surplus and battery SOC (Victron MQTT topics) and the REAL
-# heating_cooling_indicator season: also runs under `--package victron` and
-# `--package heating_cooling_indicator`.
-@pytest.mark.package("victron", "heating_cooling_indicator")
-async def test_slab_mode_wanted_delays(ha: HomeAssistant, broker: Broker, clock: Clock) -> None:
-    """The slab decision: master switch, 15 min delay_on, Schmitt hold, 20 min delay_off.
-
-    Replaces the Docker `test_decision_stays_off_while_the_master_switch_is_off` (abundant
-    surplus, switch off → off). New, through the same real inputs: the switch on starts a
-    charge only after 15 min (delay_on); a surplus between the two thresholds holds it
-    (`this.state` Schmitt); the switch off ends it only after 20 min (delay_off, the
-    compressor's minimum restart interval).
-
-    Every gate of the decision is driven for real: active heating season (the REAL indicator
-    via its seeded 48h mean, as in `test_target_temp`), the PV window (a schedule helper: the
-    clock is moved to 10:00), ebusd online (ehp/Status republished, its flow temperature has
-    `force_update`), SOC 80 % over the 70 % floor, no cooling, no DHW.
-    """
-    slab = entity_id(ha, "binary_sensor", "template", "heating_slab_mode_wanted")
-    surplus = entity_id(ha, "sensor", "template", "heating_pv_surplus")
-    ids = {"slab": slab, "surplus": surplus,
-           "indicator": entity_id(ha, "sensor", "template", "heating_cooling_indicator"),
-           "window": "schedule.heating_pv_window",
-           "online": entity_id(ha, "binary_sensor", "template", "heating_ebusd_online")}
-    for eid, value in _SLAB_HELPERS.items():
-        await ha.services.async_call("input_number", "set_value",
-                                     {"entity_id": eid, "value": value}, blocking=True)
-    # Tomorrow 10:00, inside the 09:00-16:00 PV window (forward only: see `next_day`).
-    await clock.move_to(local_at(next_day(), 10))
-    await seed(ha, _mean(11.0))  # active heating season
-    inputs = list(_VICTRON.values()) + [_HEAT, _SOC, _HVAC]
-    await wait_subscribed(ha, broker, *(inp.topic for inp in inputs))
-    # PV 4000 W DC (η 100 % bootstrap), house load 1000 W, heat pump 0 W → surplus 3000 W.
-    live = {"dc_pv": 4000, "ac_pv": 0, **_load(1000), "heat": 0}
-
-    async def refresh() -> None:
-        """Republish every live input (the devices push continuously), then sync."""
-        await _send(ha, broker, *((_VICTRON[k], v) for k, v in live.items() if k in _VICTRON),
-                    (_HEAT, live["heat"]), (_SOC, 80), (_HVAC, "heat"))
-
-    failures: list[str] = []
-
-    def check(where: str, **want: Callable[[str], bool]) -> None:
-        """Record a failure for every entity (key of `ids`) not matching its predicate."""
-        failures.extend(check_states(ha, ids, want, where))
-
-    await refresh()
-    # Master switch off (default), every other gate open. The sensor was unavailable (no data)
-    # until now; the first data renders false, which goes through delay_off from no state: it
-    # reads `unknown` for 20 min (as after every restart), then off: no charge.
-    check("first data: delay_off from no state", slab=is_state("unknown"), surplus=near(3000),
-          indicator=is_state("active_heating"), window=_ON, online=_ON)
-    await clock.hold(20 * 60 + 1, refresh)
-    check("switch off, 20 min later", slab=_OFF)
-
-    # Switch on: delay_on 15 min.
-    await ha.services.async_call("input_boolean", "turn_on",
-                                 {"entity_id": "input_boolean.heating_pv_boost_enabled"},
-                                 blocking=True)
-    await clock.hold(14 * 60, refresh)
-    check("switch on: 14 min, still within delay_on", slab=_OFF)
-    await clock.hold(61, refresh)
-    check("switch on: charge wanted after 15 min", slab=_ON, online=_ON)
-
-    # Surplus 1000 W: below the start threshold (1500) but above the stop threshold (500).
-    live |= _load(3000)  # 4000 - 3000 = 1000 W
-    await clock.hold(21 * 60, refresh)
-    check("surplus between the thresholds holds the charge (Schmitt)", slab=_ON,
-          surplus=near(1000))
-
-    # Switch off: delay_off 20 min.
-    await ha.services.async_call("input_boolean", "turn_off",
-                                 {"entity_id": "input_boolean.heating_pv_boost_enabled"},
-                                 blocking=True)
-    await clock.hold(19 * 60, refresh)
-    check("switch off: 19 min, still within delay_off", slab=_ON)
-    await clock.hold(61, refresh)
-    check("switch off: charge ends after 20 min", slab=_OFF)
-    assert not failures, f"{len(failures)} slab check(s) failed:\n" + "\n".join(failures)
 
 
 def _clamp(watts: float) -> tuple[tuple[Input, Any], tuple[Input, Any]]:

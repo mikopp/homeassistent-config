@@ -84,22 +84,22 @@ publish an empty payload to `R/c0619ab4c19e/keepalive`.
 | Entity | What |
 |---|---|
 | `sensor.victron_solar_yield_dc_watts`, `_dc_total_kwh` | raw MPPT W / lifetime kWh (pergola reads the W) |
-| `sensor.victron_ac_inverter_power`, `_energy_total_kwh` | AC-coupled PV W / lifetime kWh (Energy Dashboard PV source 2; heating_pv_boost reads the W) |
+| `sensor.victron_ac_inverter_power`, `_energy_total_kwh` | AC-coupled PV W / lifetime kWh (Energy Dashboard PV source 2) |
 | `sensor.victron_vebus_dc_current`, `sensor.victron_battery_voltage` | inputs of `victron_multiplus_dc_power` |
 | `sensor.victron_dc_pv_total_power` | MPPT DC W feeding `solar_yield_watts` |
-| `sensor.victron_battery_soc` | SOC (Energy Dashboard, heating_pv_boost, heating dashboard) |
+| `sensor.victron_battery_soc` | SOC (Energy Dashboard) |
 | `sensor.victron_grid_l1..l3_power`, `victron_ac_load_l1..l3` | per-phase MQTT, diagnostics + sums |
 | `sensor.victron_grid_total_power`, `_power_import`, `_power_export` | signed grid sum, half-waves |
 | `sensor.victron_grid_energy_import`, `_export` | `platform: integration`, Energy Dashboard grid |
 | `sensor.victron_ac_load_total_power` | AC load sum (also pergola availability guard) |
 | `sensor.victron_multiplus_ac_net_power`, `_dc_power`, `_conversion_loss_power`, `_conversion_loss_energy` | conversion stage |
 | `sensor.victron_multiplus_ac_out_energy`, `_dc_in_energy`, `_conversion_efficiency` | η |
-| `sensor.solar_yield_watts` | AC-referenced MPPT W (Energy Dashboard solar power; heating_pv_boost surplus cap) |
+| `sensor.solar_yield_watts` | AC-referenced MPPT W (Energy Dashboard solar power) |
 | `sensor.victron_solar_yield_total_kwh` | AC-referenced MPPT kWh accumulator (Energy Dashboard solar energy) |
 | `sensor.victron_battery_ac_power` | power-domain battery residual (live / power graph; the dashboard's battery energy slot uses `battery_energy_in/out`) |
 | `sensor.victron_battery_energy_in`, `_out` | energy-domain battery residual (Energy Dashboard battery) |
 | `sensor.victron_solar_yield_dc_baseline_kwh`, `victron_ac_pv_energy_baseline_kwh` | previous counter readings |
-| `sensor.victron_pv_net_power`, `_pv_surplus_power` | whole-house PV balance (heating_pv_boost, heating dashboard) |
+| `sensor.victron_pv_net_power`, `_pv_surplus_power` | whole-house PV balance (no consumer in this repo) |
 
 ## Decisions in force
 - AC-referenced accounting, η as long-run ratio, counter-delta solar, two exact domains, AC PV on
@@ -150,5 +150,5 @@ docstring of `tests/e2e/test_restart.py` (grid import total survives a real rest
 
 ## Related
 - `ha-energy-metering` skill (platform moves, registry reclaim), `ha-mqtt` skill.
-- Consumers: `packages/pergola.yaml` (DC W, load total), `packages/heating_pv_boost.yaml`
-  (PV net, solar_yield_watts + AC PV, SOC), `dashboards/heating-dashboard.yaml`.
+- Consumers: `packages/pergola.yaml` (DC W, load total); no heating consumer of the PV net or
+  surplus sensors remains.

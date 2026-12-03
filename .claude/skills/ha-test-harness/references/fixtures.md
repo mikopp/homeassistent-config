@@ -55,7 +55,7 @@ Part of the `ha-test-harness` skill; grades as there (CONFIRMED unless marked).
   `NO_HISTORY_PLATFORMS` (with the reason), else `test_recorder_filter.py` fails (it also checks the classification
   against the installed component source). A test that needs a recorded entity or event outside this set must extend
   `recorder_config`; `test_recorder_filter.py` fails on a test module that queries the recorder database (only
-  `async_wait_recording_done` is allowed). `test_heating_pv_boost.py::test_history_stats_read_back_from_recorder` pins
+  `async_wait_recording_done` is allowed). `test_heating.py::test_history_stats_read_back_from_recorder` pins
   the history read-back: history_stats follows live events and queries the recorder only on its first update, so the
   test records two runs, commits them, calls `history_stats.reload` (`async_setup_reload_service`: new entities, empty
   cache) and asserts literal values (2 runs, 0.5 h) that only the database holds; dropping the history_stats source
@@ -79,7 +79,7 @@ Part of the `ha-test-harness` skill; grades as there (CONFIRMED unless marked).
 - The template test (`test_templates.py`) renders every extracted state/runtime template in one HA, blueprints
   included (`!input` yields the input name, so their templates render leniently as runtime); a YAML parse error
   fails the extraction, naming the file. the ebusd and Loxone inputs are fed real payloads by
-  `test_heating_pv_boost_ebusd_registers.py` and `test_energy_loxone.py` (#159), not only that syntax check.
+  `test_heating_ebusd_registers.py` and `test_energy_loxone.py` (#159), not only that syntax check.
 - Pre-start seeding takes an explicit prefix list of the missing integrations' entities, never "whatever does not exist
   yet": a seed once took `sensor.airflow_avg_indoor_humidity_5min` before the filter platform registered it and the
   config entity became `_2` (`test_packages_load` asserts no `_2` ids).

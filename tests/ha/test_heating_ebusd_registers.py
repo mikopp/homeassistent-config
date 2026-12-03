@@ -1,4 +1,4 @@
-"""ebusd register ingest (packages/heating_pv_boost.yaml), in-process: #159.
+"""ebusd register ingest (packages/heating.yaml), in-process: #159.
 
 Every MQTT entity fed from an `ebusd/...` register gets real payloads over the real broker and
 its resulting state is asserted, so a broken `value_template` fails a test. The FIRST payload of
@@ -393,7 +393,7 @@ async def test_ebusd_poll_registration(ha: HomeAssistant, broker: Broker) -> Non
 
     The triggers (scan → finished / OK, ebusd running → on) each send exactly `_POLLS`; while the
     scan reads `running` nothing is sent (a catalog mid-discovery is unreliable).
-    → doc/heating_pv_boost/notes.md (Invariants); doc/devices/vaillant-vws-83-2/interface.md (Polling)
+    → doc/heating/notes.md (Invariants); doc/devices/vaillant-vws-83-2/interface.md (Polling)
     """
     await wait_subscribed(ha, broker, "ebusd/global/scan", "ebusd/global/running")
     count = 0
@@ -458,7 +458,7 @@ async def test_temp_desired_hand_setter(ha: HomeAssistant, broker: Broker) -> No
 
     A read-back change must not echo a `/set` (that would be a second automatic writer); a value
     set by hand goes out as the one-decimal payload the comfort control also writes.
-    → doc/heating_pv_boost/notes.md "Invariants"
+    → doc/heating/notes.md "Invariants"
     """
     number = entity_id(ha, "number", "mqtt", "heating_temp_desired_set")
     await wait_subscribed(ha, broker, "ebusd/mc/TempDesired")

@@ -644,7 +644,7 @@ async def load_repo_config(hass: HomeAssistant, *, mqtt_port: int | None) -> Non
             calls[action] = async_mock_service(hass, domain, name)
         else:
             # The real action exists because a config entity of that domain does (the
-            # heating_pv_boost per-mode meter selects make `select` real): keep it for those, record
+            # heating per-mode meter selects make `select` real): keep it for those, record
             # only the calls to the external entities, as the stub would.
             calls[action] = _record_external_calls(hass, domain, name)
     # Entities of integrations the test HA does not run exist in production from the start
@@ -769,7 +769,7 @@ class MqttWarnings(logging.Handler):
             self.hits.append(f"{self.step}: {record.getMessage()}")
 
 
-# Sync channel: ebusd's energy integral. HA subscribes to it (packages/heating_pv_boost.yaml) and
+# Sync channel: ebusd's energy integral. HA subscribes to it (packages/heating.yaml) and
 # no template, automation or other sensor reads it (only the group and a dashboard), so a
 # publish there moves nothing but its own sensor.
 _SYNC_TOPIC = "ebusd/ehp/Integral"

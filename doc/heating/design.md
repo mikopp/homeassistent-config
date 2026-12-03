@@ -1,48 +1,34 @@
-# heating_pv_boost: design
+# heating: design
 
-Current decision tables of `packages/heating_pv_boost.yaml`. Read on demand; the rules an agent
-must know before editing are in `doc/heating_pv_boost/notes.md` (auto-loaded). IDs are stable:
+Current decision tables of `packages/heating.yaml`. Read on demand; the rules an agent
+must know before editing are in `doc/heating/notes.md` (auto-loaded). IDs are stable:
 never renumber, mark retired IDs as gone.
 
-## HPB-1 Comfort control law (Phase 2)
+## HPB-1 Mode law (comfort control)
 
-Implemented by `sensor.heating_wanted_operating_mode` (mode) and `sensor.heating_target_temp`
-(setpoint), written by `automation.heating_comfort_control`. First matching row wins (owner):
+Implemented by `sensor.heating_wanted_operating_mode`, written to `mc/OperatingMode` by
+`automation.heating_comfort_control` (armed by its own switch, still disarmed). HA writes no
+setpoint: `mc/TempDesired` is the owner's by hand. First matching row wins (owner):
 
-| # | Indicator | Slab mode wanted | Loxone `warm_enough` | `mc/OperatingMode` | `mc/TempDesired` |
-|---|---|---|---|---|---|
-| 1 | `unknown` / `unavailable` | — | — | unchanged | unchanged |
-| 2 | `passive_cooling` / `active_cooling` | — (never) | — | **`off`** | `C` |
-| 3 | `active_heating` | **on** | any (overridden) | **`on`** | `C + 1 + offset` |
-| 4 | `active_heating` | off / `unknown` | on | **`off`** | `C + 1` |
-| 5 | `active_heating` | off / `unknown` | off / `unknown` / `unavailable` / silent 24 h | **`on`** | `C + 1` |
-| 6 | `neutral` | — (never) | on | **`off`** | `C + 1` |
-| 7 | `neutral` | — (never) | off / `unknown` / `unavailable` / silent 24 h | **`on`** | `C + 1` |
+| # | Indicator | Loxone `warm_enough` | `mc/OperatingMode` |
+|---|---|---|---|
+| 1 | `unknown` / `unavailable` | — | unchanged |
+| 2 | `passive_cooling` / `active_cooling` | — | **`off`** |
+| 3 | `active_heating` / `neutral` | on (warm) | **`off`** |
+| 4 | `active_heating` / `neutral` | off / `unknown` / `unavailable` / silent 24 h | **`on`** |
 
-- `C` = `input_number.heating_comfort_temp`, the only comfort knob while the writer is armed
-  (with it off, `number.geotherm_heating_temp_desired` sets `mc/TempDesired` by hand); `offset` =
-  `input_number.heating_boost_offset`. `mc/TempDesiredLow` is not an input (the unit's frost
-  floor): below 3 °C outdoor, rows 4 and 6 (`off`) still heat towards it. Rests on: (device VWS-6)
-- Slab boosting happens only in `active_heating` (owner: in the shoulder season the slab needs
-  little heat and an over-charge mostly overheats). `binary_sensor.heating_slab_mode_wanted` is
-  `unknown` for 20 min after every restart and counts as off.
-  `binary_sensor.heating_season_active` (`active_heating` or `neutral`) gates rows 3–7.
-- Row 3 is live as soon as both `input_boolean.heating_pv_boost_enabled` and
-  `input_boolean.heating_comfort_control_enabled` are on: the slab boost has no writer of its own.
-- Edges: a boost ending while Loxone says warm enough → row 4, `off`; a boost starting while the
-  mode is `off` → row 3, `on`.
+- The mode is only `on` or `off`, never `auto`/`low`: the unit's time program is ignored and
+  Loxone owns the schedule through `warm_enough`. A lost signal heats, never stops (owner).
+- `mc/TempDesiredLow` is not an input (the unit's frost floor): below 3 °C outdoor `off` still
+  heats towards it. Rests on: (device VWS-6)
 - Every mode change respects the 30 min hold (longer than the unit's minimum time between
-  compressor starts). A `TempDesired`-only change (row 3 ↔ row 5, mode stays `on`) does not start
-  or stop the compressor and is not held (UNPROVEN: Known gaps). Rests on: (device VWS-10, VWS-25)
-- Rows 4 and 6 still write `C + 1`, and `TempDesired` is computed from `C` every time (absolute,
-  never `current + offset`, which would compound on a retry or a restart mid-boost), so nothing
-  has to be saved or restored across a mode change, a boost or an HA restart.
-- The row order matches `sensor.heating_control_state` (cooling → off-season → slab → … → warm
-  enough → heating).
+  compressor starts); a change inside the hold applies when it ends. Rests on: (device VWS-10)
 - Row 2 writes `off` in the cooling season: the heating mode is its own register, separate from
   the cooling setting, so `off` is expected not to disturb cooling (untested: Known gaps).
   Rests on: (device VWS-15)
-- Spec of `tests/ha/test_heating_pv_boost_comfort.py` (rows 1-7 as a table).
+- The row order matches `sensor.heating_control_state` (cooling → off-season → … → warm
+  enough → heating).
+- Spec of `tests/ha/test_heating_comfort.py` (rows 1-4 as a table).
 
 ## HPB-2 Energy modes
 
@@ -85,9 +71,28 @@ Implemented by `sensor.heating_wanted_operating_mode` (mode) and `sensor.heating
 
 ## Known gaps
 
-- HPB-1 "a `TempDesired`-only change does not start or stop the compressor" is UNPROVEN: the
-  integral counts VF2 − W, not the fine setpoint (device VWS-3), but whether such a write can
-  start or stop a run by another path is an open device question (device VWS-25). The not-held
-  rule rests on it; settling it: `plans/heating-curve-tuning.md` step 0.11.
 - HPB-1 row 2: that heating mode `off` leaves cooling running is untested (device VWS-15);
   settling it: `plans/heating-cycling-from-ehp.md` step 14.
+
+## HPB-3 Rejected: PV slab boost (owner decision)
+
+Rejected: over-charging the underfloor slab at midday from PV surplus (raised flow setpoint,
+mode `on` against a warm room) so the house coasts through the evening. It was built as a
+decision layer plus the mode/setpoint writer, never armed, and removed with the `TempDesired`
+writer. The owner tunes `mc/TempDesired` by hand. Reasons (OBSERVED = measured in 2026 data;
+ESTIMATE = calculation or climate normal):
+- Nov–Jan: the battery never filled in Nov 2026 and took nearly all PV left after the house load
+  (OBSERVED), so surplus goes to the battery; a boost would only save its round-trip loss, about
+  20 % of the moved energy (ESTIMATE).
+- The EV takes as much as the heat pump (Nov 2026: EV 309 kWh, heat pump 318 kWh, OBSERVED) and
+  competes for the same surplus.
+- Usable surplus with a full battery: about 8–15 shoulder-month days a year (ESTIMATE), exactly
+  when an over-charged, responsive slab overheats the rooms (OBSERVED: +1–2 K flow raised rooms
+  0.3–0.9 K overnight).
+- Gain about 10–20 €/year (ESTIMATE) against a mode/setpoint writer over ebus.
+- Hot water already runs at midday when there is enough PV (owner).
+- Climatology Kremsmünster 1991–2020: Nov–Jan about 48–56 sun hours a month, 1–1.5 clear days,
+  6–8 fog days (ESTIMATE, normals, not this house).
+Cost accepted: no PV-driven heating shift; comfort relies on the heating curve and the hand
+setpoint (`plans/heating-curve-tuning.md`). Revisit only if tariffs or storage change the value of
+a shifted kWh.

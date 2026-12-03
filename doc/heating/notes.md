@@ -1,22 +1,22 @@
 ---
 paths:
-  - "packages/heating_pv_boost.yaml"
-  - "tests/ha/test_heating_pv_boost.py"
-  - "tests/ha/test_heating_pv_boost_comfort.py"
-  - "tests/ha/test_heating_pv_boost_ebusd_registers.py"
-  - "tests/ha/test_heating_pv_boost_rolling.py"
+  - "packages/heating.yaml"
+  - "tests/ha/test_heating.py"
+  - "tests/ha/test_heating_comfort.py"
+  - "tests/ha/test_heating_ebusd_registers.py"
+  - "tests/ha/test_heating_rolling.py"
   - "tests/e2e/test_restart.py"
   - "dashboards/heating-dashboard.yaml"
-  - "doc/heating_pv_boost/design.md"
+  - "doc/heating/design.md"
 ---
-# heating_pv_boost.yaml — Vaillant geoTHERM via ebusd
+# heating.yaml — Vaillant geoTHERM via ebusd
 
-Current facts for `packages/heating_pv_boost.yaml` (PV slab charging; Phase 1 = read-only decision
-layer, Phase 2 = comfort control, the only writer, off until armed; rollout in
-`plans/ebusd-pv-heating-optimization.md`).
-**Design** (on demand): `doc/heating_pv_boost/design.md`: HPB-1 control law (read it before
-changing `sensor.heating_wanted_operating_mode`, `sensor.heating_target_temp` or
-`automation.heating_comfort_control`), HPB-2 energy-mode table.
+Current facts for `packages/heating.yaml` (ebusd registers, run statistics, energy modes, SPF;
+the only automatic writer is the mode-only comfort control, off until armed; HA never writes
+`mc/TempDesired` by itself).
+**Design** (on demand): `doc/heating/design.md`: HPB-1 mode law (read it before
+changing `sensor.heating_wanted_operating_mode` or `automation.heating_comfort_control`), HPB-2
+energy-mode table, HPB-3 rejected PV slab boost.
 Device: `doc/devices/vaillant-vws-83-2/` (geoTHERM exclusiv VWS 83/2, `VWS-*` IDs) — read
 `behaviour.md` before changing a write to the unit or reasoning about how it reacts (its parts
 `runs.md`, `protections.md`, `cooling.md` per topic); `interface.md` before adding a register, a
@@ -30,10 +30,10 @@ setpoint.
   `/get out`, `/set out`; broadcasts and passive writes such as `mc/RcRoomTemp` `in` only, never a `?N` poll) (device VWS-41, VWS-40): add
   them on the HA broker host, restart Mosquitto, list the exact lines in the PR's post-deploy
   steps, and prove a new `/set` line with an idempotent write of the CURRENT value only.
-  `mc/TempDesired/set` takes the one-decimal payload both writers send (`22.0`, `22.5`)
+  `mc/TempDesired/set` takes the one-decimal payload the hand setter sends (`22.0`, `22.5`)
   (device VWS-25). Keep the bridge narrow: never widen it to `ebusd/#`.
 - **Every register HA reads gets a `?N` in `automation.heating_ebusd_poll_registration`** (and in
-  the `_POLLS` literal of `tests/ha/test_heating_pv_boost_ebusd_registers.py`), or it is never
+  the `_POLLS` literal of `tests/ha/test_heating_ebusd_registers.py`), or it is never
   polled; the automation re-asserts every priority because an ebusd restart drops them (device
   VWS-42).
 - **Do NOT enable `--mqttjson`.** The Loxone integration consumes the same topics as plain
@@ -43,21 +43,13 @@ setpoint.
   `unknown`. Writes send names; never echo a normalised read back on a write (device VWS-44).
 - **Never register a poll priority while `ebusd/global/scan` reads `running`**: gate on
   `scan != 'running'`, never on an allowlist of resting values (device VWS-43).
-- **`input_number.heating_comfort_temp` is the only comfort knob while the writer is armed.**
-  Every setpoint the writer writes is derived from it. With the writer off, the owner sets
-  `mc/TempDesired` by hand with `number.geotherm_heating_temp_desired`; it writes only on a
-  change by hand, never on a read-back. While the writer is armed, `mc/TempDesired` or `mc/OperatingMode` set at the
-  wall is overwritten when its read-back reaches HA: the mode once the 30 min hold allows (the
-  hold's end re-triggers), the setpoint unless HA published one in the last 5 min (then only at
-  the next input change: there is no periodic re-check). The target is always absolute, never
-  "current + offset" (a relative write compounds on a retry or a restart mid-boost).
+- **`mc/TempDesired` is set by hand:** the owner uses `number.geotherm_heating_temp_desired`; HA has
+  no automatic `TempDesired` writer and the setter writes only on a change by hand, never on a
+  read-back. Armed, the mode writer overwrites a `mc/OperatingMode` set at the wall once the
+  30 min hold allows (the hold's end re-triggers).
 - **`mc/TempDesiredLow` gets no HA logic** (not read, derived from or written): it is the
   machine's frost floor (device VWS-6), set by hand at the panel. Deriving comfort from
   it would force it to comfort level and make `off` ineffective below 3 °C.
-- **Two switches arm hardware writes.** `input_boolean.heating_comfort_control_enabled` arms the
-  writer; with `input_boolean.heating_pv_boost_enabled` also on, a slab decision writes mode `on`
-  and comfort + 1 + offset (HPB-1 row 3), so the slab boost acts through the Phase 2 writer
-  without a Phase 3 automation.
 - **No hysteresis or toggle faster than 20 min** (device VWS-10).
 
 ## Hardware and integration quirks
@@ -65,7 +57,7 @@ setpoint.
 ### What the package does about unit facts
 
 - Never use `700`-circuit registers (`Hc1RoomCircuitMode`, `Z1DayTemp`): no VRC 700 here (device
-  VWS-38). HA is the only automatic bus writer of `mc/OperatingMode` and `mc/TempDesired`: the VR 90 and
+  VWS-38). HA is the only automatic bus writer of `mc/OperatingMode` (when armed): the VR 90 and
   the unit's menus write only on a manual change, and a written value stays (device VWS-24).
 - Ignore catalog entries gated `[id_sw>=…]` above 383; do not plan on pump speed, it has no
   software path (device VWS-23).
@@ -73,7 +65,7 @@ setpoint.
   pump state from `ehp/Hc1Pump`, as the owner's Loxone logic does (which also uses
   `ehp/ActualEnvironmentPower` > 1; HA does not) (device VWS-1).
 - Use the Shelly clamp `sensor.technikraum_heizung_heizung_power` (Pro 3EM) as the only electrical
-  measurement (PV surplus, per-mode electricity): no power or modulation register (device VWS-29).
+  measurement (per-mode electricity, SPF): no power or modulation register (device VWS-29).
 - Read `ehp/HcReturnTemp` as the slab's charge state: no buffer, the slab is the only store
   (device VWS-19); mask it while hot water runs (device VWS-12).
 - Keep `BackupModeHc` = `no_backup` while `CompIntegral` is deepened: the backup starts at
@@ -99,7 +91,7 @@ setpoint.
   `passive_heating`/`active_heating`: correct, not a bug. HA cannot stop it; only a lower
   `TempDesiredLow` limits it (owner: accepted) (device VWS-6).
 - Keep Raumaufschaltung `Keine` (device VWS-21): Loxone's `warm_enough` is the only comfort
-  input; `Aufschaltung` would weaken a slab boost in a warm room, `Thermostat` would block it.
+  input for the mode writer; `Thermostat` would block heating.
   `mc/RoomTempOffset` is no lever (device VWS-22).
 - Read `Broadcast/Outsidetemp` as the unit's outdoor value; `ehp/OutsideTemp` is not read
   separately (device VWS-31).
@@ -110,18 +102,18 @@ setpoint.
   **retained**, on change and re-sent **every hour** (owner). Loxone does not control room valves.
 - **Loops: ground floor throttled a bit** from last year's balancing so the upper floor gets more
   flow; no flow-meter readings available (owner, 2026-11-21).
-- `mc/OperatingMode` = **`on`**, set by hand until Phase 2 is armed; `mc/TempDesiredLow` 20 °C
+- `mc/OperatingMode` = **`on`**, set by hand until the mode writer is armed; `mc/TempDesiredLow` 20 °C
   (frost floor, device VWS-6). Both read back 2026-12-03.
 - Frost delay: `uih/FrostOverRideTime` 3 h (set at the unit, read back 2026-11-23; HA does not
   read it). The owner's reading "it then kicks in only every 3 h while `off`" is UNPROVEN:
   documented as a delay only (device VWS-6). Whether the room temperature is ignored then is
-  UNPROVEN (likely, with Raumaufschaltung `Keine`). Both: `plans/ebusd-pv-heating-optimization.md`
-  step 15.
+  UNPROVEN (likely, with Raumaufschaltung `Keine`). Both: `plans/heating-cycling-from-ehp.md`
+  step 18.
 - Outdoor calibration `ehp/OutsideTempOffset` 0 K (owner, 2026-11-21); `mc/OtShutdownLimit`
   15 °C at last read.
 - Heating curve **0.10**, `TempDesired` **23.0** since 2026-12-03 (owner, read back; 0.14 /
   21.5–22.0 before, 0.15 and 0.13 in early November), read by `sensor.geotherm_heating_curve`; why
-  this pair: device VWS-30 (the setpoint steps). The comfort control is off (owner) and Loxone
+  this pair: device VWS-30 (the setpoint steps). The mode writer is off (owner) and Loxone
   `warm_enough` is ignored for now. Tuning: `plans/heating-curve-tuning.md`. `ehp/CompIntegral` −180 °min and `ehp/CompHysteresis` 7 K at last read:
   check `sensor.geotherm_heating_compressor_{start_integral,hysteresis}` before relying on them.
 
@@ -153,24 +145,19 @@ setpoint.
 | `sensor.space_heating_efficiency_today`, `sensor.hot_water_efficiency_today` | per-mode SPF H4 (design HPB-2) |
 | `sensor.{heating,space_heating,hot_water}_efficiency_30d` | rolling 30-day SPF H4 (see "Energy modes") |
 | `sensor.{heating,space_heating,hot_water}_{yield,electricity}_30d` | `sql:` 30-day kWh sums from long-term statistics |
-| `binary_sensor.heating_slab_mode_wanted` | the decision |
-| `sensor.heating_wanted_operating_mode` | Phase 2 wanted mode: `on` / `off` / `none` (unknown season: write nothing); reads no actual register |
-| `input_number.heating_comfort_temp` | the comfort knob (no `initial:`; set in the UI) |
-| `sensor.heating_target_temp` | Phase 2 wanted `mc/TempDesired` (comfort out of season, comfort + 1 in season, comfort + 1 + offset while boosting; boost only in `active_heating`) |
-| `automation.heating_comfort_control` | the only writer: `ebusd/mc/OperatingMode/set`, `ebusd/mc/TempDesired/set` |
-| `input_boolean.heating_comfort_control_enabled` | master switch of the writer (no `initial:`; off = no write at all) |
+| `sensor.heating_wanted_operating_mode` | wanted mode: `on` / `off` / `none` (unknown season: write nothing); reads no actual register |
+| `automation.heating_comfort_control` | the only automatic writer: `ebusd/mc/OperatingMode/set` only |
+| `input_boolean.heating_comfort_control_enabled` | master switch of the mode writer (no `initial:`; off = no write at all) |
 | `input_datetime.heating_mode_last_written` | when HA last wrote the mode: start of the 30 min hold |
-| `input_datetime.heating_temp_desired_last_written` | when HA last published the setpoint: 5 min re-send guard |
 | `sensor.ebusd_heating_ebusd_scan_status`, `binary_sensor.ebusd_heating_ebusd_running` | `ebusd/global/scan`, `/running` |
 
 ## Decisions in force
 
-- **Mode law (Phase 2, `automation.heating_comfort_control`):** HA writes only `on` or `off`,
+- **Mode law (`automation.heating_comfort_control`):** HA writes only `on` or `off`,
   never `auto`/`low` (the geoTHERM time program is ignored; Loxone owns the schedule). Heating
   season (`active_heating`, `neutral`): Loxone warm enough → `off`, otherwise → `on`; unknown,
-  unavailable or a 24 h silent Loxone heats. A slab boost overrides to `on`, in `active_heating`
-  only. Cooling season → `off` (cooling unaffected). Unknown season indicator → no write. At most
-  one mode change per 30 min; setpoint changes are not held. Full table: design HPB-1. Below
+  unavailable or a 24 h silent Loxone heats. Cooling season → `off` (cooling unaffected). Unknown
+  season indicator → no write. At most one mode change per 30 min. Full table: design HPB-1. Below
   3 °C outdoor `off` still heats to `TempDesiredLow` (device VWS-6).
 - **Hold = `input_datetime.heating_mode_last_written`**, never the mode sensor's `last_changed`
   (that restarts the hold on every HA restart); a hand change at the wall does not touch it. A
@@ -227,19 +214,17 @@ a case table in `test_energy_mode`).
 
 - Keep the dual name/number parsing of enums (incl. raw `1` → `cooling`): the catalog generation
   is the current one (device VWS-32), but some enums arrive as numbers (device VWS-44).
-- `automation.heating_slab_charge_decision_changed` still says "Phase 1 — observation only,
-  nothing was written" (message and `description:`), but with both switches on the decision IS
-  written (Invariants "Two switches"). Fixing it changes the automation's output: do it with a
-  test of the message.
+- Unknown: whether ebusd echoes a value written to `mc/OperatingMode/set` on the read topic
+  (UNPROVEN). The wanted-mode sensor reads no register, so the writer's hold uses
+  `input_datetime.heating_mode_last_written`; check the echo when the writer is first armed.
 
 ## Tests
 
-Package-specific test facts: `doc/heating_pv_boost/tests.md` (loads with the test files).
+Package-specific test facts: `doc/heating/tests.md` (loads with the test files).
 
 ## Related
 
-- `doc/heating_pv_boost/design.md` (control law, energy modes); the unit:
+- `doc/heating/design.md` (mode law, energy modes, rejected PV boost); the unit:
   `doc/devices/vaillant-vws-83-2/`.
-- `plans/ebusd-pv-heating-optimization.md` (rollout),
-  `plans/heating-baseline-and-phase2-prerequisites.md` (raw-history retention).
-- Victron surplus inputs: `doc/victron/notes.md`.
+- `plans/heating-baseline-and-phase2-prerequisites.md` (raw-history retention),
+  `plans/heating-curve-tuning.md` (tuning), `plans/heating-cycling-from-ehp.md` (unit questions).

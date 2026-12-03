@@ -94,7 +94,7 @@ change; their current values are kept by the package note named in `README.md` U
   13 "EVU", when does it block, and does it explain `off` spells such as VWS-17 (`ehp/PowerCut`)?
   Menu 1 also shows "Sperrzeit Warmwasser" / "Sperrzeit Bereitschaft" [IA p.54], which the
   manual does not tie to the EVU contact:
-  `plans/ebusd-pv-heating-optimization.md` step 15
+  `plans/heating-cycling-from-ehp.md` step 18
 - Can a `TempDesired`-only write start or stop the compressor (VWS-25)? The compressor stopped
   1 s after the 08:43 write, with the integral ≈ 0 and VF2 at the stop line [T17]:
   `plans/heating-curve-tuning.md` step 0.11
@@ -109,6 +109,6 @@ change; their current values are kept by the package note named in `README.md` U
 - Whether a call for heat is honoured above `OtShutdownLimit`; the `off` spell at ≈ 13 °C
   (VWS-17); whether the pump runs while hcmode is `off`; under frost protection with `off`,
   whether the room temperature is ignored and whether it repeats (VWS-6):
-  `plans/ebusd-pv-heating-optimization.md` step 15
-- Whether a `/set` write takes the enum name (VWS-44): `plans/ebusd-pv-heating-optimization.md`
-  step 11
+  `plans/heating-cycling-from-ehp.md` step 18
+- Whether a `/set` write takes the enum name (VWS-44; the echo on the read topic):
+  `doc/heating/notes.md` "Known biases / open issues"

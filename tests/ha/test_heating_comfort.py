@@ -1,15 +1,14 @@
-"""Phase 2 comfort control (packages/heating_pv_boost.yaml), in-process.
+"""Comfort control (packages/heating.yaml), in-process.
 
-`automation.heating_comfort_control` writes `ebusd/mc/OperatingMode/set` (names `on`/`off`) and
-`ebusd/mc/TempDesired/set` (absolute, one decimal) from `sensor.heating_wanted_operating_mode`
-and `sensor.heating_target_temp`; `doc/heating_pv_boost/design.md#HPB-1` rows 1-7 are the spec.
+`automation.heating_comfort_control` writes `ebusd/mc/OperatingMode/set` (names `on`/`off`) from
+`sensor.heating_wanted_operating_mode` and nothing else; `doc/heating/design.md#HPB-1` rows 1-4
+are the spec. It never writes `ebusd/mc/TempDesired/set`.
 
 How the inputs get in (real broker; the assertions read what HA published to it):
 - the read-backs (`mc/OperatingMode`, `mc/TempDesired`), `ehp/Status`
   (ebusd online) and `loxone/heating/warm_enough` go over the broker;
 - the season is the REAL indicator, driven by the seeded 48h outdoor mean (as in
-  test_heating_pv_boost.py); the slab decision `binary_sensor.heating_slab_mode_wanted` is seeded
-  (its own gates are covered by `test_slab_mode_wanted_delays`).
+  test_heating.py).
 
 The table arms the master switch LAST in each case, so the automation sees only the final inputs
 and the writes of that one evaluation are asserted. A fence message published by HA itself after
@@ -37,14 +36,11 @@ from conftest import (
 _C = {"unit_of_measurement": "°C", "device_class": "temperature"}
 _MEAN = "sensor.wheatherstation_outdoor_temperature_48h_mean"
 _INDICATOR = "sensor.heating_cooling_indicator"
-_SLAB = "binary_sensor.heating_slab_mode_wanted"
 _WARM = "binary_sensor.loxone_heating_heating_loxone_warm_enough"
 _MASTER = "input_boolean.heating_comfort_control_enabled"
 _STAMP = "input_datetime.heating_mode_last_written"
-_TEMP_STAMP = "input_datetime.heating_temp_desired_last_written"
 _WANTED = "sensor.heating_wanted_operating_mode"
 _MODE_SET = "ebusd/mc/OperatingMode/set"
-_TEMP_SET = "ebusd/mc/TempDesired/set"
 _STATUS = "ebusd/ehp/Status"
 _INPUT_TOPICS = (_STATUS, "ebusd/mc/OperatingMode", "ebusd/mc/TempDesired",
                  "loxone/heating/warm_enough")
@@ -70,10 +66,8 @@ async def _season(hass: HomeAssistant, season: str | None) -> None:
         f"indicator is {hass.states.get(_INDICATOR).state}, wanted {season}")
 
 
-# Helper values the decision needs (production values; no baseline, see `_helpers`).
+# Helper values the season needs (production values; no baseline).
 _HELPERS = {
-    "input_number.heating_comfort_temp": 21,
-    "input_number.heating_boost_offset": 1.5,
     "input_number.heating_indicator_heating_below": 12,
     "input_number.heating_indicator_passive_cooling_above": 16,
     "input_number.heating_indicator_active_cooling_above": 20,
@@ -81,7 +75,7 @@ _HELPERS = {
 
 
 async def _helpers(hass: HomeAssistant) -> None:
-    """Set the helpers the season and the setpoint read, like test_slab_mode_wanted_delays."""
+    """Set the helpers the season reads."""
     for eid, value in _HELPERS.items():
         await _call(hass, "input_number", "set_value", entity_id=eid, value=value)
 
@@ -95,9 +89,8 @@ async def _master(hass: HomeAssistant, on: bool) -> None:
 
 
 async def _end_hold(hass: HomeAssistant) -> None:
-    """Make both holds over (stamps back to 1970): the mode hold and the setpoint re-send guard."""
-    for stamp in (_STAMP, _TEMP_STAMP):
-        await _call(hass, "input_datetime", "set_datetime", entity_id=stamp, timestamp=0)
+    """Make the mode hold over (stamp back to 1970)."""
+    await _call(hass, "input_datetime", "set_datetime", entity_id=_STAMP, timestamp=0)
 
 
 async def _inputs(hass: HomeAssistant, broker: Broker, *, status: bool = True,
@@ -129,38 +122,33 @@ class Case:
     season: str | None
     wanted: str
     writes: list[tuple[str, str]]
-    slab: str = "off"
     warm: str | None = "OFF"
     mode: str = "low"
     temp: str = "21.0"
     armed: bool = True
 
 
-# Comfort 21, boost offset 1.5 (`_HELPERS`). Read-backs are chosen so every case differs from wanted
-# unless it is the idempotence case.
+# Read-backs are chosen so every case differs from wanted unless it is an idempotence case. The
+# TempDesired read-back always differs from any plausible setpoint: it must never be written.
 _CASES = [
     Case("row1_indicator_unknown_writes_nothing", None, "unavailable", [],
          mode="low", temp="30.0"),
-    Case("row2_passive_cooling_off_and_comfort", "passive_cooling", "off",
-         [(_MODE_SET, "off"), (_TEMP_SET, "21.0")], mode="on", temp="22.0", warm="ON"),
-    Case("row2_active_cooling_off_and_comfort", "active_cooling", "off",
-         [(_MODE_SET, "off"), (_TEMP_SET, "21.0")], mode="on", temp="22.0", slab="on"),
-    Case("row3_boost_overrides_warm_enough", "active_heating", "on",
-         [(_MODE_SET, "on"), (_TEMP_SET, "23.5")], slab="on", warm="ON", mode="off"),
-    Case("row4_warm_enough_after_boost_off", "active_heating", "off",
-         [(_MODE_SET, "off"), (_TEMP_SET, "22.0")], slab="off", warm="ON", mode="on", temp="23.5"),
-    Case("row4_slab_unknown_counts_as_off", "active_heating", "off",
-         [(_MODE_SET, "off"), (_TEMP_SET, "22.0")], slab="unknown", warm="ON", mode="on"),
-    Case("row5_not_warm_enough_heats", "active_heating", "on",
-         [(_MODE_SET, "on"), (_TEMP_SET, "22.0")], warm="OFF", mode="off"),
-    Case("row6_neutral_warm_enough_stops", "neutral", "off",
+    Case("row2_passive_cooling_off", "passive_cooling", "off",
+         [(_MODE_SET, "off")], mode="on", temp="22.0", warm="ON"),
+    Case("row2_active_cooling_off", "active_cooling", "off",
+         [(_MODE_SET, "off")], mode="on", temp="22.0", warm="OFF"),
+    Case("row3_active_heating_warm_enough_off", "active_heating", "off",
+         [(_MODE_SET, "off")], warm="ON", mode="on", temp="23.5"),
+    Case("row4_active_heating_not_warm_enough_on", "active_heating", "on",
+         [(_MODE_SET, "on")], warm="OFF", mode="off"),
+    Case("row3_neutral_warm_enough_off", "neutral", "off",
          [(_MODE_SET, "off")], warm="ON", mode="on", temp="22.0"),
-    Case("row6_neutral_never_boosts", "neutral", "off",
-         [(_MODE_SET, "off"), (_TEMP_SET, "22.0")], warm="ON", slab="on", mode="on"),
-    Case("row7_neutral_not_warm_enough_heats", "neutral", "on",
-         [(_MODE_SET, "on"), (_TEMP_SET, "22.0")], warm="OFF", mode="off"),
-    Case("temp_only_change_writes_temp_only", "neutral", "on",
-         [(_TEMP_SET, "22.0")], warm="OFF", mode="on", temp="23.5"),
+    Case("row4_neutral_not_warm_enough_on", "neutral", "on",
+         [(_MODE_SET, "on")], warm="OFF", mode="off"),
+    Case("warm_enough_never_seen_heats", "neutral", "on",
+         [(_MODE_SET, "on")], warm=None, mode="off"),
+    Case("setpoint_differs_alone_writes_nothing", "neutral", "on",
+         [], warm="OFF", mode="on", temp="23.5"),
     Case("idempotent_raw_enum_read_back_writes_nothing", "neutral", "on",
          [], warm="OFF", mode="1", temp="22.0"),
     Case("idempotent_off_writes_nothing", "neutral", "off",
@@ -171,16 +159,19 @@ _CASES = [
 
 
 async def test_comfort_control_table(ha: HomeAssistant, broker: Broker, clock: Clock) -> None:
-    """Rows 1-7 of the control law, the master switch and idempotence, one HA, one assert."""
+    """Rows 1-4 of the control law, the master switch and idempotence, one HA, one assert.
+
+    Also: not one message to `mc/TempDesired/set` in the whole run (the setpoint writer is gone).
+    """
     await _helpers(ha)
     await wait_subscribed(ha, broker, *_INPUT_TOPICS)
     failures: list[str] = []
+    start = len(broker.received)
     for case in _CASES:
         await _master(ha, False)
         await _end_hold(ha)
         await _season(ha, case.season)
         await _inputs(ha, broker, mode=case.mode, temp=case.temp, warm=case.warm)
-        await seed(ha, {_SLAB: (case.slab, {})})
         got_wanted = ha.states.get(_WANTED).state
         if got_wanted != case.wanted:
             failures.append(f"{case.name}: wanted mode {got_wanted!r}, want {case.wanted!r}")
@@ -193,7 +184,37 @@ async def test_comfort_control_table(ha: HomeAssistant, broker: Broker, clock: C
         got = await _fence(ha, broker, index)
         if got != case.writes:
             failures.append(f"{case.name}: wrote {got}, want {case.writes}")
+    temp_writes = [(t, p) for t, p in broker.received[start:] if t.startswith("ebusd/mc/TempDesired")
+                   and t.endswith("/set")]
+    assert not temp_writes, f"mc/TempDesired was written: {temp_writes}"
     assert not failures, f"{len(failures)} comfort check(s) failed:\n" + "\n".join(failures)
+
+
+async def test_warm_enough_unknown_or_unavailable_heats_never_writes_temp(
+    ha: HomeAssistant, broker: Broker, clock: Clock
+) -> None:
+    """A `warm_enough` that is unknown or unavailable is "not warm enough": wanted `on`, written."""
+    await _helpers(ha)
+    await wait_subscribed(ha, broker, *_INPUT_TOPICS)
+    await _season(ha, "neutral")
+    failures: list[str] = []
+    for state in ("unknown", "unavailable"):
+        await _master(ha, False)
+        await _end_hold(ha)
+        # A real warm-enough first (wanted off), then the entity loses its value.
+        await _inputs(ha, broker, mode="off", temp="22.0", warm="OFF")
+        await _inputs(ha, broker, mode="off", temp="22.0", warm="ON")
+        if ha.states.get(_WANTED).state != "off":
+            failures.append(f"{state}: warm enough did not give off")
+        await seed(ha, {_WARM: (state, {})})
+        if ha.states.get(_WANTED).state != "on":
+            failures.append(f"{state}: wanted {ha.states.get(_WANTED).state!r}, want 'on'")
+        index = len(broker.received)
+        await _master(ha, True)
+        got = await _fence(ha, broker, index)
+        if got != [(_MODE_SET, "on")]:
+            failures.append(f"{state}: wrote {got}, want the mode on")
+    assert not failures, "\n".join(failures)
 
 
 async def test_no_write_while_ebusd_offline(ha: HomeAssistant, broker: Broker, clock: Clock) -> None:
@@ -201,8 +222,7 @@ async def test_no_write_while_ebusd_offline(ha: HomeAssistant, broker: Broker, c
     await _helpers(ha)
     await wait_subscribed(ha, broker, *_INPUT_TOPICS)
     await _season(ha, "neutral")
-    await _inputs(ha, broker, mode="off", temp="21.0", warm="OFF")  # wanted on, comfort + 1 = 22.0
-    await seed(ha, {_SLAB: ("off", {})})
+    await _inputs(ha, broker, mode="off", temp="21.0", warm="OFF")  # wanted on
     # ehp/Status is not republished: online = last update < 900 s ago.
     await clock.advance(timedelta(minutes=16))
     assert ha.states.get("binary_sensor.heating_ebusd_online").state == "off"
@@ -212,21 +232,20 @@ async def test_no_write_while_ebusd_offline(ha: HomeAssistant, broker: Broker, c
     assert await _fence(ha, broker, index) == [], "wrote while ebusd was offline"
     # ebusd is back (a fresh status): the online trigger evaluates again and the writes follow.
     await _inputs(ha, broker, mode="off", temp="21.0", warm=None)
-    assert await _fence(ha, broker, index) == [(_MODE_SET, "on"), (_TEMP_SET, "22.0")]
+    assert await _fence(ha, broker, index) == [(_MODE_SET, "on")]
 
 
-async def test_mode_hold_defers_change_but_not_setpoint(
+async def test_mode_hold_defers_change(
     ha: HomeAssistant, broker: Broker, clock: Clock
 ) -> None:
-    """One mode change per 30 min: a change inside the hold waits for its end; TempDesired does not.
+    """One mode change per 30 min: a change inside the hold waits for its end.
 
     Neutral, not warm enough: on. Loxone says warm enough: off is wanted, but the write of `on`
-    just happened. A new comfort value moves the setpoint at once, the mode follows when the hold ends.
+    just happened, so `off` waits until the hold ends.
     """
     await _helpers(ha)
     await wait_subscribed(ha, broker, *_INPUT_TOPICS)
     await _season(ha, "neutral")
-    await seed(ha, {_SLAB: ("off", {})})
     await _inputs(ha, broker, mode="off", temp="21.0", warm="OFF")
     await _end_hold(ha)
     await clock.align()
@@ -238,15 +257,9 @@ async def test_mode_hold_defers_change_but_not_setpoint(
 
     index = len(broker.received)
     await _master(ha, True)
-    assert await _fence(ha, broker, index) == [(_MODE_SET, "on"), (_TEMP_SET, "22.0")]
-    # The machine echoes the write; Loxone then reports warm enough (off wanted), comfort moves.
+    assert await _fence(ha, broker, index) == [(_MODE_SET, "on")]
+    # The machine echoes the write; Loxone then reports warm enough (off wanted).
     await _inputs(ha, broker, mode="on", temp="22.0", warm="ON")
-    index = len(broker.received)
-    await _call(ha, "input_number", "set_value", entity_id="input_number.heating_comfort_temp",
-                value=22)
-    assert await _fence(ha, broker, index) == [(_TEMP_SET, "23.0")], \
-        "setpoint must follow at once and the mode must wait"
-    await _inputs(ha, broker, mode="on", temp="23.0", warm="ON")
     assert ha.states.get(_WANTED).state == "off"
 
     index = len(broker.received)
@@ -272,7 +285,6 @@ async def test_loxone_silent_24h_counts_as_not_warm_enough(
     await wait_subscribed(ha, broker, *_INPUT_TOPICS)
     await _call(ha, "automation", "turn_off", entity_id="automation.heating_comfort_control")
     await _season(ha, "neutral")
-    await seed(ha, {_SLAB: ("off", {})})
     online = "binary_sensor.heating_loxone_online"
     await _inputs(ha, broker, warm="ON")
     assert ha.states.get(_WANTED).state == "off"
@@ -296,34 +308,6 @@ async def test_loxone_silent_24h_counts_as_not_warm_enough(
     assert ha.states.get(_WANTED).state == "off"
 
 
-async def test_warm_enough_unknown_or_unavailable_heats(
-    ha: HomeAssistant, broker: Broker, clock: Clock
-) -> None:
-    """A `warm_enough` that is unknown or unavailable is "not warm enough": wanted `on`, written."""
-    await _helpers(ha)
-    await wait_subscribed(ha, broker, *_INPUT_TOPICS)
-    await _season(ha, "neutral")
-    await seed(ha, {_SLAB: ("off", {})})
-    failures: list[str] = []
-    for state in ("unknown", "unavailable"):
-        await _master(ha, False)
-        await _end_hold(ha)
-        # A real warm-enough first (wanted off), then the entity loses its value.
-        await _inputs(ha, broker, mode="off", temp="22.0", warm="OFF")
-        await _inputs(ha, broker, mode="off", temp="22.0", warm="ON")
-        if ha.states.get(_WANTED).state != "off":
-            failures.append(f"{state}: warm enough did not give off")
-        await seed(ha, {_WARM: (state, {})})
-        if ha.states.get(_WANTED).state != "on":
-            failures.append(f"{state}: wanted {ha.states.get(_WANTED).state!r}, want 'on'")
-        index = len(broker.received)
-        await _master(ha, True)
-        got = await _fence(ha, broker, index)
-        if got != [(_MODE_SET, "on")]:
-            failures.append(f"{state}: wrote {got}, want the mode on")
-    assert not failures, "\n".join(failures)
-
-
 async def test_hold_ends_while_disarmed_then_arming_applies_it(
     ha: HomeAssistant, broker: Broker, clock: Clock
 ) -> None:
@@ -331,7 +315,6 @@ async def test_hold_ends_while_disarmed_then_arming_applies_it(
     await _helpers(ha)
     await wait_subscribed(ha, broker, *_INPUT_TOPICS)
     await _season(ha, "neutral")
-    await seed(ha, {_SLAB: ("off", {})})
     await _master(ha, False)
     await _end_hold(ha)
     await _inputs(ha, broker, mode="off", temp="22.0", warm="OFF")
@@ -357,19 +340,18 @@ async def test_hold_ends_while_disarmed_then_arming_applies_it(
 async def test_stale_read_back_does_not_repeat_writes(
     ha: HomeAssistant, broker: Broker, clock: Clock
 ) -> None:
-    """ebusd never echoes: the mode is not re-sent inside the 30 min hold, the setpoint not in 5 min.
+    """ebusd never echoes: the mode is not re-sent inside the 30 min hold.
 
     Other triggers (switch toggles, read-back flips) fire meanwhile; each is re-evaluated against the
-    unchanged read-back and must not publish again until its guard has run out.
+    unchanged read-back and must not publish again until the hold has run out.
     """
     await _helpers(ha)
     await wait_subscribed(ha, broker, *_INPUT_TOPICS)
     await _season(ha, "neutral")
-    await seed(ha, {_SLAB: ("off", {})})
     await _master(ha, False)
     await _end_hold(ha)
     await clock.align()
-    # Wanted: on, 22.0. Read-back stays off / 21.0 whatever HA writes.
+    # Wanted: on. Read-back stays off whatever HA writes.
     await _inputs(ha, broker, mode="off", temp="21.0", warm="OFF")
 
     async def refresh() -> None:
@@ -382,19 +364,15 @@ async def test_stale_read_back_does_not_repeat_writes(
 
     index = len(broker.received)
     await _master(ha, True)
-    assert await _fence(ha, broker, index) == [(_MODE_SET, "on"), (_TEMP_SET, "22.0")]
+    assert await _fence(ha, broker, index) == [(_MODE_SET, "on")]
     index = len(broker.received)
     await toggle()
     await _inputs(ha, broker, mode="low", temp="21.0", warm="OFF", status=False)
     await _inputs(ha, broker, mode="off", temp="21.0", warm="OFF", status=False)
     assert await _fence(ha, broker, index) == [], "re-published straight away"
-    await clock.hold(4 * 60, refresh)
+    await clock.hold(20 * 60, refresh)
     await toggle()
-    assert await _fence(ha, broker, index) == [], "setpoint re-sent inside 5 min / mode inside the hold"
-    await clock.hold(2 * 60, refresh)
-    await toggle()
-    assert await _fence(ha, broker, index) == [(_TEMP_SET, "22.0")], "setpoint not re-sent after 5 min"
-    index = len(broker.received)
-    await clock.hold(26 * 60, refresh)
-    assert await _fence(ha, broker, index) == [(_MODE_SET, "on"), (_TEMP_SET, "22.0")], \
+    assert await _fence(ha, broker, index) == [], "mode re-sent inside the hold"
+    await clock.hold(11 * 60, refresh)
+    assert await _fence(ha, broker, index) == [(_MODE_SET, "on")], \
         "mode not re-sent when the hold ended"

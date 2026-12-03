@@ -43,4 +43,4 @@ Only the unit, independent of HA. Format and evidence tags: `.claude/rules/devic
 
 ## Used by
 
-- `heating_pv_boost`: `doc/heating_pv_boost/notes.md` (how the package reads and writes the unit)
+- `heating`: `doc/heating/notes.md` (how the package reads and writes the unit)

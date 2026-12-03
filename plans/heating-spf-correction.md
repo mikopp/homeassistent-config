@@ -2,7 +2,7 @@
 
 ## Overview
 `ehp/YieldTotal` is very likely the **environmental yield** (heat taken from the ground), not delivered
-heat. If so, every efficiency sensor in `packages/heating_pv_boost.yaml` reads COP − 1 (≈ 3.5 instead of
+heat. If so, every efficiency sensor in `packages/heating.yaml` reads COP − 1 (≈ 3.5 instead of
 ≈ 4.5). Fix: SPF = (environmental yield + electricity) ÷ electricity, in every existing efficiency
 sensor, per bucket (space heating, hot water, combined). This is SPF **H4**: the Shelly "Heizung" clamp
 measures everything the geoTHERM draws (compressor, brine pump, internal heating pump, controls,
@@ -63,8 +63,8 @@ heating water.
    update the design doc (K-4.1 gate), check sizes, delete this plan.
 
 ## Knowledge homes touched
-`doc/devices/vaillant-vws-83-2/` (VWS-29, evidence), `doc/heating_pv_boost/design.md` (HPB-2),
-`doc/heating_pv_boost/notes.md`, YAML comments.
+`doc/devices/vaillant-vws-83-2/` (VWS-29, evidence), `doc/heating/design.md` (HPB-2),
+`doc/heating/notes.md`, YAML comments.
 
 ## Status
 - 2026-11-26: plan created; owner check moved to step 7, implementation proceeds on the

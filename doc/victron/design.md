@@ -99,8 +99,8 @@ batt_ac   = mp_ac_net − solar_ac           (+ = discharging)
   1410, `batt_ac` 470. PV 3000 DC, 2000 AC to load → `batt_ac` −820. MPPT 1000 DC and grid
   2000 AC both charging → `mp_ac_net` −2000, `batt_ac` −2940.
 - `victron_pv_net_power = solar_ac + ac_pv − ac_load` (signed, negative = PV short of load);
-  `victron_pv_surplus_power = max(net, 0)`. Consumers that add a load back
-  (`packages/heating_pv_boost.yaml`) must use the signed net: clamping first loses the deficit.
+  `victron_pv_surplus_power = max(net, 0)`. A consumer that adds a load back
+  must use the signed net: clamping first loses the deficit.
   `packages/pergola.yaml` reads the raw `sensor.victron_solar_yield_dc_watts` (true panel output).
 
 ## VIC-6 Energy domain

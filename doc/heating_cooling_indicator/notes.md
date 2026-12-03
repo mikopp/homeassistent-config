@@ -35,7 +35,7 @@ outside this package.
 - `group.heating_cooling_indicator` (no consumer in config or live automations; state `unknown`
   because all members are sensors/input_numbers)
 - `sensor.heating_cooling_indicator` (used by pergola, airflow_cooling, airflow_decision.jinja,
-  heating_pv_boost, dashboards), `sensor.heating_indicator_passive_cooling_effective`,
+  heating, dashboards), `sensor.heating_indicator_passive_cooling_effective`,
   `sensor.heating_indicator_active_cooling_effective` (used by heating dashboard)
 - `input_number.heating_indicator_heating_below`, `input_number.heating_indicator_passive_cooling_above`,
   `input_number.heating_indicator_active_cooling_above` (used by heating dashboard)
@@ -56,5 +56,5 @@ outside this package.
 - Skills `ha-templates`, `ha-test-harness`.
 - Consumers of `sensor.heating_cooling_indicator` (check before renaming a state):
   `packages/pergola.yaml` (heating season sync), `packages/airflow_cooling.yaml` +
-  `custom_templates/airflow_decision.jinja` (season input), `packages/heating_pv_boost.yaml`
+  `custom_templates/airflow_decision.jinja` (season input), `packages/heating.yaml`
   (heating-season gate), `dashboards/heating-dashboard.yaml`, `dashboards/airflow-dashboard.yaml`.

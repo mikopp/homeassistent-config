@@ -6,13 +6,13 @@ sensors must come back with their totals instead of starting from zero.
 
 Two representative sensors, each the platform that matters in this config, with a real mosquitto
 feeding them like the devices do:
-- utility_meter: `heating_electricity_daily` (packages/heating_pv_boost.yaml), fed by the
+- utility_meter: `heating_electricity_daily` (packages/heating.yaml), fed by the
   Shelly Pro 3EM energy counter;
 - integration (Riemann sum): `victron_grid_energy_import` (packages/victron.yaml), fed by the
   three Victron grid phases through two template sensors.
 
 One restart covers both (a restart costs about 30 s). The formulas, delays and resets of these
-sensors are tested in-process (tests/ha/test_heating_pv_boost.py, tests/ha/test_victron.py);
+sensors are tested in-process (tests/ha/test_heating.py, tests/ha/test_victron.py);
 this file is only about the restore.
 """
 
