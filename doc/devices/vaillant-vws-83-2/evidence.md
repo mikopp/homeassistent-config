@@ -3,7 +3,7 @@
 Each row is cited by a fact in this folder. Numbers are never reused, rows never deleted
 (`.claude/rules/devices.md`). "Owner" = the owner ran or read it; "HA history" = the recorded
 ebusd values (5 min statistics unless stated); W = the whole-degree flow setpoint.
-Rows no fact cites (T16, T21, T24, T49): `evidence-archive.md`.
+Rows no fact cites (T16, T21, T23, T24, T49): `evidence-archive.md`.
 
 | # | Date | Method | What was seen | Grade |
 |---|---|---|---|---|
@@ -27,7 +27,6 @@ Rows no fact cites (T16, T21, T24, T49): `evidence-archive.md`.
 | T19 | 2026-11-22 | HA history: integral rate per minute vs VF2 in ≈ 13 phases (2026-11-20…22) | rates fit VF2 − W, not the 0.5 K value: −1.71, +3.81, −3.13, +5.76/min; −0.45/min at fine 27.0 (W 27). Mild band +5.91/+5.94 vs 5.89: fine values not recorded (taken as whole + 0.5) | OBSERVED |
 | T20 | 2026-11-22 | HA history of `mc/FlowTempDesired` against `TempDesired` (2026-11-21…22) | every value = `TempDesired` + a whole number (26.5, 27.5, 29.5 at 22.5; 27.0 at 22.0); W 27 at −2.4 … −1.9 °C before and after 08:43 | OBSERVED |
 | T22 | 2026-11-22 | same data with Shelly power on the unit | both jumps in the same 5 min window as the outdoor value crossing the edge; the 02:11 jump at 82 W (compressor off), compressor started 2–3 min later | OBSERVED |
-| T23 | 2026-11-20 | HA history of `mc/Status0a` field 4, curve 0.13, `TempDesired` 22 (2026-11-17…20) | setpoint jumps 24 ↔ 26, never 25 | OBSERVED |
 | T25 | 2026-11-22 | HA history, 13 h of both setpoint registers | `mc/Status0a` field 4 = floor(`mc/FlowTempDesired`) at every value (27.0, 27.5, 29.5); it reads 0 during hot water | OBSERVED |
 | T26 | 2026-11-22 | HA history of `ehp/Integral`, VF2/T6, W, 2026-11-17…22; `CompIntegral` −180, `CompHysteresis` 7 K | 9 of 9 runs ended at integral ≈ 0 (−8 … +8), outdoor −8 … +8 °C; at W 26 0.5–1.3 K below the stop line, cold runs 1.5–3 K below, at W 24 (11-20) on it; starts at −183 … −186, 1–3 min after crossing −180 | OBSERVED |
 | T27 | 2026-11-22 | same data | integral keeps summing after a stop (+12 after 08:43), reached +88 (11-17, compressor off), holds during hot water (−113, −75, −86); after hot water ran on into heating at −113 on 11-22, not on 11-17 or 11-20 | OBSERVED |
@@ -67,3 +66,4 @@ Rows no fact cites (T16, T21, T24, T49): `evidence-archive.md`.
 | T63 | 2026-11-28 | owner set `mc RcRoomTemp` in the [CATB] CSVs from `w` to `uw`, redeployed; `ebusctl read` (cache) | as `w` "element not found"; as `uw` the cache answers `22.38`; no forced read for a passive message (owner) | OBSERVED |
 | T64 | 2026-11-24 | HA 5 min statistics, 21.5 / 0.14, to 11-25; 24 h mean taken from the recorded `Outsidetemp` | setpoint 26.5 ↔ 28.5 three times as the live value crossed −3.5 (17:35 up, 08:40 down), the 24 h mean ≈ −4…−4.5 throughout | OBSERVED |
 | T65 | 2026-12-02 | consented sweep: `HeatingCurve` 0.14/0.12/0.11/0.10 × `TempDesired` 17…25 (1 K), `read -f mc FlowTempDesired` 6 s after each write, outdoor −5.75; restored | 36 points, fine = `TempDesired` + n: +4 at x 2.28–2.78, +5 at 2.83–3.47, +7 at 3.57–4.17, +8 at 4.31, x = curve × (`TempDesired` − outdoor), for every curve; `uih` copy 30–60 s later | CONFIRMED |
+| T66 | 2026-12-03 | consented sweep 06:57: `HeatingCurve` 0.09…0.03 (0.01 steps) at `TempDesired` 23, `read -f mc FlowTempDesired` 6 s after each, outdoor −6.31; 0.10 restored, read back | fine 27.0 at x 2.64, 2.35; 25.5 at 2.05, 1.76, 1.47; 24.5 at 1.17, 0.88 (n +4, +2.5, +1.5) | CONFIRMED |

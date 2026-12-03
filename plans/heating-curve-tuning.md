@@ -137,6 +137,7 @@ automatically.
 | 2026-11-30 19:01 – 19:03 | `TempDesired`; `TempDesiredLow`; mode; HK2 program | 21.5 → 22.0; 20 → 21.5; `on` → `auto`; 00–08 + 16–24 h every day | Owner at the panel (2.4). `read -f`: 22.0, 21.5, auto, `Timer_*` `00:00–08:00;16:00–-:-;Mo_Su`, `mc/Mode` daynight `day`, `mc` / `uih` W 27.0 (was 26) at −1.1 |
 | 2026-12-02 23:34 – 23:40 | `HeatingCurve`, `TempDesired` | sweep 0.14 / 0.12 / 0.11 / 0.10 × 17…25, restored to 0.14 / 22.0 | Owner-consented ebus sweep (0.7, device T65), each value held seconds. **Ignore this window in every analysis** |
 | 2026-12-03 ≈ 00:00 | `HeatingCurve`; `TempDesired`; mode; `TempDesiredLow` | 0.14 → 0.10; 22.0 → 23.0; `auto` → `on`; 21.5 → 20 | Owner at the panel (2.5). `read -f` 00:01: 0.10, 23.0, on, 20.0, `mc` fine 28.0 at −5.75 (was 29), `uih` 28.00 after ≈ 50 s |
+| 2026-12-03 06:57 – 06:58 | `HeatingCurve` | sweep 0.09 … 0.03 at 23.0, restored to 0.10 | Owner-consented ebus sweep (device T66), each value held seconds. **Ignore this window in every analysis** |
 | before 2026-11-21 | `CompHysteresis` | likely 6 → 7 K | Owner, during the cycling tuning |
 | unchanged | everything else | — | current values: the note's "Owner-side configuration" |
 
@@ -187,7 +188,8 @@ whole-degree W and the curve's jumps (f).
   `TempDesired` + n, n by x = curve × (`TempDesired` − outdoor): +4 below 2.8, +5 from 2.8, +7
   from 3.5, +8 from 4.2, the same for 0.10–0.14. The slope only moves where the steps fall; the
   2 K step at x 3.5 exists at every slope. The edges of the passive log (11-22…12-02) all fit it.
-  Open: x below 2.3 (mild weather), where a +2 ↔ +4 step is known from 0.13 (device T23): 2.5.
+  Mild side mapped 12-03 06:57 (device T66): +2.5 from x 1.4, +1.5 below, so all edges sit on a
+  0.7 grid (1.4 / 2.1 / 2.8 / 3.5 / 4.2).
   `Tot24h`: not the curve input (device T64); its use is open, not read by HA.
 - [TODO] **0.8** Outdoor offset hypotheses (a) and (b). Tested when the Phase 2 table first calls
   for an offset change. Settles VWS-36 (format: device `registers-ehp.md`; no report of a
@@ -281,17 +283,19 @@ configuration".
 
   | Outdoor | Needed (≈) | 0.14 / 21.5 | 0.14 / 22.0 | 0.10 / 23.0 |
   |---|---|---|---|---|
-  | above ≈ +2 | ≈ 25–26 | 25 | 26 | 27, or 25 above the +2 ↔ +4 edge (unmapped) |
+  | above +9 | ≈ 24 | 24–25 | 24–25 | **24** |
+  | +2 … +9 | ≈ 25–25.5 | 25 | 25–26 | **25** (fine 25.5) |
   | +2 … −5 | 26.5–27 | 26 (above −3.5) | 27 (above −3) | **27** |
   | −5 … −12 | 27.5–28.5 | 28 | 29 (30 below −8) | **28** |
   | below −12 | — | 29 | 30 | 30 |
 
   - Checks: within days the rooms settle into their bands (bedroom ≈ 21.5, office ≈ 22); judge
     as 1.2 after ≥ 4 qualifying days, per outdoor band, by the indicators of "Judging".
-  - Watch: −10 … −12 (W 28 may be low there; W 30 overheated); mild days above ≈ 0 °C, where
-    the +2 ↔ +4 step may give W 25 (x below 2.3 unmapped). Map it with a short consented sweep
-    (`HeatingCurve` 0.03…0.09 at `TempDesired` 23, restore 0.10 / 23.0) or passively on the
-    first mild days.
+  - Watch: −10 … −12 (W 28 may be low there; W 30 overheated); the step at +2 outdoor is 2 K in
+    W (27 → 25; fine 27 → 25.5, floored). If mild days (+2 … +9) run cool, `TempDesired` 23.5
+    makes it 27 → 26 → 25 (1 K steps, device VWS-30) and moves every edge 0.5 K milder; the cold
+    side stays 28 (−4.5 … −11.5).
+  - Night 12-03 00–07 h (first hours): rise stopped ("Observations").
   - If a band is off by a whole step: pick another pair from the 0.7 rule (W = `TempDesired` + n,
     edge at outdoor = `TempDesired` − x / curve), one change at a time.
   - Loops unchanged (owner): no valve change until 2.5 has settled.
@@ -399,6 +403,12 @@ Kilian rise ≈ 0.5 K from 22 to 05 h at constant W (closed doors, people), fall
 bathroom 21.2 → 22.6, bedroom 20.8 → 22.4, Kilian 21.0 → 22.8, extract air 21.5 → 22.2; the
 upper rooms rose most at night (22–04 h), fell by day: heating, not sun. → 2.3, 2.5.
 
+**2026-12-03 00–07 h, first night at 0.10 / 23.0** (geoTHERM −5.8 → −6.3, W 28; the night before
+at the same outdoor W 29–30): living 23.2 → 23.0, office 22.9 flat, Kilian 22.4 flat, bathroom
+22.3 flat (22.6 at 07 h, morning shower likely), bedroom 21.9 → 22.3 (its usual night rise, half
+of the night before), extract air 21.7 flat. All still ≈ 0.5–1 K above target from the stored
+heat; the overnight rise stopped. 3 compressor runs 00–05 h.
+
 **How runs start and end** (`ehp/Integral`, 5 min statistics; `CompIntegral` −180,
 `CompHysteresis` 7 K):
 - Runs start just past `CompIntegral` and end on whichever comes first: the integral back at
@@ -452,8 +462,8 @@ References table of `doc/devices/vaillant-vws-83-2/README.md`.
   compressor)
 - [DONE] 1.1, 1.2 (11-28: gap 0.3–0.4 K, Phase 2)
 - [DONE] 2.1, 2.2, 2.3 (2 K step at x 3.5), 2.4 (replaced); [IN_PROGRESS] 2.5 curve 0.10 /
-  `TempDesired` 23.0 / mode `on` since 2026-12-03 ≈ 00:00: settle, judge per outdoor band, map the
-  mild side (x below 2.3); loops unchanged until then
+  `TempDesired` 23.0 / mode `on` since 2026-12-03 ≈ 00:00: settle, judge per outdoor band (mild side
+  mapped, T66; option 23.5 if +2 … +9 runs cool); loops unchanged until then
 - [TODO] 3.1–3.2 balancing
 - [DONE] 4.3, 4.5–4.10; [DROPPED] 4.2, 4.4; [TODO] 4.1 optional
 - [DONE] 5.1; [TODO] 5.2 deferred; writer/slab review against 2.5 after tuning (owner)
