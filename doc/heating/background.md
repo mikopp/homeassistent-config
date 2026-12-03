@@ -197,3 +197,15 @@ reasons stand in design HPB-3. The `mc/TempDesired` writer of the comfort contro
 slab-decision sensors, their helpers and dashboard cards went with it; the mode writer
 (`warm_enough`) stays, disarmed. Package, docs and tests were renamed `heating` in the same change;
 entity ids and `unique_id`s did not change.
+
+## Efficiency → SPF H4: YieldTotal is environmental yield (2026-11-26 to 2026-12-03)
+
+- **Before:** the efficiency sensors divided `ehp/YieldTotal` by the Shelly electricity, treating it
+  as delivered heat; they read ≈ COP − 1 (≈ 3.5 instead of ≈ 4.5).
+- **Evidence:** BA p.16 (Energieertragsdisplay = energy taken from the environment, total top
+  right), BA p.9 (1/4 electricity + 3/4 environment = heat), the catalog name "Gesamtsumme
+  Energieertrag"; the register = panel total link was assumed while PR #201 changed the formula
+  to (yield + electricity) ÷ electricity, then confirmed by the owner reading both at once
+  (2026-12-03, device T55). Sensors stepped up ≈ +1 at deploy; entity ids kept.
+- **Not corrected:** the brine pump and controls share of the electricity (≈ 1 %). The recurring
+  ~50 W summer level moved to #206.
