@@ -2,7 +2,8 @@
 
 Done steps are collapsed to one line. Their full analysis (baseline Part A, the curve tables, the
 step 0.6 procedure, the run scans) is in git: this file at commit `4956e8a`; the 11-22 room
-readings and the long 2.1 / 4.9 texts at commit `91d6f1b`.
+readings and the long 2.1 / 4.9 texts at commit `91d6f1b`; the 0.14-period observation tables
+(11-23…12-02) and the 2.2 checks at commit `787f8cb`.
 
 ## Overview
 
@@ -33,16 +34,34 @@ Owner facts per room (2026-11-28 unless dated):
 - **Bathroom:** valve fully open, but less floor heating per m² than the rest of the house, so
   less heat at the same flow; east, morning sun too weak to matter in winter. A temperature spike
   with a humidity spike (`sensor.wheatherstation_humidity_5`) is a shower: leave those hours out.
+  Showers: mornings ≈ 06:45–07:00 (owner), but also ≈ 08:30 on weekends and 21–23 h some
+  evenings (12-03/04, OBSERVED): cut by humidity, not by the clock. The **binding room**: the
+  curve level may not drop below what keeps it in band.
 - **Bedroom, Kilian:** valves throttled a little on purpose (wanted cooler); south: the house
-  automation lets the sun in but prevents overheating; both warm up at night with people
-  sleeping (judge on 08–20 h). The bedroom sensor was moved to a neutral spot on or before
-  2026-11-21 (older bedroom data overstate it).
+  automation lets the sun in but prevents overheating; both rise 0.4–0.8 K at night (judge on
+  08–20 h). Kilian goes to bed ≈ 21:00 (owner); the bedroom rises too although nobody sleeps
+  there yet, so people are not the only cause (3.3). The bedroom sensor was moved to a neutral
+  spot on or before 2026-11-21 (older bedroom data overstate it).
 - **Living room:** large, often occupied, electronics: internal gains. It stands for the whole
   ground floor (kitchen, dining). Sun overheating on sunny days is accepted. Last year's
   balancing throttles the ground floor a bit so the upper floor gets more flow.
-- **Extract air:** what the ventilation draws from all rooms, the house average (owner). Reads
-  ≈ 0.2–0.4 K below the mean of the five room sensors (11-24…28, OBSERVED); the target above is
-  that offset applied to the mean room target (≈ 22.0), HYPOTHESIS until more days.
+- **Extract air (ComfoAir Q350):** what the ventilation draws from all rooms, the house average
+  (owner), the best single view of how the whole house swings (owner, 12-05). Its offset to the
+  area-weighted room mean is **not stable** (OBSERVED): −0.40…−0.49 K on 11-27…30, −0.6…−0.8 K
+  since the 12-01/02 cold snap (warm ground floor). The 21.6–21.7 target above used the old
+  offset: judge by the trend and against the room sensors, not by an absolute value (HYPOTHESIS).
+  The airflow step (150 → 100 m³/h ≈ 21:00, back ≈ 05:00) moves it ≈ ∓0.2 K: compare only within
+  one flow regime (06–20 h). Heat recovery ≈ 0.92, supply ≈ extract − 1.2…−1.4 K, so supply does
+  not distort it. The Q350 intake runs through a **ground loop** (owner): its "outdoor" reads
+  5–7.6 °C while outside is −6…−1, not an outdoor reference.
+- **House geometry (owner, 12-05):** ground floor ≈ 75 m², living + dining one open space of
+  ≈ 60 m²; upper floor ≈ 75 m²: bedroom ≈ 24, Kilian ≈ 14, office ≈ 15, bathroom ≈ 15, plus
+  corridor. An open staircase in the north joins both floors and also reaches the basement
+  (walls and a door there, but the stair is noticeably cooler at the bottom). Whether the open
+  stair is a net heat gain for the upper floor (warm air rising from the ground floor) or a loss
+  (cool air from the basement stair) is OPEN (3.1a).
+- **Area weights** for a house mean: living + dining (mean of living and VR 90) 60, bedroom 24,
+  office 15, bathroom 15, Kilian 14.
 - **VR 90 (`mc/RcRoomTemp`):** dining room, other sensor type: may be offset like the outdoor
   sensors. 22.38 on 11-28 ≈ 10 h against living 22.3–22.6.
 
@@ -97,7 +116,8 @@ automatically.
   whose valves are already fully open, since a valve cannot give them more: the **office** and
   the **bathroom** (structurally low). Rooms with headroom (bedroom, Kilian throttled; living with
   internal gains and accepted sun) are trimmed by valves (Phase 3), not by the curve. The
-  **extract air** says whether the house as a whole is warm or cool; the VR 90 and living room
+  **extract air** (its day-to-day trend at 06–20 h, owner facts) says whether the house as a
+  whole is warming or cooling; the VR 90 and living room
   stand for the ground floor. A change needs these to agree, judged per curve level (below).
 - **Judge per curve level, not only per outdoor class.** At 21.5 / 0.14 the curve has two levels
   between −7 and +2 °C (0.7): 26.5 from −3.5 to +1.4 and 28.5 below −3.5. "Days at 26.5" and
@@ -178,19 +198,11 @@ whole-degree W and the curve's jumps (f).
   degrees of `TempDesired` move the fine setpoint; hydraulic plan 6 (device VWS-2, -4, -7, -18);
   every hot-water charge ends with a 2–4 min heating tail (device VWS-13). [DROPPED] **0.10**
   (panels are manual inputs only, device VWS-24).
-- [TODO] **0.5** Machine outdoor value vs weatherstation, more nights (first night: geoTHERM
-  ≈ 1 K colder 20–06 h, ≈ 0.5 K at 08:30). Informative only, no precondition for the offset. Use
-  the difference to read edge positions in weatherstation terms. Result → "Observations".
-  Data so far (HA hourly means, geoTHERM − weatherstation): daily −0.5 K (11-22), −1.1 K (11-23);
-  by hour 11-23: −0.7 (00 h), −1.2 (04 h), −0.55 (12 h), **−2.5 (18 h**, −3.5 vs −1.0, no sun).
-  The gap is not constant: largest on the evening after a sunny day (HYPOTHESIS: the north-side
-  sensor cools faster). Daily 11-24…28: −1.95 (clear night, sunny day), −0.9, −0.2, +0.2, 0.0
-  (overcast): ≈ 0 when overcast, up to −2 K after clear nights (OBSERVED). So the cold step (0.7)
-  fires most on clear nights, which come before sunny days: step and sun add up.
-  12-03 the other sign by day: geoTHERM **warmer** by up to +3.4 K (12 h: −1.5 vs −4.85,
-  radiation ≈ 100 W/m²), +0.4 K at 07 h; W fell 28 → 27 while the weatherstation stayed
-  −5…−6. HYPOTHESIS: the machine sensor exaggerates both swings (colder on clear nights, warmer
-  on bright days), so the curve runs lower on bright cold days and higher on clear nights.
+- [TODO] **0.5** Machine outdoor value vs weatherstation (informative only; data to 12-03 at
+  `787f8cb`). OBSERVED: ≈ 0 when overcast, geoTHERM up to −2.5 K colder on clear nights and
+  evenings after sun, up to +3.4 K warmer on bright days (12-03). HYPOTHESIS: the north-side
+  sensor exaggerates both swings, so the curve runs higher on clear nights (step and sun add
+  up) and lower on bright cold days. Result → "Observations".
 - [DONE] **0.7** Setpoint steps mapped 12-02 by an ebus sweep (device VWS-30, T65): fine =
   `TempDesired` + n, n by x = curve × (`TempDesired` − outdoor): +4 below 2.8, +5 from 2.8, +7
   from 3.5, +8 from 4.2, the same for 0.10–0.14. The slope only moves where the steps fall; the
@@ -260,21 +272,9 @@ configuration".
   one change per evaluation, until the success metrics hold across one cold-class and one
   mild-class period. Any `CompHysteresis`/`CompIntegral` change waits until 2.2 is done.
   Depends on: 2.1.
-  Check 11-23 20:00 (HA + ebus): settings unchanged; 11-22 holds the change.
-  - Cold edge: **28.5** (W 28) at ≈ −3.5 °C geoTHERM, 11-23 18:25 (was 29.5 at 22.5): −1 K, as
-    expected.
-  - Runs 11-23 (5 min): ≈ 35, 35, **≈ 12** (W fell 26 → 25 at the 1.4 °C edge mid-run, the stop
-    line fell to 32), 25, ≥ 25 (cut by hot water), 45 min (W 28); mean ≈ 30 min. Starts 6/day.
-  - Rooms 11-23: "Observations".
-  - Check 11-28 10:00 (HA + ebus `read -f`): curve 0.14, `TempDesired` 21.5, offset 0.00,
-    fine 26.5, W 26: unchanged. Owner test windows (change log) left out. Week: "Observations".
-    Result: **hold 21.5**. At the 26.5 level every room is in band and the extract air ≈ 21.5,
-    ≈ 0.1–0.2 K cool overall; the only step up (22.0) adds 1 K W (≈ +0.6 K room) and raises the
-    cold step to ≈ 29 at ≈ −3 °C. No finer lever on the flat part (0.5 K of the fine setpoint is
-    floored away; offset and slope only move edges there).
-  - Check 11-30 18:48 (HA): with colder days (11-29/30 geoTHERM −2.0 / −1.2, W 26 all day) the
-    upper floor kept falling ≈ 0.1–0.3 K/day; bathroom 21.34 (below band), extract air 21.28
-    ("Observations", 11-28…30). Superseded by 2.4.
+  Checks 11-23, 11-28, 11-30 (detail at `787f8cb`): runs ≈ 30 min, 6–10 starts/day; at W 26
+  every room in band 11-27/28, then the upper floor fell 0.1–0.3 K/day on colder days (bathroom
+  21.34 on 11-30). Superseded by 2.4.
 - [DONE] **2.3** Cold-step overshoot. OBSERVED twice: nights at W 28 (11-23…25, 21.5) and W 29–30
   (12-01/02, 22.0) raised every room 0.3–0.9 K overnight without sun, while W 26 on mild days let
   the house cool. Cause (device VWS-30): the +5 → +7 step at x 3.5, 2 K where the house needs
@@ -301,16 +301,27 @@ configuration".
     W (27 → 25; fine 27 → 25.5, floored). If mild days (+2 … +9) run cool, `TempDesired` 23.5
     makes it 27 → 26 → 25 (1 K steps, device VWS-30) and moves every edge 0.5 K milder; the cold
     side stays 28 (−4.5 … −11.5).
-  - Night 12-03 00–07 h (first hours): rise stopped ("Observations").
-  - Day 12-03 (qualifying day 1 of ≥ 4): stored heat going out, upper floor into band, office
-    22.5 still above, bedroom 21.3 at its lower edge ("Observations"). No change.
+  - 12-03…05 ("Observations"): stored heat still going out, not levelled; ground floor top to
+    mid band, office d +0.56…+0.76 (above band), bathroom in band but drifting down. No change.
+  - **Evaluate after 12-07** (4 full days from 12-04; 12-03 was a transition day); office d
+    needs 4 non-Mon/Fri days (12-05, 12-06, 12-08, 12-09) → after 12-09. Expected (HYPOTHESIS):
+    living ≈ 22.4–22.7, office ≈ 22.2–22.4, bathroom ≈ 21.8–21.9, extract air 06–20 h
+    ≈ 21.5–21.6. Then decide, bathroom first (binding room):
+    - bathroom < 21.7 → level too low: next W step up is `TempDesired` 24.0 (23.5 only moves
+      the edges, VWS-30);
+    - office d +0.3…+0.5 with bathroom ≥ 22.0 → outdoor offset +0.5 (also test 0.8);
+    - office > 22.5 with the bathroom in band → room imbalance, not the curve: 3.1 (office loop
+      one step, not the ground floor). A `TempDesired` cut (W −1 ≈ −0.65 K) would take the
+      bathroom out of band: not while it sits in the lower half.
+  - Mild band (+2 … +9, W 25): the steps are mapped (T66, device VWS-30), the **room response**
+    is untested; judge it at the first mild spell, slope rows need both classes.
   - If a band is off by a whole step: pick another pair from the 0.7 rule (W = `TempDesired` + n,
     edge at outdoor = `TempDesired` − x / curve), one change at a time.
   - Loops unchanged (owner): no valve change until 2.5 has settled.
   Depends on: 0.7, 2.3.
 
-Success metrics, on qualifying days: office and bathroom daily mean in band, extract air near its
-target, every other room in its band
+Success metrics, on qualifying days: office and bathroom daily mean in band, extract air (06–20 h)
+flat day to day and consistent with the room sensors, every other room in its band
 (living upper bound only after Phase 3); daily min/max range per room ≤ 1 K (bedroom and Kilian
 08–20 h); heating starts ≤ 8/day and mean run ≥ 20 min.
 
@@ -319,9 +330,17 @@ target, every other room in its band
 The upper-floor rooms run 0.5–1.0 K below the living room (Baseline). The curve shifts every room
 together, the pump speed cannot be set (device VWS-23), no flow meters.
 
-- [TODO] **3.1** Hydraulic balancing, when 1.2 shows an office-to-living gap > 0.5 K.
+- [TODO] **3.1** Hydraulic balancing, when 1.2 shows an office-to-living gap > 0.5 K, or the
+  office stays above band with the bathroom in band after 2.5 has settled (then the office loop
+  one small step first; it stops being a fully-open indicator). Throttling the ground floor is
+  not indicated while living sits inside 22–23 (12-05).
   - **3.1a** Rule out room causes: doors, furniture or rugs over the loops, the bathroom's towel
-    radiator or ventilation.
+    radiator or ventilation. Open staircase (owner facts): net gain or loss for the upper floor
+    is OPEN. HYPOTHESIS: warm air from the 60 m² ground floor feeds the upper floor, the cool
+    basement stair takes some back; then throttling the ground floor also cools the upper floor.
+    Possible test (owner's choice): a spare Ecowitt channel at the top of the stair (and one at
+    the basement landing), compared with the corridor and living, and with the basement door
+    closed vs open for a few days each.
   - **3.1b** Record every loop's valve setting (turns or marks).
   - **3.1c** Throttle the living-room loop(s) one small step (owner's choice). This lowers the
     total flow and widens the flow-return spread (≈ 8 K now), which can shorten runs: check them.
@@ -329,6 +348,17 @@ together, the pump speed cannot be set (device VWS-23), no flow meters.
   Depends on: 1.2.
 - [TODO] **3.2** After any manifold change: settle ≥ 4 qualifying days, log it, continue Phase 2.
   Depends on: 3.1.
+- [TODO] **3.3** Night rise in bedroom and Kilian (+0.4–0.8 K from ≈ 21:00, bedroom above band at
+  night). HYPOTHESIS: the Q350 night step 150 → 100 m³/h (≈ 21:00 – 05:00) removes cooling supply
+  air ("Observations"). Allowed lever (owner, 12-05): the Q350 day/night timer, keeping ≥ 12 h at
+  150 m³/h during active hours and no high flow at night (air quality); now ≈ 16 h at 150.
+  - **3.3a** Find where the step is set (Q350's own week program or HA; not in this repo's
+    YAML, checked 12-05).
+  - **3.3b** Test: move the step to ≈ 22:30 for 2–3 nights (still ≥ 12 h at 150). The rise moves
+    with it → CONFIRMED (airflow); stays at 21:00 → people/doors, refuted.
+  - **3.3c** If confirmed, choose a timer that serves the goal (e.g. step later or in stages);
+    log it in the change log. Not during a 2.5 / 3.1 settle period.
+  Depends on: 2.5 settled (one change at a time).
 
 ### Phase 4 — HA additions
 
@@ -359,72 +389,50 @@ together, the pump speed cannot be set (device VWS-23), no flow meters.
 
 ## Observations
 
-**2026-11-22, 0.14 / 22.5** (detail at commit `91d6f1b`): every room rose 0.8–1.2 K overnight;
-the 6 h at 29.5 (02:11–08:20, cold edge) charged the slab (return 24.3 → 26.2 °C).
+**0.14 period, 11-22…12-02** (tables at commit `787f8cb`; HA daily means): W 26 on the flat part
+(−3.5 … +1.4) let the house settle (11-27/28, every room in band, extract air 21.4–21.7) or cool
+(11-29/30, upper floor −0.1…−0.3 K/day, bathroom 21.34); nights at W 28 (11-23…25) and W 29–30
+(12-01/02, cold snap to −12.6) raised every room 0.3–1.6 K overnight without sun, the upper rooms
+most at 22–04 h. → 2.3, 2.5.
 
-**2026-11-23, day 1 at 21.5** (table at commit `d418eb5`): office +0.6 K and rising on an
-occupied Monday (does not count); the other upper rooms falling from the 29.5 nights.
+**12-03…05, 0.10 / 23.0** (12-03 Thu transition day, 12-04 Fri, 12-05 Sat to 10 h; HA hourly
+means, subagent analysis 12-05). All qualify: 24 h radiation 11–21 W/m², peaks 71–126; only a
++0.2 K noon bump on 12-04. W 28 below geoTHERM ≈ −5 (to 09 h on 12-03, to 08 h on 12-04, 19–24 h
+on 12-03), else 27; **12-05 is the first full day at W 27** (geoTHERM −1.1…−2.6). Starts 9, 10,
+4 (to 10 h); hot water 05–06 h and 17 h.
 
-**2026-11-23…28, 21.5 / 0.14, settle week** (all cold class; HA daily / hourly means; owner test
-windows and the living-room dip 11-26 15–18 h, airing, left out):
+| Room (band) | 12-03 | 12-04 | 12-05 to 10 h |
+|---|---|---|---|
+| Outdoor ws / geoTHERM (daily) | −6.05 / −4.89 | −3.90 / −3.06 | ≈ −2 / −1.5 |
+| Living (22–23) / VR 90 | 23.02 / 22.79 | 22.93 / 22.69 | 22.66 / 22.42 |
+| Office (21.7–22.3) | 22.76 (d +0.76) | 22.75 (Fri, excluded) | 22.56 (d +0.56) |
+| Bathroom, showers cut (21.7–22.3) | 22.17 | 22.04 | ≈ 21.90 |
+| Bedroom 08–20 h (21.2–21.8) | 21.69 | 21.63 | 21.72 |
+| Kilian 08–20 h (21.2–22.3) | 21.95 | 21.82 | 21.83 |
+| Extract air 06–20 h / 22–04 h | 21.84 / 21.61 | 21.79 / 21.41 | 21.64 (06–10 h) |
+| Extract − area-weighted room mean | −0.72 | −0.69 | −0.75 |
 
-| | 11-24 ☀ | 11-25 | 11-26 | 11-27 (Fri) | 11-28 (to 10 h) |
-|---|---|---|---|---|---|
-| Outdoor ws / geoTHERM | −1.7 / −3.7 | −1.5 / −2.4 | −0.3 / −0.5 | −0.6 / −0.4 | −1.9 / −1.8 |
-| Radiation W/m² (24 h / daytime) | 28 / 76 | 20 / 55 | 3 / 8 | 22 / 61 | — |
-| Nights at 28.5 | 11-23/24 | 11-24/25 | — | — | — |
-| Extract air | 22.46 | 22.36 | 21.80 | 21.57 | ≈ 21.5 |
-| Living | 23.79 | 23.53 | 22.63 | 22.50 | 22.38 |
-| Office | 23.24 | 23.16 | 22.22 | 22.23 | 22.06 |
-| Bathroom (no showers) | ≈ 22.5 | ≈ 22.4 | ≈ 21.85 | ≈ 21.72 | 21.6 |
-| Bedroom 08–20 h | — | 21.96 | 21.32 | 21.31 | — |
-| Kilian 08–20 h | — | 22.36 | 21.60 | 21.48 | — |
+OBSERVED: not levelled yet. Since W 27 (12-04 08:00) the ground floor falls ≈ 0.3–0.4 K/day, the
+upper floor ≈ 0.1–0.2, extract air ≈ 0.2 (stored heat of 12-01/02 going out). Ground floor never
+below 22.5 in any hour, top of its band 12-03/04, mid-band 12-05. Office above band, falling.
+Bathroom in band, drifting down ≈ 0.13 K/day into the lower half. Living-to-office gap
+0.10–0.26 K (was 0.56 on 11-28/29). The owner's reading (ground floor a bit above, office at or
+slightly above, bathroom at level) holds for now except that the office is ≈ 0.3 K above
+"slightly", and none of it is steady yet.
 
-OBSERVED: after nights at 28.5 the whole house runs 0.5–1.2 K over target (2.3); at 26.5 all day
-it falls back and levels off from 11-27 (extract air 21.4–21.7), every room in band, the
-bathroom at its lower edge, office-to-living gap 0.3–0.4 K (no Phase 3 trigger). Heating starts
-7–10/day (10 on 11-26), compressor 4–5 h/day.
+**Evening rise in the sleeping rooms** (5 min data, 11-26…12-04; onset = start of the night rise):
 
-**2026-11-28…30, 21.5 / 0.14, colder days** (HA daily means; 11-30 to 18 h; showers not removed,
-the bathroom hourly shows none above the trend):
+| Night | 11-26 | 11-27 | 11-28 | 11-29 | 11-30 | 12-01 | 12-02 | 12-03 | 12-04 |
+|---|---|---|---|---|---|---|---|---|---|
+| Kilian | 21:05 | 21:35 | 21:50 | 21:50 | 21:00 | 21:15 | 21:30 | 21:40 | 21:50 |
+| Bedroom | 22:30 | 21:30 | 22:30 | 21:35 | 21:00 | 22:00 | 21:15 | 23:00 | 21:35 |
+| Q350 to 100 m³/h | ≈ 22:00 | 21:00 | 21:00 | 21:15 | 21:15 | 21:00 | 21:10 | 21:00 | 21:10 |
 
-| | 11-28 | 11-29 | 11-30 | 11-30 18:48 |
-|---|---|---|---|---|
-| Outdoor ws / geoTHERM | −0.7 / −0.8 | −2.7 / −2.0 | −2.3 / −1.2 | −1.0 / −1.1 |
-| Radiation W/m² (24 h / daytime) | 25 / 69 | 20 / 55 | 22 / 60 | — |
-| Hours at W 28 | 0 | 1 (07 h, −3.7) | 0 | — |
-| Extract air | 21.60 | 21.50 | 21.28 | 21.4 |
-| Living / VR 90 | 22.58 / 22.45 | 22.47 / 22.21 | 22.22 / 21.90 | 22.4 / 22.19 |
-| Office | 22.01 | 21.91 | 21.75 | 21.9 |
-| Bathroom | 21.79 | 21.64 | **21.34** | 21.2 |
-| Bedroom | 21.34 | 21.28 | 21.17 | 20.8 |
-| Kilian | 21.54 | 21.59 | 21.31 | 21.0 |
-
-OBSERVED: at W 26 nearly all day the upper floor kept falling 0.1–0.3 K/day and the bathroom
-left its band; the ground floor stayed in band (lower half). The same setting ran 0.5–1.2 K warm
-on 11-23…25 only because nights below −3.5 gave W 28 (with sun): the flat part from −3.5 to +1.4
-does not follow the outdoor temperature, so −0.5 days settle and −2.5 days cool. Bedroom and
-Kilian rise ≈ 0.5 K from 22 to 05 h at constant W (closed doors, people), fall by day. → 2.4.
-
-**2026-11-30 19:00 → 12-02 07:00, 2.4 in a cold snap** (geoTHERM −1.1 → −12.6, sun as on
-11-29/30): W 27 → 29 (from −3.0) → 30 (from −8.0). Living 22.4 → 23.45, office 21.9 → 23.15,
-bathroom 21.2 → 22.6, bedroom 20.8 → 22.4, Kilian 21.0 → 22.8, extract air 21.5 → 22.2; the
-upper rooms rose most at night (22–04 h), fell by day: heating, not sun. → 2.3, 2.5.
-
-**2026-12-03 00–07 h, first night at 0.10 / 23.0** (geoTHERM −5.8 → −6.3, W 28; the night before
-at the same outdoor W 29–30): living 23.2 → 23.0, office 22.9 flat, Kilian 22.4 flat, bathroom
-22.3 flat (22.6 at 07 h, morning shower likely), bedroom 21.9 → 22.3 (its usual night rise, half
-of the night before), extract air 21.7 flat. All still ≈ 0.5–1 K above target from the stored
-heat; the overnight rise stopped. 3 compressor runs 00–05 h.
-
-**2026-12-03, day 1 at 0.10 / 23.0** (Wednesday, qualifies: daytime radiation 56 W/m², peak
-126; weatherstation −7.0 … −4.5, geoTHERM −6.3 … −1.4; HA hourly means): W 28 to 09 h, 27 from
-09 to 19 h (geoTHERM above −5), 28 again from 19 h; no hour at 29/30; hot water 05–06 h and
-17 h; 6 starts 00–19 h. Rooms 07 h → 19 h: living 23.0 → 23.0, VR 90 22.84 → 22.69, office
-22.8 → 22.5, bathroom 22.5 (shower) → 21.9, bedroom 22.25 → 21.3 (band edge), Kilian 22.3 →
-21.6, extract air 22.0 → 21.8. The upper floor fell 0.03–0.08 K/h all day: the stored heat
-of 12-01/02 going out, as expected. Bedroom and Kilian rose 0.6–0.8 K the night before (usual
-night rise, W 29 to 23 h).
+OBSERVED: rise +0.4–0.8 K (bedroom to 21.9–22.1 at night, above its band); W constant at every
+onset; compressor starts and hot water do not line up; both rooms dip ≈ 0.1 K at 20:40–21:30
+before the rise (12-03/04); extract air drops ≈ 0.2 K at the airflow step. HYPOTHESIS: less supply
+air (≈ 20.2 °C, 1.3–1.7 K below the rooms) cools the supply rooms less, plus closed doors and, in
+Kilian, a sleeping child. → 3.3.
 
 **How runs start and end** (`ehp/Integral`, 5 min statistics; `CompIntegral` −180,
 `CompHysteresis` 7 K):
@@ -480,9 +488,9 @@ References table of `doc/devices/vaillant-vws-83-2/README.md`.
 - [DONE] 1.1, 1.2 (11-28: gap 0.3–0.4 K, Phase 2)
 - [DONE] 2.1, 2.2, 2.3 (2 K step at x 3.5), 2.4 (replaced); [IN_PROGRESS] 2.5 curve 0.10 /
   `TempDesired` 23.0 / mode `on` since 2026-12-03 ≈ 00:00: settle, judge per outdoor band (mild side
-  mapped, T66; option 23.5 if +2 … +9 runs cool); loops unchanged until then; 12-03 qualifying
-  day 1, settling as expected
-- [TODO] 3.1–3.2 balancing
+  mapped, T66; option 23.5 if +2 … +9 runs cool); loops unchanged until then; 12-03…05 not
+  levelled yet, evaluate after 12-07 (office after 12-09)
+- [TODO] 3.1–3.2 balancing (staircase gain/loss open); 3.3 Q350 night step vs night rise
 - [DONE] 4.3, 4.5–4.10; [DROPPED] 4.2, 4.4; [TODO] 4.1 optional
 - [DONE] 5.1; [TODO] 5.2 deferred; mode-writer review against 2.5 after tuning (owner)
 - [DONE] 6.1 geoTHERM device docs (#193)
