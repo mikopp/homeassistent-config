@@ -50,8 +50,9 @@ Owner facts per room (2026-11-28 unless dated):
   area-weighted room mean is **not stable** (OBSERVED): −0.40…−0.49 K on 11-27…30, −0.6…−0.8 K
   since the 12-01/02 cold snap (warm ground floor). The 21.6–21.7 target above used the old
   offset: judge by the trend and against the room sensors, not by an absolute value (HYPOTHESIS).
-  The airflow step (150 → 100 m³/h ≈ 21:00, back ≈ 05:00) moves it ≈ ∓0.2 K: compare only within
-  one flow regime (06–20 h). Heat recovery ≈ 0.92, supply ≈ extract − 1.2…−1.4 K, so supply does
+  The airflow step (150 → 100 m³/h ≈ 21:00, back 05:00, 06:45 from 12-06) moves it ≈ ∓0.2 K: compare only within
+  one flow regime (07–20 h since the 12-05 timer change, 06–20 h before).
+  Heat recovery ≈ 0.92, supply ≈ extract − 1.2…−1.4 K, so supply does
   not distort it. The Q350 intake runs through a **ground loop** (owner): its "outdoor" reads
   5–7.6 °C while outside is −6…−1, not an outdoor reference.
 - **House geometry (owner, 12-05):** ground floor ≈ 75 m², living + dining one open space of
@@ -116,7 +117,7 @@ automatically.
   whose valves are already fully open, since a valve cannot give them more: the **office** and
   the **bathroom** (structurally low). Rooms with headroom (bedroom, Kilian throttled; living with
   internal gains and accepted sun) are trimmed by valves (Phase 3), not by the curve. The
-  **extract air** (its day-to-day trend at 06–20 h, owner facts) says whether the house as a
+  **extract air** (its day-to-day trend in one flow regime, owner facts) says whether the house as a
   whole is warming or cooling; the VR 90 and living room
   stand for the ground floor. A change needs these to agree, judged per curve level (below).
 - **Judge per curve level, not only per outdoor class.** At 21.5 / 0.14 the curve has two levels
@@ -161,6 +162,7 @@ automatically.
 | 2026-12-02 23:34 – 23:40 | `HeatingCurve`, `TempDesired` | sweep 0.14 / 0.12 / 0.11 / 0.10 × 17…25, restored to 0.14 / 22.0 | Owner-consented ebus sweep (0.7, device T65), each value held seconds. **Ignore this window in every analysis** |
 | 2026-12-03 ≈ 00:00 | `HeatingCurve`; `TempDesired`; mode; `TempDesiredLow` | 0.14 → 0.10; 22.0 → 23.0; `auto` → `on`; 21.5 → 20 | Owner at the panel (2.5). `read -f` 00:01: 0.10, 23.0, on, 20.0, `mc` fine 28.0 at −5.75 (was 29), `uih` 28.00 after ≈ 50 s |
 | 2026-12-03 06:57 – 06:58 | `HeatingCurve` | sweep 0.09 … 0.03 at 23.0, restored to 0.10 | Owner-consented ebus sweep (device T66), each value held seconds. **Ignore this window in every analysis** |
+| 2026-12-05 (day) | Q350 week program, night step (low 100 m³/h) | 21:00–05:00 → **21:00–06:45** | Owner at the Q350 (3.3); 150 m³/h now ≈ 14.25 h/day (≥ 12 h rule). Next 05:00 → 06:45 step expected 12-06 |
 | before 2026-11-21 | `CompHysteresis` | likely 6 → 7 K | Owner, during the cycling tuning |
 | unchanged | everything else | — | current values: the note's "Owner-side configuration" |
 
@@ -303,9 +305,11 @@ configuration".
     side stays 28 (−4.5 … −11.5).
   - 12-03…05 ("Observations"): stored heat still going out, not levelled; ground floor top to
     mid band, office d +0.56…+0.76 (above band), bathroom in band but drifting down. No change.
+  - From 12-06 the Q350 morning step is at 06:45 (3.3b): read extract air on 07–20 h, and allow
+    for ≤ 0.1 K warmer upper-floor means when comparing with 12-04/05.
   - **Evaluate after 12-07** (4 full days from 12-04; 12-03 was a transition day); office d
     needs 4 non-Mon/Fri days (12-05, 12-06, 12-08, 12-09) → after 12-09. Expected (HYPOTHESIS):
-    living ≈ 22.4–22.7, office ≈ 22.2–22.4, bathroom ≈ 21.8–21.9, extract air 06–20 h
+    living ≈ 22.4–22.7, office ≈ 22.2–22.4, bathroom ≈ 21.8–21.9, extract air 07–20 h
     ≈ 21.5–21.6. Then decide, bathroom first (binding room):
     - bathroom < 21.7 → level too low: next W step up is `TempDesired` 24.0 (23.5 only moves
       the edges, VWS-30);
@@ -320,7 +324,7 @@ configuration".
   - Loops unchanged (owner): no valve change until 2.5 has settled.
   Depends on: 0.7, 2.3.
 
-Success metrics, on qualifying days: office and bathroom daily mean in band, extract air (06–20 h)
+Success metrics, on qualifying days: office and bathroom daily mean in band, extract air (07–20 h)
 flat day to day and consistent with the room sensors, every other room in its band
 (living upper bound only after Phase 3); daily min/max range per room ≤ 1 K (bedroom and Kilian
 08–20 h); heating starts ≤ 8/day and mean run ≥ 20 min.
@@ -352,10 +356,14 @@ together, the pump speed cannot be set (device VWS-23), no flow meters.
   night). HYPOTHESIS: the Q350 night step 150 → 100 m³/h (≈ 21:00 – 05:00) removes cooling supply
   air ("Observations"). Allowed lever (owner, 12-05): the Q350 day/night timer, keeping ≥ 12 h at
   150 m³/h during active hours and no high flow at night (air quality); now ≈ 16 h at 150.
-  - **3.3a** Find where the step is set (Q350's own week program or HA; not in this repo's
-    YAML, checked 12-05).
-  - **3.3b** Test: move the step to ≈ 22:30 for 2–3 nights (still ≥ 12 h at 150). The rise moves
-    with it → CONFIRMED (airflow); stays at 21:00 → people/doors, refuted.
+  - [DONE] **3.3a** The step is the Q350's own week program (`switch.comfoconnect_pro_auto_mode`
+    on, `select.comfoconnect_pro_ventilation_preset` → medium at 05:00; owner changed it there).
+  - [IN_PROGRESS] **3.3b** Owner moved the morning end to 06:45 on 12-05, start kept at 21:00
+    (change log); this came before 2.5 settled, by owner choice. Test of the morning side: if the
+    sleeping rooms and the extract air keep their night level until ≈ 06:45 instead of turning
+    down at ≈ 05:00, the airflow link is supported. Expected (HYPOTHESIS): the upper floor runs
+    slightly warmer in the early morning, daily means + ≤ 0.1 K. The evening start (rise at
+    21:00) is still untested: moving it later (≈ 22:30) would settle that.
   - **3.3c** If confirmed, choose a timer that serves the goal (e.g. step later or in stages);
     log it in the change log. Not during a 2.5 / 3.1 settle period.
   Depends on: 2.5 settled (one change at a time).
@@ -490,7 +498,8 @@ References table of `doc/devices/vaillant-vws-83-2/README.md`.
   `TempDesired` 23.0 / mode `on` since 2026-12-03 ≈ 00:00: settle, judge per outdoor band (mild side
   mapped, T66; option 23.5 if +2 … +9 runs cool); loops unchanged until then; 12-03…05 not
   levelled yet, evaluate after 12-07 (office after 12-09)
-- [TODO] 3.1–3.2 balancing (staircase gain/loss open); 3.3 Q350 night step vs night rise
+- [TODO] 3.1–3.2 balancing (staircase gain/loss open); [IN_PROGRESS] 3.3 Q350 night step:
+  3.3a done (unit week program), 3.3b morning end moved to 06:45 on 12-05 (owner)
 - [DONE] 4.3, 4.5–4.10; [DROPPED] 4.2, 4.4; [TODO] 4.1 optional
 - [DONE] 5.1; [TODO] 5.2 deferred; mode-writer review against 2.5 after tuning (owner)
 - [DONE] 6.1 geoTHERM device docs (#193)
