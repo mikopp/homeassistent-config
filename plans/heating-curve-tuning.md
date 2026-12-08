@@ -43,7 +43,7 @@ Owner facts per room (2026-11-28 unless dated); bedroom, Kilian, living room and
   area-weighted room mean is **not stable** (OBSERVED): −0.40…−0.49 K on 11-27…30, −0.6…−0.8 K
   since the 12-01/02 cold snap (warm ground floor). The 21.6–21.7 target above used the old
   offset: judge by the trend and against the room sensors, not by an absolute value (HYPOTHESIS).
-  The airflow step (150 → 100 m³/h at 21:00, back at 05:00; 06:45 on 12-06…08) moves it
+  The airflow step (150 → 100 m³/h at 21:00, back at 05:45 from 12-09; 05:00 before 12-06, 06:45 on 12-06…08) moves it
   ≈ ∓0.2 K: read it on **07–20 h**, inside the day regime under either timer.
   Heat recovery ≈ 0.92, supply ≈ extract − 1.2…−1.4 K, so supply does
   not distort it. The Q350 intake runs through a **ground loop** (owner): its "outdoor" reads
@@ -258,7 +258,7 @@ together, the pump speed cannot be set (device VWS-23), no flow meters.
   Q350. The night step is the unit's own week program (`switch.comfoconnect_pro_auto_mode`). Its
   end moved 05:00 → 06:45 (12-06…08): the extract-air step moved with it, the rooms' morning
   turn stayed at 07–08 h (people getting up, owner). 50 m³/h less air ≈ 20 W less cooling for
-  the whole house: too small. Owner reverts to 21:00–05:00 (change log); timer not a lever.
+  the whole house: too small. Owner set 21:00–05:45 (12-08, change log); timer not a lever.
 
 ### Phase 4 — HA additions
 

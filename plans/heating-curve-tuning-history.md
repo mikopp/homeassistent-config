@@ -40,7 +40,7 @@ master's Judging rules and invariants apply.
 | 2026-12-03 ≈ 00:00 | `HeatingCurve`; `TempDesired`; mode; `TempDesiredLow` | 0.14 → 0.10; 22.0 → 23.0; `auto` → `on`; 21.5 → 20 | Owner at the panel (2.5). `read -f` 00:01: 0.10, 23.0, on, 20.0, `mc` fine 28.0 at −5.75 (was 29), `uih` 28.00 after ≈ 50 s |
 | 2026-12-03 06:57 – 06:58 | `HeatingCurve` | sweep 0.09 … 0.03 at 23.0, restored to 0.10 | Owner-consented ebus sweep (device T66), each value held seconds. **Ignore this window in every analysis** |
 | 2026-12-05 (day) | Q350 week program, night step (low 100 m³/h) | 21:00–05:00 → 21:00–06:45 | Owner at the Q350 (3.3); in effect 12-06…08 |
-| 2026-12-08 (announced) | Q350 week program | 21:00–06:45 → **21:00–05:00** | Owner reverts (3.3 closed); log the exact time when done |
+| 2026-12-08 (evening) | Q350 week program | 21:00–06:45 → **21:00–05:45** | Owner (3.3 closed): back to 150 m³/h at 05:45, not 05:00; 150 m³/h ≈ 15.25 h/day (≥ 12 h rule) |
 | 2026-12-08 ≈ 14:56 – 14:57 | `HeatingCurve`; `TempDesired` | 0.10 → 0.11 (HA last_changed 14:56:33); 23.0 → 22.5 (14:57:09) | Owner (2.7). `read -f` ≈ 15:00: 0.11, 22.5, `mc` FlowTempDesired 26.5, `uih` 26.00, `ehp` OutsideTemp 0.06 (was fine 27.0 / W 27 under 0.10/23.0 at the same outdoor); matches the staircase rule (x = 0.11 × (22.5 − 0.06) = 2.47 → n +4 → fine 26.5, W 26). The HA fine-setpoint sensor still showed 27.0 two minutes later: HA lags the bus, read the bus or wait for the poll |
 | before 2026-11-21 | `CompHysteresis` | likely 6 → 7 K | Owner, during the cycling tuning |
 | unchanged | everything else | — | current values: the note's "Owner-side configuration" |
