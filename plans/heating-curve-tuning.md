@@ -71,7 +71,7 @@ the runs sub-plan. Read back every write with `ebusctl read -f` and log it in th
   for the daily tables 11-22…12-07 and the detail of done steps 1.x and 2.1-2.5. Windows to ignore in
   every analysis: 11-26 20:40-20:47, 11-27 20:15-20:25, 12-02 23:34-23:40, 12-03 06:57-06:58.
 - `plans/heating-curve-tuning-runs.md`: read before writing a setting over ebus (register, format,
-  command) and before reasoning about compressor runs, the integral, the stop line (0.11, 4.9).
+  command) and before reasoning about compressor runs, the integral, the stop line (4.9).
 - `plans/heating-curve-tuning-decision-table.md`: read before proposing any change of
   `TempDesired`, the outdoor offset or the slope (which house result h calls for which change).
 - `plans/heating-curve-tuning-rooms.md`: read when judging the bedroom, Kilian or the living room,
@@ -152,10 +152,9 @@ the runs sub-plan. Read back every write with `ebusctl read -f` and log it in th
   non-integer write found, manuals cover only the panel's 1 K steps). Test, in mild weather away
   from 3 °C and the cut-off:
   Procedure and baseline values for step 1: runs sub-plan, "Step 0.8 test procedure".
-- [TODO] **0.11** Does a `TempDesired`-only write start or stop the compressor (device VWS-25)? At the next 2.2 change, with the integral far from 0 and VF2 far
-  from the stop line, log compressor state, integral, VF2, W and fine setpoint to the second,
-  5 min before to 10 min after. No change while W stays → no other path; a start or stop within
-  seconds → a direct path. Repeat once. Result → device VWS-25.
+- [DROPPED] **0.11** `TempDesired`-only write vs compressor (device VWS-25): no planned write
+  leaves W unchanged (2.7: fixed setting, the optional trigger moves W); history too short
+  (states kept 14 days). Test design at commit `b7679a9`.
 
 ### Phase 1 — settle the current setting
 
@@ -263,9 +262,7 @@ together, the pump speed cannot be set (device VWS-23), no flow meters.
 ### Phase 4 — HA additions
 
 - [DONE] **4.3, 4.5–4.8** Curve sensor, hand setter, fine setpoint and "Curve check", geoTHERM
-  outdoor sensor, VF2 (#186, #188–#190). [DROPPED] 4.2, 4.4.
-- [TODO] **4.1** Optional: room deviation sensors (temperature − target, long-term statistics)
-  and a "Room deviation" card. Depends on: owner approval.
+  outdoor sensor, VF2 (#186, #188–#190). [DROPPED] 4.1 (owner: not needed), 4.2, 4.4.
 - [DONE] **4.9** W from `uih/FlowTempDesired` (#191), stop line unavailable while W is 0 (hot
   water, #194). Whether the unit's stop line uses W: open, see the runs sub-plan "How runs start and end".
 - [DONE] **4.10** `sensor.geotherm_heating_rc_room_temp` from `mc/RcRoomTemp` (VR 90 dining
@@ -307,15 +304,14 @@ References table of `doc/devices/vaillant-vws-83-2/README.md`.
 ## Status
 
 Done steps are in the step lists above; this lists the open state.
-- [TODO] 0.5 (informative), 0.8 (offset test at the first offset change), 0.11 (`TempDesired` write vs
-  compressor); [DROPPED] 0.10
+- [TODO] 0.5 (informative), 0.8 (offset test at the first offset change); [DROPPED] 0.10, 0.11
 - [IN_PROGRESS] 2.7 curve 0.11 / `TempDesired` 22.5 / mode `on` since 2026-12-08 ≈ 14:57 (read back:
   fine 26.5, W 26 at +0.06): settle ≥ 4 qualifying days (evaluate after 12-12), then check the
   forecast at the first spells near 0…+2, +7…+10, −7…−10 (HYPOTHESIS); option: HA trigger for
   22.0 above +7 (owner approval, design change)
-- [TODO] 3.1–3.2 balancing: waits for 2.7 settled (owner); staircase gain/loss open; 4.1 optional; 5.2
+- [TODO] 3.1–3.2 balancing: waits for 2.7 settled (owner); staircase gain/loss open; 5.2
   deferred, mode-writer review against 2.7 after tuning (owner)
-- [DONE] 0.1–0.4, 0.6, 0.7, 0.9, 0.12, 1.x, 2.1–2.6, 3.3, 4.3, 4.5–4.10, 5.1, 6.1; [DROPPED] 4.2, 4.4
+- [DONE] 0.1–0.4, 0.6, 0.7, 0.9, 0.12, 1.x, 2.1–2.6, 3.3, 4.3, 4.5–4.10 (Phase 4 done), 5.1, 6.1; [DROPPED] 4.1, 4.2, 4.4
 - [TODO] Close; sub-plans (history, runs, decision-table, rooms) close with it
 
 ## Close

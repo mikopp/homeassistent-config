@@ -2,7 +2,7 @@ Master: plans/heating-curve-tuning.md
 
 # Heating curve tuning, ebus write formats and run mechanics
 
-Overview: reference for step 0.8 / 0.11 / 4.9 of the master: the register formats and commands for
+Overview: reference for step 0.8 / 4.9 of the master: the register formats and commands for
 writing the settings, and the analysis of how compressor runs start and end (`ehp/Integral`).
 
 Dependencies: none; the open steps and the binding decisions stay in the master.
@@ -71,7 +71,7 @@ Consequences (HYPOTHESIS):
 - Run-length lever: `CompIntegral`. `CompHysteresis` matters only where the flow reaches the stop
   line first (W ≤ 24–25, mild).
 - **`TempDesired` acts on the compressor only through W** (the integral uses W: device VWS-3;
-  other paths: step 0.11); which half-degree steps change W, and how far a step moves an edge:
+  other paths: not tested, master 0.11 dropped); which half-degree steps change W, and how far a step moves an edge:
   device VWS-30.
 
 ## Knowledge homes
@@ -80,7 +80,7 @@ Consequences (HYPOTHESIS):
 
 ## Status
 
-- [DONE] Reference only. [TODO] stop-line test (open: "Does the stop line use W?", UNPROVEN) and the master's 0.11.
+- [DONE] Reference only. [TODO] stop-line test (open: "Does the stop line use W?", UNPROVEN).
 - [TODO] Close
 
 ## Close
