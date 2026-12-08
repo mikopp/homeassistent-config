@@ -220,8 +220,17 @@ The decision table and its rules: the decision-table sub-plan. Done 2.1-2.4: his
     above; forecast living 22.4–22.8 at +7…+10). Writes only in shoulder seasons. Needs owner
     approval and a design change (HA `TempDesired` writer returns, HPB-1; writer removed 12-03,
     step 5.1).
-  - Cold weak spot: no clean `TempDesired` fix at 0.11 (the next value jumps two steps); the
-    outdoor offset (0.8, untested) could; leave unless 2.7 shows cold problems.
+  - Cold weak spot (−8.5…−9.3, bathroom ≈ 20.7): the fixed 2 K step at x 3.5 (device VWS-30).
+    No static fix: the slope, `TempDesired` and the outdoor offset each move every edge or every
+    band's W, so the error only moves (steeper: living ≈ 23.5 at ≈ −7; TD +0.5: overheats
+    0…+2). The edge is already placed about evenly between the two sides. Daily swings and slab lag make it smaller
+    than the table (HYPOTHESIS).
+  - Option, cold (owner, 12-08: only after 3.1 rebalancing and only if a spell of ≥ 3 qualifying
+    days at −7…−10 shows the bathroom below 21): the same HA trigger as the mild option, extended
+    to three bands on the 24 h mean of geoTHERM outdoor, each band edge with hysteresis:
+    > +7 → 22.0 (mild option); −7…+6.5 → 22.5; ≈ −7…−9.5 → 23.0 (W 28 instead of 27 at the cold
+    end of the band); below ≈ −10 → 22.5 again (at 23.0 W would be 30 from −8.8, overheating). A few
+    writes per cold spell. Needs owner approval and the same HPB-1 design change as the mild option.
   - Then 3.1 balancing adds margin (smaller split).
   Depends on: 2.6.
 
