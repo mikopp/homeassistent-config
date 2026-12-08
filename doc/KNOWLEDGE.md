@@ -109,7 +109,7 @@ At a cap, move or split; never raise it:
 - device: split into the standard parts (`.claude/rules/devices.md` Parts): `behaviour.md` per
   subsystem into `<topic>.md` (it keeps States summary, `## Control`, `## Does not work`);
   `interface.md` into `access-<path>.md` and `registers-<area>.md` (it keeps the access summary
-  and `## Unusable on this unit`); `evidence.md`: rows no fact cites → `evidence-archive.md`,
+  and `## Unusable on this unit`); `evidence.md`: rows per topic → `evidence-<topic>.md`, rows no fact cites → `evidence-archive.md`,
   never delete a row or reuse a T number.
 - any other reference: split per K-1.3. A plan first collapses finished steps and distils
   confirmed facts; still over the warn level → a master plan with sub-plans

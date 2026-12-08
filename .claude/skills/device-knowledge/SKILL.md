@@ -92,7 +92,8 @@ three template files.
 
 Apply the device gate first; a finding that fails it is not written.
 
-1. A test on the unit: add the next `T<n>` row to `evidence.md` (date, repeatable method, what
+1. A test on the unit: add the next `T<n>` row (highest number across `evidence*.md` + 1) to the
+   `evidence-<topic>.md` part its `evidence.md` index names (date, repeatable method, what
    was seen, grade), cite it in the fact, replace the `[ASSUMED]` or forum tag it settles, mark
    the plan step done.
 2. A lever did not steer the unit: a `## Does not work` entry saying what was tried (register or
