@@ -171,8 +171,8 @@ WORKDAY_OPTIONS = {
     "workdays": ["mon", "tue", "wed", "thu", "fri"],
     "excludes": ["sat", "sun", "holiday"],
     "days_offset": 0,
-    "add_holidays": [],
-    "remove_holidays": [],
+    # A section of the options step (HA 2026.12 config flow; older entries are migrated to it).
+    "custom_holidays": {"add_holidays": [], "remove_holidays": []},
 }
 
 
