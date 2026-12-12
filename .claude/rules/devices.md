@@ -15,7 +15,7 @@ Format. Home and boundary: `doc/KNOWLEDGE.md#K-9`; workflow, gate, minimal devic
 | `README.md` | identity (firmware, interface, where installed), `## References`, file map, Used by |
 | `behaviour.md` | states, sequences, protections; `## Control` (lever: effect, limits); `## Does not work` (lever tried, what happens instead); `## Open questions` (`plans/…` or `#n` only) |
 | `interface.md` | `## Access`: per path (bus, gateway, program or HA integration, its config) the sections of template `access.md`; `## Registers` (defined here only); `## Unusable on this unit` |
-| `evidence.md` | T table: tests on this unit |
+| `evidence.md` | T rows: index of the topic parts, installation rows |
 
 No entity ids, automations or package decisions anywhere (K-9). Minimal device: `README.md` alone.
 
@@ -29,11 +29,12 @@ Above the cap split by decision (K-1.3). A part starts with one line: what it co
 | `access-<path>.md` | `interface.md` | one access path (template `access.md`) |
 | `registers-<area>.md` | `interface.md` | register table of one circuit or address range |
 | `<topic>.md` | `behaviour.md` (subsystem) or README | one subsystem or lookup topic |
+| `evidence-<topic>.md` | `evidence.md` | T rows of one topic; T numbers unique across `evidence*.md` |
 | `evidence-archive.md` | `evidence.md` | rows no fact cites |
 
-`interface.md` moves registers out first, an access path only if still over. Kept:
-`interface.md` an access summary and `## Unusable on this unit`;
-`behaviour.md` States summary, `## Control`, `## Does not work`, `## Open questions`.
+`interface.md` moves registers out first, an access path only if still over; it keeps an access
+summary and `## Unusable on this unit`; `behaviour.md` keeps States summary, `## Control`,
+`## Does not work`, `## Open questions`.
 Register rows: `| ID | Register / path | Decode (type, scale, unit) | Values / range | Access | Evidence |`
 (an enum: both forms if the path delivers both).
 
@@ -42,7 +43,7 @@ Register rows: `| ID | Register / path | Decode (type, scale, unit) | Values / r
 | Tag | Means | Grade |
 |---|---|---|
 | `[<REF> p.<n>]`, `[<REF> §<n>]`, `[<REF>]` | a README `## References` row, ID `<REF>` (uppercase) | by Kind: `manual`, `datasheet`, `vendor` = DOC; `catalog` = DOC for decodes only; `software` (program or integration docs, pinned version) = DOC for generic behaviour only; `forum` = UNPROVEN |
-| `[T<n>]` | tested on this unit, row `T<n>` of `evidence.md` | that row's grade |
+| `[T<n>]` | tested on this unit, row `T<n>` in `evidence*.md` | that row's grade |
 | `[ASSUMED]` | our reading, no source, no test | UNPROVEN; only if something relies on it |
 
 - One source per bracket: `[IA p.63] [T4]`. This unit beats the manual; keep both:
@@ -57,11 +58,12 @@ Register rows: `| ID | Register / path | Decode (type, scale, unit) | Values / r
   `**VWS-<n>**` on a bullet. Never renumber; retire like a design ID (K-4). Outside the folder
   cite `(device VWS-7)`; text restating the fact there is a copy (K-6).
 
-## evidence.md rows
+## Evidence rows
 
 `| T<n> | <YYYY-MM-DD or YYYY-MM> | <method> | <what was seen> | CONFIRMED or OBSERVED |`
 Method is repeatable (forced read, write + read-back, panel menu); name the unit if several.
-Never reuse a number or delete a row; a contradicting row says `contradicts T<n>`. A row exists because a fact cites it (not a work log).
+Never reuse a number or delete a row; a contradicting row says `contradicts T<n>`. A row exists
+because a fact cites it (not a work log).
 
 ## Graduation and content
 
@@ -70,3 +72,7 @@ lever goes to `## Does not work`, back only with a T row showing it works.
 Record only what passes the skill's gate. Current state only. Changing a fact with an ID:
 `grep -rn '<ID>\b' doc packages plans tests custom_templates`; fix or delete every copy; a design
 hit: K-4 "Rests on". The layout check enforces it.
+
+Formulas (owner): prefer a formula to a table. Computed values are not evidence, observed ones
+are: cite agreeing T rows on the formula, mark it CONFIRMED once enough agree, name what is
+unobserved; drop tables that only agree. A deviation: record it with its tag, fix the formula.

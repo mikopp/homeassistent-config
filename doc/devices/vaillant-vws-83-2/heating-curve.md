@@ -55,25 +55,42 @@ The flow setpoint is capped by `FlowTempMax` whatever the curve (`protections.md
 
 ## How closely this unit follows it
 
-- **VWS-30** The setpoint is a staircase, not the smooth curve: fine setpoint = `TempDesired` + n,
-  n set by x = curve × (`TempDesired` − outdoor) alone:
+Predicting W for (curve, `TempDesired` = TD, outdoor T): x = curve × (TD − T); n from the table;
+fine = TD + n; W = floor(fine).
+
+- **VWS-30** The setpoint is a staircase, not the smooth curve: fine setpoint = TD + n, n set by
+  x = curve × (TD − T) alone, T the live `ehp/OutsideTemp` value (no hysteresis; the live value
+  counts, not a mean [T64]):
 
   | x | below 1.4 (seen to 0.88) | 1.4–2.1 | 2.1–2.8 | 2.8–3.5 | 3.5–4.2 | from 4.2 (seen to 4.31) |
   |---|---|---|---|---|---|---|
   | n | +1.5 | +2.5 | +4 | +5 | +7 | +8 |
 
-  The same for every curve tested (0.03–0.14) [T65] [T66]; the edges were bracketed at
-  1.17–1.47, 2.05–2.35, 2.78–2.83, 3.47–3.57 and 4.17–4.31, all consistent with multiples of 0.7
-  (the exact values are our reading). So the slope only stretches the staircase along the outdoor
-  axis (edge at outdoor = `TempDesired` − edge x / curve) and never changes the step heights;
-  `TempDesired` moves it along both axes. Trap: below x 2.1 the fine setpoint is `TempDesired` +
-  x.5, so W (its floor) steps 2 K at x 2.1 with a whole-degree `TempDesired` (27 → 25 at 23.0) but
-  1 K with a half-degree one (27 → 26 at 23.5). No hysteresis; the live outdoor value counts
-  [T64]. A write moves `mc/FlowTempDesired` within 3 s, the `uih/FlowTempDesired` copy 30–60 s
-  later [T65].
+  The same for every curve tested (0.03–0.14) [T65] [T66] and at 0.11 with TD 22.5 [T67]. The
+  edges were bracketed at x 1.17–1.47, 2.05–2.35, 2.78–2.83, 3.47–3.57 and 4.17–4.31, all
+  consistent with multiples of 0.7 (the exact values are our reading) [T65] [T66]. Edge in outdoor:
+  T_edge = TD − x_edge / curve, so the slope only stretches the staircase along the outdoor axis
+  and never changes the step heights; TD moves it along both axes. A bracket is Δx / curve wide in
+  outdoor terms (3 K at curve 0.10 for the 2.1 edge, 0.5 K for the 2.8 edge). Below x 0.88 (outdoor
+  near or above TD) n is untested. A write moves `mc/FlowTempDesired` within 3 s, the
+  `uih/FlowTempDesired` copy 30–60 s later [T65].
 - Against the formula [KF] the staircase lies 0–1.6 K below it inside a band and ≈ 0.2 K above
-  just past the 3.5 and 4.2 edges (our comparison with [T65]). W, the whole degree the
-  integral uses, is the floor of the fine setpoint (`mc/Status0a` field 4 and
-  `uih/FlowTempDesired` alike) [T25].
-- Every fine setpoint seen 2026-11-21…22 is `TempDesired` + a whole number [T20]: all at x ≥ 2.1
-  (VWS-30).
+  just past the 3.5 and 4.2 edges (our comparison with [T65]).
+- **W** = floor(fine setpoint), the whole degree the integral uses (VWS-3, `runs.md`);
+  `mc/Status0a` field 4 and `uih/FlowTempDesired` alike [T25] [T18] [T67]; 0 during hot water
+  [T47]. n is whole from +4 up and x.5 at +1.5 and +2.5, so with a whole-degree TD
+  W = TD + {1, 2, 4, 5, 7, 8} per band, with a half-degree TD (x.5)
+  W = floor(TD) + {2, 3, 4, 5, 7, 8} (derived from VWS-30 and the floor [T20] [T48]). Effects
+  (VWS-25 points here):
+  - W steps 1 K at every edge, 2 K at the 3.5 edge, and 2 K at the 2.1 edge with a whole-degree TD
+    (27 → 25 at 23.0) but 1 K with a half-degree one (27 → 26 at 23.5).
+  - From x ≥ 2.1 (n ≥ +4) a write of TD − 0.5 from x.0 lowers W by 1 K and TD + 0.5 leaves it; from
+    x.5 the reverse [T20]. Below x 2.1 it is the other way round (x.0: −0.5 leaves W, +0.5
+    raises it). A 0.5 K step also moves x by 0.5 × curve, enough to cross a nearby edge.
+  - Every fine setpoint seen 2026-11-21…22 is TD + a whole number [T20]: all at x ≥ 2.1.
+- **Status of VWS-30: CONFIRMED** by observed points, none deviating: 36 sweep points (4 curves
+  × TD 17–25) [T65], 7 on the mild side [T66], the read-backs after the owner's settings 0.10 /
+  23.0 at −5.75 (fine 28.0) [T68] and 0.11 / 22.5 at 0.06 (fine 26.5, W 26) [T67], and the live
+  values [T20] [T64]. Not yet observed: n below x 0.88. Example for the current setting 0.11 /
+  22.5 (derived from the rule, not measured except at 0.06): edges at outdoor +9.8 / +3.4 /
+  −3.0 / −9.3 / −15.7 °C, W 24 / 25 / 26 / 27 / 29 / 30 from mild to cold.

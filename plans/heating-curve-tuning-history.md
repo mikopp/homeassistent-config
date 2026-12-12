@@ -1,0 +1,182 @@
+Master: plans/heating-curve-tuning.md
+
+# Heating curve tuning, history, change log and observations
+
+Overview: the history the analysis of the master needs only sometimes: the owner-settings change
+log (read it to cut out test windows and to know the setting of a day), the baseline of Part A, the
+detail of the finished Phase 1 and 2.1-2.5 steps and the observation tables. Earlier detail is in git
+(commits named in the master header).
+
+Dependencies: none; the open steps and the binding decisions stay in the master.
+
+## Design approach
+
+No design change. This sub-plan holds reference material of the master, moved unchanged; the
+master's Judging rules and invariants apply.
+
+## Steps
+
+### Change log (owner settings)
+
+| When (local) | Setting | Old → new | Evidence |
+|---|---|---|---|
+| 2026-11-14 – 11-16 | Curve 0.15 → 0.13; `TempDesired` writer episode; mode `off` for a day (HYPOTHESIS) | — | the 0.13 episode, detail at commit `4956e8a` |
+| 2026-11-20 evening (read back 22:14) | Heating curve | 0.13 → 0.14 | Owner |
+| 2026-11-20 22:01:44 | `TempDesired` | 22 → 22.5 | Owner: written by HA (writer armed ≈ 3 s) |
+| 2026-11-20 22:01:47 | Comfort control | on → off | Owner |
+| on or before 2026-11-21 | Bedroom sensor | moved to a neutral spot | Owner |
+| 2026-11-21 evening | Heating curve | 0.14 → ? → 0.14 | Owner test; the setpoint followed within minutes, compressor running |
+| 2026-11-22 08:43:17 | `TempDesired` | 22.5 → 22.0 | Owner, hand setter (2.1). Fine 27.5 → 27.0, W stayed 27 |
+| 2026-11-22 08:43:21 | `input_number.heating_comfort_temp` | 21.5 → 21.0 | Owner, keeps the knob 1 K below `TempDesired` (5.1) |
+| 2026-11-22 10:10 – 10:40 | `TempDesired` | 22.0 → 22.5 → 22.0 | Owner, `uih` test; set back within 1 h, settle time not restarted |
+| 2026-11-22 17:07:45 | `TempDesired` | 22.0 → 21.5 | Owner, hand setter (2.1), during hot water. Forced reads after it: `mc` 26.5, `uih` 26.00 (was 27.0 / 27): W −1 K |
+| 2026-11-22 17:07:57 | `input_number.heating_comfort_temp` | 21.0 → 20.5 | Owner, 1 K below `TempDesired` (5.1) |
+| 2026-11-26 20:40 – 20:47 | unknown (fine 26.5 → 25, W 26 → 25, outdoor flat −0.62) | set back | Owner test, setting unknown; compressor off. **Ignore this window in every analysis** |
+| 2026-11-27 08:16 – 08:21 | Raumaufschaltung | Keine → Thermostat → Keine | Owner test (device T58): heating mode off ≈ 5 min, setpoint 0 |
+| 2026-11-27 20:15 – 20:25 | unknown (W 26 → 29, fine unchanged 26.5) | set back | Owner test, setting unknown; compressor off. **Ignore this window in every analysis** |
+| 2026-11-27 20:56 – 21:15 | VR 90 cooling mode, Raumaufschaltung | off → auto → off; Keine → Thermostat → Keine | Owner test (device T62) |
+| 2026-11-30 19:01 – 19:03 | `TempDesired`; `TempDesiredLow`; mode; HK2 program | 21.5 → 22.0; 20 → 21.5; `on` → `auto`; 00–08 + 16–24 h every day | Owner at the panel (2.4). `read -f`: 22.0, 21.5, auto, `Timer_*` `00:00–08:00;16:00–-:-;Mo_Su`, `mc/Mode` daynight `day`, `mc` / `uih` W 27.0 (was 26) at −1.1 |
+| 2026-12-02 23:34 – 23:40 | `HeatingCurve`, `TempDesired` | sweep 0.14 / 0.12 / 0.11 / 0.10 × 17…25, restored to 0.14 / 22.0 | Owner-consented ebus sweep (0.7, device T65), each value held seconds. **Ignore this window in every analysis** |
+| 2026-12-03 ≈ 00:00 | `HeatingCurve`; `TempDesired`; mode; `TempDesiredLow` | 0.14 → 0.10; 22.0 → 23.0; `auto` → `on`; 21.5 → 20 | Owner at the panel (2.5). `read -f` 00:01: 0.10, 23.0, on, 20.0, `mc` fine 28.0 at −5.75 (was 29), `uih` 28.00 after ≈ 50 s |
+| 2026-12-03 06:57 – 06:58 | `HeatingCurve` | sweep 0.09 … 0.03 at 23.0, restored to 0.10 | Owner-consented ebus sweep (device T66), each value held seconds. **Ignore this window in every analysis** |
+| 2026-12-05 (day) | Q350 week program, night step (low 100 m³/h) | 21:00–05:00 → 21:00–06:45 | Owner at the Q350 (3.3); in effect 12-06…08 |
+| 2026-12-08 (evening) | Q350 week program | 21:00–06:45 → **21:00–05:45** | Owner (3.3 closed): back to 150 m³/h at 05:45, not 05:00; 150 m³/h ≈ 15.25 h/day (≥ 12 h rule) |
+| 2026-12-08 ≈ 14:56 – 14:57 | `HeatingCurve`; `TempDesired` | 0.10 → 0.11 (HA last_changed 14:56:33); 23.0 → 22.5 (14:57:09) | Owner (2.7). `read -f` ≈ 15:00: 0.11, 22.5, `mc` FlowTempDesired 26.5, `uih` 26.00, `ehp` OutsideTemp 0.06 (was fine 27.0 / W 27 under 0.10/23.0 at the same outdoor); matches the staircase rule (x = 0.11 × (22.5 − 0.06) = 2.47 → n +4 → fine 26.5, W 26). The HA fine-setpoint sensor still showed 27.0 two minutes later: HA lags the bus, read the bus or wait for the poll |
+| before 2026-11-21 | `CompHysteresis` | likely 6 → 7 K | Owner, during the cycling tuning |
+| unchanged | everything else | — | current values: the note's "Owner-side configuration" |
+
+### Baseline (summary of Part A, 2026-11-21)
+
+Room daily means: P1 = 0.15 / 22 (11-07…13, outdoor 4.6 °C), P2 = 0.13 / 22 (11-17…20, 8.9 °C).
+
+| Room (target) | P1 | P2 | P1 / P2 vs living |
+|---|---|---|---|
+| Living (22–23) | 23.33 | 22.74 | — |
+| Bathroom (22) | 22.65 | 21.74 | −0.68 / −1.00 |
+| Office (22) | 22.76 | 21.93 | −0.57 / −0.81 |
+| Bedroom (21.5) | 22.83 | 22.01 | −0.50 / −0.73 |
+| Kilian (21.5–22) | 22.63 | 21.80 | −0.70 / −0.94 |
+
+OBSERVED: P1 was 0.5–1.3 K above target except the living room; P2 near target but falling. The
+upper-floor gap to the living room grew ≈ 0.25–0.3 K at the lower flow. Sun spikes (11-05, 11-14)
+come on sunny days after a cold night: lowering the curve after a spike over-corrects
+(HYPOTHESIS). The machine runs 0–2 K below the Kühne formula; explained partly by the
+whole-degree W and the curve's jumps (f).
+
+### Done steps (detail moved out of the master)
+
+- [DONE] **2.1** 22.5 → 22.0 left W unchanged (did nothing); office d ≈ +0.95 → **21.5** on 11-22
+  17:07 (from 21.5 one +0.5 step raises W again). Expected: W −1 K, office ≈ +0.3.
+- [DONE] **2.2** Settle 21.5, then evaluate as 1.2. W moved 27 → 26 (forced reads, 11-22).
+  Checks: run length ≥ 20 min at the lower W (≈ 180 ÷ (VF2 − W) + ramp); daily starts. Then the table again,
+  one change per evaluation, until the success metrics hold across one cold-class and one
+  mild-class period. Any `CompHysteresis`/`CompIntegral` change waits until 2.2 is done.
+  Depends on: 2.1.
+  Checks 11-23, 11-28, 11-30 (detail at `787f8cb`): runs ≈ 30 min, 6–10 starts/day; at W 26
+  every room in band 11-27/28, then the upper floor fell 0.1–0.3 K/day on colder days (bathroom
+  21.34 on 11-30). Superseded by 2.4.
+- [DONE] **2.3** Cold-step overshoot. OBSERVED twice: nights at W 28 (11-23…25, 21.5) and W 29–30
+  (12-01/02, 22.0) raised every room 0.3–0.9 K overnight without sun, while W 26 on mild days let
+  the house cool. Cause (device VWS-30): the +5 → +7 step at x 3.5, 2 K where the house needs
+  about 1 K between −2 and −8. → 2.5.
+- [DONE] **2.4** Day/night via `auto`, 2026-11-30 19:03 – 12-03 00:00. The windows worked (W
+  27 across midnight, 26 at 08:00, 27 at 16:00; the `-:-` end is 24:00). Then the cold snap
+  (−12.6) gave W 29–30 in the windows: rooms 1–1.6 K up in 30 h ("Observations"). Replaced by
+  2.5; owner: one setting, no toggling between modes.
+
+### Step 2.5 (done, detail)
+
+[DONE] 0.10 / 23.0 (2026-12-03 ≈ 00:00), chosen from the 0.7 map so that every step from −2 to −12
+is 1 K. W by geoTHERM outdoor (fine = W, `TempDesired` x.0):
+
+| Outdoor | Needed (≈) | 0.14 / 21.5 | 0.14 / 22.0 | 0.10 / 23.0 |
+|---|---|---|---|---|
+| above +9 | ≈ 24 | 24–25 | 24–25 | **24** |
+| +2 … +9 | ≈ 25–25.5 | 25 | 25–26 | **25** (fine 25.5) |
+| +2 … −5 | 26.5–27 | 26 (above −3.5) | 27 (above −3) | **27** |
+| −5 … −12 | 27.5–28.5 | 28 | 29 (30 below −8) | **28** |
+| below −12 | — | 29 | 30 | 30 |
+
+Checks were: rooms settle into bands (judge as 1.2 after ≥ 4 qualifying days, per outdoor band).
+Watch items: −10 … −12 (W 28 may be low, W 30 overheated); the 2 K W step at +2 (27 → 25); option
+23.5 for the mild side (27 → 26 → 25, edges 0.5 K milder, cold side 28 from −4.5 … −11.5). Mild
+band room response was never tested at 0.10/23.0. Loops unchanged (owner). Outcome 12-08: level
+right, split wrong; replaced by 2.7 (master).
+
+### Step 0.7 (done)
+
+Result → device VWS-30 (T65, T66); the edges of the passive log (11-22…12-02) all fit it.
+`Tot24h`: not the curve input (device T64); its use is open, not read by HA.
+
+### Observations
+
+**0.14 period, 11-22…12-02** (tables at commit `787f8cb`; HA daily means): W 26 on the flat part
+(−3.5 … +1.4) let the house settle (11-27/28, every room in band, extract air 21.4–21.7) or cool
+(11-29/30, upper floor −0.1…−0.3 K/day, bathroom 21.34); nights at W 28 (11-23…25) and W 29–30
+(12-01/02, cold snap to −12.6) raised every room 0.3–1.6 K overnight without sun, the upper rooms
+most at 22–04 h. → 2.3, 2.5.
+
+**12-03…07, 0.10 / 23.0** (HA daily means; all qualifying: 24 h radiation 14–21 W/m², peaks
+≤ 126). W 28 below geoTHERM ≈ −5 (parts of 12-03/04), else 27. Bathroom without shower hours
+(humidity), bedroom and Kilian 08–20 h, extract air 07–20 h.
+
+| Day | 12-03 Thu | 12-04 Fri | 12-05 Sat | 12-06 Sun | 12-07 Mon |
+|---|---|---|---|---|---|
+| Outdoor ws / geoTHERM | −6.05 / −4.89 | −3.90 / −3.06 | −2.47 / −2.07 | −3.97 / −3.21 | −3.55 / −2.83 |
+| Living / VR 90 | 23.02 / 22.79 | 22.93 / 22.69 | 22.69 / 22.43 | 22.79 / 22.55 | 22.92 / 22.62 |
+| Office | 22.76 | 22.75 | 22.48 | 22.34 | 22.46 |
+| Bathroom | 22.17 | 22.04 | 21.88 | 21.79 | 21.70 |
+| Bedroom / Kilian | 21.69 / 21.95 | 21.63 / 21.82 | 21.51 / 21.74 | 21.40 / 21.79 | 21.29 / 21.68 |
+| Extract air | — | 21.82 | 21.51 | 21.72 | 21.67 |
+| h (house mean − 22.11) | — | +0.29 | +0.11 | +0.11 | +0.14 |
+| Compressor starts | 9 | 10 | 8 | 9 | 8 |
+
+OBSERVED: stored heat of 12-01/02 went out until ≈ 12-05; levelled since. Runs ≈ 1 h every
+2.5–3 h day and night (compressor-hour counter), hot water 05–06 and 17 h, ≈ 14.8 kWh
+electricity / 48 kWh yield per day at −3.5. 12-08 to 09 h like 12-07 (bathroom 21.7–21.8).
+
+**12-09…11, 0.11 / 22.5** (2.7, set 12-08 ≈ 14:57; HA, read 12-10 and 12-12). Settle days 1–3,
+all qualifying (daytime radiation mean ≈ 38–59 W/m², 24 h 13–21, peaks 123 / 261 / 138), but
+12-10/11 sit between the classes (outdoor 3–7). Same filters as above; shower hours by humidity
+(12-09 06–07, 13; 12-10 06–07, 09–10, 17; 12-11 06–07, 21–22). h from 24 h means.
+
+| Day | 12-09 Wed | 12-10 Thu | 12-11 Fri |
+|---|---|---|---|
+| Outdoor ws / geoTHERM | +1.35 / +1.35 | +5.05 / +4.26 | +4.04 / +3.16 |
+| W (`uih`) | 26 (25 at 10–13 h) | 26 to 09 h, then 25 | 25 to 08 h, then 26 (25 around noon) |
+| Living / VR 90 | 22.39 / 22.19 | 22.47 / 22.19 | 22.34 / 22.10 |
+| Office | 22.03 | 21.99 | 22.11 (Fri, occupied) |
+| Bathroom | 21.66 | 21.68 | 21.59 |
+| Bedroom / Kilian | 21.16 / 21.41 | 21.50 / 21.59 | 21.30 / 21.58 |
+| Extract air | 21.36 | 21.39 | 21.34 |
+| h (house mean − 22.11) | −0.20 | −0.14 | −0.20 |
+| Compressor starts | 7 | 6 | 8 |
+
+OBSERVED: as the 2.7 forecast for 0…+3.4 at W 26 (bathroom ≈ 21.4, living ≈ 22.5): living
+22.3–22.5, under 23 all three days; bathroom 21.6–21.7 (band 21.7–22.3, nights flat at 21.5);
+living − bathroom 0.73–0.79 K (12-04…07: 0.78–1.16). Extract air 07–20 h ≈ 0.3 K below 12-04…07,
+flat over the three days; h −0.14…−0.20, inside ±0.3 (decision table: no curve change on this
+alone). The 12-09 bathroom rise 11–15 h (to 22.4 at 13 h, humidity peak 61 only at 13 h) is not
+explained; left in. Probably not sun (east window): radiation 10–13 h was 79/111/96 W/m² on 12-09
+but 114/135/72 on 12-10 (peak 261) with the bathroom flat at 21.8, and the rise started only at
+11 h, after the morning sun on the east side. A bath or the door kept shut fits better
+(hypothesis, not checked). 12-08 15 h…24 h: transition, not used.
+
+**Evening rise in the sleeping rooms** (5 min data, 11-26…12-04; table at commit
+`4865daf`): onset Kilian 21:00–21:50, bedroom 21:00–23:00, rise +0.4–0.8 K (bedroom to 21.9–22.1
+at night); W constant, compressor starts and hot water do not line up. Explained by occupancy
+(owner facts, 3.3).
+
+## Knowledge homes
+
+- Confirmed facts go to the geoTHERM device docs (`doc/devices/vaillant-vws-83-2/`) and `doc/heating/notes.md` at Close (as the master).
+
+## Status
+
+- [DONE] Reference only, nothing open here. Open work: the master.
+- [TODO] Close
+
+## Close
+
+- [TODO] Close: with the master (`doc/KNOWLEDGE.md#K-6`): distil confirmed facts into the homes
+  above, tick this sub-plan off in `plans/heating-curve-tuning.md`, then delete this file.
