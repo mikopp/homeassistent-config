@@ -8,7 +8,7 @@
 # .github/scripts/ha_integration_requirements.py derives them from HA's manifests, and CI /
 # ci-local.sh install them after this file. Never install pytest-homeassistant-custom-component
 # next to it (overlapping fixtures).
-pytest-homeassistant==2026.11.1
+pytest-homeassistant==2026.12.1
 # Plugins the old test package brought along and pytest-homeassistant does not: --timeout=N bounds
 # a hang (ci-local.sh, tests.yaml), --count=N is the stability gate (each test repeated N times).
 pytest-timeout==2.4.0
