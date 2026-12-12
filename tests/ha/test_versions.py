@@ -8,8 +8,10 @@ package in one PR (multi-ecosystem group in .github/dependabot.yml); these tests
 full versions (patch included) match again.
 
 They also check that the integration requirements the package does not install (holidays, cronsim,
-sqlparse, aiohasupervisor) equal the pins in HA's own manifests, that the Python running the tests is one HA
-accepts, and that the Python CI sets up (.github/ha-versions/ha-python.txt) is exactly HA's.
+sqlparse, aiohasupervisor; derived from HA's manifests by
+.github/scripts/ha_integration_requirements.py and installed after requirements_test.txt) are
+installed at those pins, that the Python running the tests is one HA accepts, and that the Python
+CI sets up (.github/ha-versions/ha-python.txt) is exactly HA's.
 
 The MQTT broker is pinned like Home Assistant: .github/ha-versions/mosquitto/Dockerfile names the
 official Home Assistant Mosquitto app, and the mosquitto the tests start (the first one on PATH,
@@ -20,7 +22,7 @@ Plain sync tests: no fixture starts Home Assistant.
 
 from __future__ import annotations
 
-import json
+import importlib.util
 import re
 import shutil
 import subprocess
@@ -28,7 +30,6 @@ import sys
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
-import homeassistant
 from homeassistant.const import __version__ as HA_VERSION
 from homeassistant.const import MAJOR_VERSION, MINOR_VERSION, REQUIRED_PYTHON_VER
 
@@ -38,12 +39,13 @@ VERSIONS = DOCKERFILE.parents[1]  # .github/ha-versions
 MOSQUITTO_DOCKERFILE = VERSIONS / "mosquitto" / "Dockerfile"
 HA_PYTHON = VERSIONS / "ha-python.txt"
 
-# Installed HA's integrations folder; manifests are read as files, never imported (importing an
-# integration would need its own requirements).
-COMPONENTS = Path(homeassistant.__file__).parent / "components"
-
-# (integration, package) pairs whose package requirements_test.txt installs by hand.
-INTEGRATION_REQUIREMENTS = [("workday", "holidays"), ("utility_meter", "cronsim"), ("sql", "sqlparse"), ("hassio", "aiohasupervisor")]
+# The install script holds the one (integration, package) list and reads the manifests; loaded by
+# path because .github/scripts is not a package.
+_SCRIPT = DOCKERFILE.parents[2] / "scripts" / "ha_integration_requirements.py"
+_spec = importlib.util.spec_from_file_location("ha_integration_requirements", _SCRIPT)
+ha_requirements = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(ha_requirements)
+INTEGRATION_REQUIREMENTS = ha_requirements.INTEGRATION_REQUIREMENTS
 
 
 # Test requirements file; read as text so the pin line itself is checked, not only the installed one.
@@ -91,25 +93,19 @@ def test_test_package_pin_is_the_installed_version() -> None:
     )
 
 
-def manifest_pin(component: str, package: str) -> str:
-    """Return the `package==X` version that HA's manifest for `component` requires."""
-    manifest = COMPONENTS / component / "manifest.json"
-    wanted = [
-        r.partition("==")[2]
-        for r in json.loads(manifest.read_text())["requirements"]
-        if r.startswith(f"{package}==")
-    ]
-    assert len(wanted) == 1, f"Home Assistant's {component} manifest no longer pins {package}"
-    return wanted[0]
-
-
 def test_integration_requirements_match_home_assistant() -> None:
-    """Hand-installed integration requirements equal HA's manifest pins."""
+    """Installed integration requirements equal HA's manifest pins (the script's output)."""
     for component, package in INTEGRATION_REQUIREMENTS:
-        wanted = manifest_pin(component, package)
+        try:
+            wanted = ha_requirements.manifest_pin(component, package)
+        except LookupError as err:
+            raise AssertionError(
+                f"{err}: update INTEGRATION_REQUIREMENTS in {_SCRIPT.name}"
+            ) from err
         assert version(package) == wanted, (
             f"Home Assistant's {component} needs {package}=={wanted}, tests run "
-            f"{version(package)}: set {package} in requirements_test.txt to {wanted}"
+            f"{version(package)}: install the output of .github/scripts/{_SCRIPT.name} "
+            "(ci-local.sh and tests.yaml do)"
         )
 
 

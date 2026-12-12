@@ -2,9 +2,10 @@ version: 2
 
 # One PR for the Home Assistant release: the docker image tag (.github/ha-versions/ha/Dockerfile)
 # and pytest-homeassistant (requirements_test.txt) are versioned alike and tests/ha/test_versions.py
-# fails when only one of them moves. A plain `groups:` cannot span ecosystems; a multi-ecosystem
-# group can (GitHub docs, "Configuring multi-ecosystem updates": top-level `multi-ecosystem-groups`,
-# each member sets `multi-ecosystem-group` and a required `patterns`). UNVERIFIED on a live
+# fails when only one of them moves. Manual, not bumped here: ha-python.txt and the
+# mosquitto-in-app map line. A plain `groups:` cannot span ecosystems; a multi-ecosystem group can
+# (GitHub docs, "Configuring multi-ecosystem updates": top-level `multi-ecosystem-groups`, each
+# member sets `multi-ecosystem-group` and a required `patterns`). UNVERIFIED on a live
 # Dependabot run: check that the first HA bump arrives as one PR touching both files.
 multi-ecosystem-groups:
   home-assistant:
@@ -25,15 +26,18 @@ updates:
       interval: weekly
 
   # In-process test layer (requirements_test.txt): pytest-homeassistant, which pins Home Assistant
-  # itself. Member of the home-assistant group, so it moves with the image tag below.
+  # itself. Member of the home-assistant group, so it moves with the image tag below. The
+  # integration requirements (holidays, cronsim, sqlparse, aiohasupervisor) are not in the file:
+  # .github/scripts/ha_integration_requirements.py derives them from the installed HA's manifests.
+  # Only pytest-homeassistant is in the group's patterns, so a pytest-timeout/pytest-repeat bump
+  # never holds the HA PR. A second pip entry for `/` is not possible (Dependabot options
+  # reference: "all values are unique and there is no overlap in directories"); that the plugins
+  # then get their own individual PRs is UNVERIFIED (docs say so for `groups`, not for
+  # multi-ecosystem groups): if they get none, bump them by hand.
   - package-ecosystem: pip
     directory: /
     multi-ecosystem-group: "home-assistant"
-    patterns: ["*"]
-    ignore:
-      # These follow the HA version (tests/ha/test_versions.py); bump them together with the package.
-      - dependency-name: holidays
-      - dependency-name: cronsim
+    patterns: ["pytest-homeassistant"]
 
   # Pinned HA version used by CI (patch and minor bumps arrive as PRs). Member of the
   # home-assistant group: the image tag and pytest-homeassistant must be the same release
