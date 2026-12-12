@@ -68,6 +68,14 @@ jobs:
         if: steps.changes.outputs.run == 'true'
         run: pip install -r requirements_test.txt
 
+      # The integration requirements pytest-homeassistant does not install, at the pins of the
+      # installed HA's own manifests (test_versions.py checks them).
+      - name: Install Home Assistant integration requirements
+        if: steps.changes.outputs.run == 'true'
+        run: |
+          python .github/scripts/ha_integration_requirements.py > ha-integration-requirements.txt
+          pip install -r ha-integration-requirements.txt
+
       # The pinned broker. The script prints its version; test_versions.py fails the run if the
       # mosquitto on PATH is not the one the pin file maps to. GITHUB_PATH makes the wrapper the
       # first `mosquitto` for all later steps (tests/ha/conftest.py starts it per test).

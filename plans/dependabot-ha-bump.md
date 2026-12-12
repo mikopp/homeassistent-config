@@ -3,10 +3,10 @@
 ## Status
 - [x] Analysis (owner approved the proposal)
 - [x] Close stale Dependabot PR #166 (owner approved)
-- [ ] Step 1 derive integration requirements from the installed HA [TODO]
-- [ ] Step 2 wire the script into tests.yaml and ci-local.sh [TODO]
-- [ ] Step 3 dependabot.yml and comments [TODO]
-- [ ] Step 4 full local CI [TODO]
+- [x] Step 1 derive integration requirements from the installed HA [DONE]
+- [x] Step 2 wire the script into tests.yaml and ci-local.sh [DONE]
+- [x] Step 3 dependabot.yml and comments [DONE] (grouped pip entry limited to `patterns: [pytest-homeassistant]`; plugin PRs UNVERIFIED)
+- [x] Step 4 full local CI [DONE] (ci-local.sh --all: "All local checks passed."; e2e skipped, needs Docker)
 - [ ] Step 5 verify the first real Dependabot HA PR [TODO]
 - [ ] Step 6 Close [TODO]
 
@@ -47,7 +47,7 @@ caused the docker job's 400. Step 5 checks this.
   write token with `pull_request_target`, GITHUB_TOKEN pushes do not retrigger CI, and Dependabot
   stops rebasing a PR someone else has changed.
 
-## Step 1 – Integration requirements from the installed HA [TODO]
+## Step 1 – Integration requirements from the installed HA [DONE]
 - New `.github/scripts/ha_integration_requirements.py` (stdlib only, run with the test venv's
   Python, so the installed `homeassistant` is the one that counts).
   - The (integration, package) list lives in one place, and `test_versions.py` imports or reads it
@@ -63,7 +63,7 @@ caused the docker job's 400. Step 5 checks this.
 - Add the script to `.github/test-paths`.
 - Comments per `.claude/rules/comments.md`.
 
-## Step 2 – Wire it into the installs [TODO]
+## Step 2 – Wire it into the installs [DONE]
 Depends on Step 1.
 - `.github/workflows/tests.yaml`: after "Install test requirements", add a step that runs the
   script and pip-installs its output (`pip install -r <(python …)` or a temp file). The pip cache
@@ -74,7 +74,7 @@ Depends on Step 1.
 - Check whether e2e (`tests/e2e/requirements.txt`, `e2e.yaml`) installs any of the four packages;
   if it does, apply the same approach.
 
-## Step 3 – dependabot.yml [TODO]
+## Step 3 – dependabot.yml [DONE]
 Depends on Step 1.
 - Drop the `holidays`/`cronsim` ignores (the packages are no longer in the file).
 - Keep `pytest-timeout`/`pytest-repeat` out of the `home-assistant` group, so a plugin bump never
@@ -85,7 +85,7 @@ Depends on Step 1.
 - Update the comments: what the group bumps, what follows by itself (integration pins), what stays
   manual (`ha-python.txt`, the mosquitto map line). Drop the "UNVERIFIED" note only after Step 5.
 
-## Step 4 – Full local CI [TODO]
+## Step 4 – Full local CI [DONE]
 - `.github/scripts/ci-local.sh --all` passes (mandatory full run, not targeted).
 - `git ls-files --eol`: no CRLF.
 - Do not bump the HA version on this branch: Dependabot's PR after the merge is the real test.

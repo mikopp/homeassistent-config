@@ -205,6 +205,16 @@ setup_tests_ha() {
     install_once .venv-test requirements requirements_test.txt -- \
       env VIRTUAL_ENV="$PWD/.venv-test" uv pip install --quiet -r requirements_test.txt || exit 1
   fi
+  # Integration requirements derived from the installed HA's manifests (CI does the same). The
+  # stamp is keyed on the derived pins, so a new HA release reinstalls them.
+  .venv-test/bin/python .github/scripts/ha_integration_requirements.py > .venv-test/ha-integration-requirements.txt || exit 1
+  if [ -x .venv-test/bin/pip ]; then
+    install_once .venv-test integration-requirements .venv-test/ha-integration-requirements.txt -- \
+      .venv-test/bin/pip install --quiet -r .venv-test/ha-integration-requirements.txt || exit 1
+  else
+    install_once .venv-test integration-requirements .venv-test/ha-integration-requirements.txt -- \
+      env VIRTUAL_ENV="$PWD/.venv-test" uv pip install --quiet -r .venv-test/ha-integration-requirements.txt || exit 1
+  fi
   # climate_template into custom_components/ (the one shared installer; skips if present).
   "$VENV/bin/python" .github/scripts/install_custom_components.py || exit 1
 
