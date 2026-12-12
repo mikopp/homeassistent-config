@@ -68,7 +68,7 @@ the runs sub-plan. Read back every write with `ebusctl read -f` and log it in th
 **Sub-plans (read-when).** Each is a complete plan and holds material moved unchanged:
 - `plans/heating-curve-tuning-history.md`: read before analysing a past period (the owner-settings
   change log: which setting ran when, which windows to cut), before comparing with the baseline, or
-  for the daily tables 11-22…12-07 and the detail of done steps 1.x and 2.1-2.5. Windows to ignore in
+  for the daily tables 11-22…12-11 and the detail of done steps 1.x and 2.1-2.5. Windows to ignore in
   every analysis: 11-26 20:40-20:47, 11-27 20:15-20:25, 12-02 23:34-23:40, 12-03 06:57-06:58.
 - `plans/heating-curve-tuning-runs.md`: read before writing a setting over ebus (register, format,
   command) and before reasoning about compressor runs, the integral, the stop line (4.9).

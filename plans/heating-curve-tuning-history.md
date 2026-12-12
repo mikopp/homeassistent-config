@@ -135,6 +135,33 @@ OBSERVED: stored heat of 12-01/02 went out until ≈ 12-05; levelled since. Runs
 2.5–3 h day and night (compressor-hour counter), hot water 05–06 and 17 h, ≈ 14.8 kWh
 electricity / 48 kWh yield per day at −3.5. 12-08 to 09 h like 12-07 (bathroom 21.7–21.8).
 
+**12-09…11, 0.11 / 22.5** (2.7, set 12-08 ≈ 14:57; HA, read 12-10 and 12-12). Settle days 1–3,
+all qualifying (daytime radiation mean ≈ 38–59 W/m², 24 h 13–21, peaks 123 / 261 / 138), but
+12-10/11 sit between the classes (outdoor 3–7). Same filters as above; shower hours by humidity
+(12-09 06–07, 13; 12-10 06–07, 09–10, 17; 12-11 06–07, 21–22). h from 24 h means.
+
+| Day | 12-09 Wed | 12-10 Thu | 12-11 Fri |
+|---|---|---|---|
+| Outdoor ws / geoTHERM | +1.35 / +1.35 | +5.05 / +4.26 | +4.04 / +3.16 |
+| W (`uih`) | 26 (25 at 10–13 h) | 26 to 09 h, then 25 | 25 to 08 h, then 26 (25 around noon) |
+| Living / VR 90 | 22.39 / 22.19 | 22.47 / 22.19 | 22.34 / 22.10 |
+| Office | 22.03 | 21.99 | 22.11 (Fri, occupied) |
+| Bathroom | 21.66 | 21.68 | 21.59 |
+| Bedroom / Kilian | 21.16 / 21.41 | 21.50 / 21.59 | 21.30 / 21.58 |
+| Extract air | 21.36 | 21.39 | 21.34 |
+| h (house mean − 22.11) | −0.20 | −0.14 | −0.20 |
+| Compressor starts | 7 | 6 | 8 |
+
+OBSERVED: as the 2.7 forecast for 0…+3.4 at W 26 (bathroom ≈ 21.4, living ≈ 22.5): living
+22.3–22.5, under 23 all three days; bathroom 21.6–21.7 (band 21.7–22.3, nights flat at 21.5);
+living − bathroom 0.73–0.79 K (12-04…07: 0.78–1.16). Extract air 07–20 h ≈ 0.3 K below 12-04…07,
+flat over the three days; h −0.14…−0.20, inside ±0.3 (decision table: no curve change on this
+alone). The 12-09 bathroom rise 11–15 h (to 22.4 at 13 h, humidity peak 61 only at 13 h) is not
+explained; left in. Probably not sun (east window): radiation 10–13 h was 79/111/96 W/m² on 12-09
+but 114/135/72 on 12-10 (peak 261) with the bathroom flat at 21.8, and the rise started only at
+11 h, after the morning sun on the east side. A bath or the door kept shut fits better
+(hypothesis, not checked). 12-08 15 h…24 h: transition, not used.
+
 **Evening rise in the sleeping rooms** (5 min data, 11-26…12-04; table at commit
 `4865daf`): onset Kilian 21:00–21:50, bedroom 21:00–23:00, rise +0.4–0.8 K (bedroom to 21.9–22.1
 at night); W constant, compressor starts and hot water do not line up. Explained by occupancy
