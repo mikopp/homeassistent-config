@@ -48,20 +48,93 @@ service calls (root `CLAUDE.md` "MCP usage").
     kW. The kW / kWh cases in `tests/ha/test_energy_wallbox.py` stay as coverage for a replacement
     source.
 
+- **Steps 1-4 done (2026-12-12).** Steps 1-2 were read-only ha-mcp lookups (results below under
+  each step); step 3 updated the Entity map; step 4 aligned the go-e seeds (owner chose option a:
+  mirror production). Next: step 5 (owner approval needed).
+- **Done after step 4 (owner-approved):** `test_energy_wallbox.py` checked only wrapper states.
+  It now also checks each wrapper's `state_class` / `device_class` / unit (`_WRAPPER_ATTRS`, with
+  sources seeded without `state_class`). 20x passed; mutation: removing either wrapper's
+  `state_class` fails exactly that check.
+
 ## Steps
-1. [TODO] Read the pinned HA version (the `FROM` line of `.github/ha-versions/ha/Dockerfile`) and
+1. [DONE] Pinned `2026.11.1` (`FROM ghcr.io/home-assistant/home-assistant:2026.11.1`); live
+   `2026.12.1` (`system_health__get_system_info`, HA OS 18.5). Live is one minor release ahead of
+   the pin. This does not matter for the lookups: entity ids and registry data are not
+   version-pinned config.
+   Original step text: Read the pinned HA version (the `FROM` line of `.github/ha-versions/ha/Dockerfile`) and
    the live version (`ha_get_system_health`). Note any difference.
-2. [TODO] For each `unique_id` in `packages/energy.yaml`, look up the live entity with
+2. [DONE] **Method change:** the connected ha-mcp has no `ha_get_entity(unique_id=...)`, and
+   `config__get_entity_settings` does not return the unique_id. Instead each YAML entity was
+   matched by **platform `mqtt` (or `template`) + device name + `original_name`** (the YAML
+   `name:`). One `render_template` read state/unit/class, a second read device/area/platform.
+   Each YAML name is unique within its device and each pair matched exactly one live entity. No
+   `_2` duplicates were found. The match is strong, but it is not a unique_id lookup.
+
+   | unique_id | Live entity_id | State | Unit | `state_class` |
+   |---|---|---|---|---|
+   | `shelly_pool_pump_power` | `sensor.pool_pool_pump_pool_pump_power` | unavailable | W | measurement |
+   | `shelly_pool_pump_energy` | `sensor.pool_pool_pump_pool_pump_energy` | unavailable | kWh | total_increasing |
+   | `shelly_pool_pump_voltage` | `sensor.pool_pool_pump_pool_pump_voltage` | unavailable | V | measurement |
+   | `shelly_pool_pump_current` | `sensor.pool_pool_pump_pool_pump_current` | unavailable | A | measurement |
+   | `shelly_pool_pump_switch` | `binary_sensor.pool_pool_pump_pool_pump_switch` | unavailable | – | – |
+   | `shelly_rainwater_pump_power` | `sensor.garden_rain_water_pump_rain_water_pump_power` | unavailable | W | measurement |
+   | `shelly_rainwater_pump_energy` | `sensor.garden_rain_water_pump_rain_water_pump_energy` | unavailable | kWh | total_increasing |
+   | `shelly_rainwater_pump_voltage` | `sensor.garden_rain_water_pump_rain_water_pump_voltage` | unavailable | V | measurement |
+   | `shelly_rainwater_pump_current` | `sensor.garden_rain_water_pump_rain_water_pump_current` | unavailable | A | measurement |
+   | `shelly_rainwater_pump_switch` | `binary_sensor.garden_rain_water_pump_rain_water_pump_switch` | unavailable | – | – |
+   | `shelly_pro3em_heizung_power` | `sensor.technikraum_heizung_heizung_power` | 80.3 | W | measurement |
+   | `shelly_pro3em_heizung_energy` | `sensor.technikraum_heizung_heizung_energy` | 4071.316 | kWh | total_increasing |
+   | `loxone_washer_power` | `sensor.technikraum_washer_washer_power` | 0.0 | kW | measurement |
+   | `loxone_washer_energy` | `sensor.technikraum_washer_washer_energy` | 291.244 | kWh | total_increasing |
+   | `loxone_tumble_dry_power` | `sensor.technikraum_tumble_dryer_tumble_dryer_power` | 0.0 | kW | measurement |
+   | `loxone_tumble_dry_energy` | `sensor.technikraum_tumble_dryer_tumble_dryer_energy` | 434.904 | kWh | total_increasing |
+   | `loxone_dishwasher_power` | `sensor.kitchen_dishwasher_dishwasher_power` | 0.0 | kW | measurement |
+   | `loxone_dishwasher_energy` | `sensor.kitchen_dishwasher_dishwasher_energy` | 626.271 | kWh | total_increasing |
+   | `wallbox_power` (template, no device, area Carport) | `sensor.wallbox_power` | 0.0 | W | measurement |
+   | `wallbox_energy` (template, no device, area Carport) | `sensor.wallbox_energy` | 4440.982 | kWh | total_increasing |
+   | go-e source | `sensor.go_echarger_homekopp_power_total` | 0.0 | W | none |
+   | go-e source | `sensor.go_echarger_homekopp_total_energy_charged` | 4440982.0 | Wh | total_increasing |
+
+   Findings:
+   - The Heizung energy id `sensor.technikraum_heizung_heizung_energy` is **confirmed**. The repo
+     references (heating.yaml, e2e, `test_heating_rolling.py`) are correct.
+   - The pool pump ids in the plan's Status (`sensor.pool_pump_*`, `binary_sensor.pool_pump_switch`)
+     **do not exist** live (checked via `states[domain][object] is none`). The real ids are
+     `sensor.pool_pool_pump_pool_pump_*`. A `git grep` shows **no repo reference** to the old
+     form outside this plan, so step 4 has nothing to fix for them.
+   - Rain water pump: the live **area is "Outdoor"**, but the id prefix is `garden_` (from
+     `suggested_area: "Garden"` at creation). Ids do not follow later area changes.
+   - Pool / rain water pump were `unavailable` at read time (seasonal, December). That does not
+     affect the ids.
+   - The go-e attributes are unchanged from the 2026-11-15 reading. The test-seed inversion
+     (step 4) still holds.
+   - The dishwasher energy UNPROVEN in Status is settled by the device + name match above.
+
+   Original step text: For each `unique_id` in `packages/energy.yaml`, look up the live entity with
    `ha_get_entity(unique_id="<unique_id>")`. There are 18 MQTT ids (`shelly_pool_pump_*`,
    `shelly_rainwater_pump_*`, `shelly_pro3em_heizung_*`, `loxone_*`) plus `wallbox_power` and
    `wallbox_energy`. Also check that both go-e source entities exist and record their
    `unit_of_measurement` and `state_class`. A first reading is in the Status section; re-read
    them here so the table holds one consistent lookup. Record entity_id, state and unit in a
    table in this plan.
-3. [TODO] Update the "Entity map" in `doc/energy/notes.md` with the confirmed ids. Drop the
+3. [DONE] `doc/energy/notes.md` "Entity map": all 20 ids plus the go-e sources listed with their
+   live ids; "unverified" / "not verified" marks dropped; the `ha_get_entity` lookup hint replaced
+   by the device + name match method; the pointer to this plan removed. No id was missing.
+   Original step text: Update the "Entity map" in `doc/energy/notes.md` with the confirmed ids. Drop the
    "unverified" / "not live-verified" marks only for ids that were looked up. Mark any id that
    is not found as such.
-4. [TODO] If any live id differs from a reference in the repo, fix the reference and say so:
+4. [DONE] No live id differs from a repo reference (step 2), so no reference changed. The
+   "verify it after deploy" comment above `heating_electricity_daily` in `packages/heating.yaml`
+   now points to the Entity map instead (YAML `#` comment only). Go-e seeds, option (a), mirror
+   production:
+   - `tests/baseline.py`: power seed without `state_class`, energy seed `total_increasing`; the
+     comment says the seeds mirror production and points to the Entity map.
+   - `tests/ha/test_energy_wallbox.py`: `_power()` without `state_class` (its docstring said "as
+     the discovery payload declares it", which was false); `_energy()` stays without
+     `state_class`, docstring corrected (see OPEN in Status).
+   - Checks: `ci-local.sh --package energy` 13 passed; wallbox test 20x passed; mutation (Wh
+     divisor 1000 → 1 in the energy wrapper) failed 8 checks, then restored with `git checkout`.
+   Original step text: If any live id differs from a reference in the repo, fix the reference and say so:
    - `packages/heating.yaml`: both `source: sensor.technikraum_heizung_heizung_energy`
      meters and the `statistic_id IN ('sensor.technikraum_heizung_heizung_energy')` query; remove
      the "verify it after deploy" comment once the id is confirmed
