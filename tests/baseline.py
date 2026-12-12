@@ -104,10 +104,11 @@ BASELINE_STATES: dict[str, tuple[str, dict]] = {
     "sensor.victron_ac_pv_energy_baseline_kwh": ("unknown", {}),
     # go-e Charger wallbox (MQTT auto-discovery — broker absent in CI). These are
     # the SOURCE entities behind sensor.wallbox_power / sensor.wallbox_energy.
-    # Seeded in the go-e API v2 native units (nrg[11] in W, eto in Wh) so the
-    # wrappers' unit normalisation is exercised on the conversion path.
-    "sensor.go_echarger_homekopp_power_total": ("0", {"unit_of_measurement": "W", "device_class": "power", "state_class": "measurement"}),
-    "sensor.go_echarger_homekopp_total_energy_charged": ("3500", {"unit_of_measurement": "Wh", "device_class": "energy"}),
+    # Seeds mirror production (units and state_class as the live discovery entities declare
+    # them: power W without state_class, energy Wh total_increasing). W/Wh also exercise the
+    # wrappers' unit conversion path. → doc/energy/notes.md (Entity map)
+    "sensor.go_echarger_homekopp_power_total": ("0", {"unit_of_measurement": "W", "device_class": "power"}),
+    "sensor.go_echarger_homekopp_total_energy_charged": ("3500", {"unit_of_measurement": "Wh", "device_class": "energy", "state_class": "total_increasing"}),
     # Weather station (UDP integration — absent in CI)
     "sensor.wheatherstation_outdoor_temperature": ("18.5", {"unit_of_measurement": "°C", "device_class": "temperature"}),
     "sensor.wheatherstation_solar_radiation": ("650", {"unit_of_measurement": "W/m²"}),

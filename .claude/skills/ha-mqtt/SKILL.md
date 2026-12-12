@@ -19,7 +19,7 @@ General rule (never derive an ID from `unique_id:` or `name:`; look it up): `.cl
   → `binary_sensor.loxone_heating_heating_loxone_warm_enough`); `suggested_area` can add an area
   prefix on a new registration.
 - `default_entity_id:` only applies at first creation; for an existing entity a UI rename wins.
-  When absent or possibly renamed: ha-mcp `ha_get_entity(unique_id="<unique_id>")`.
+  When absent or possibly renamed: look it up live (`.claude/rules/ha-yaml.md` "Entity IDs").
 
 ## `value_template` and empty payloads (CONFIRMED 2026.10.1, `components/mqtt/sensor.py::_update_state`, corroborated by sensor.mqtt docs)
 - On a sensor with `device_class`/`unit_of_measurement`/`state_class`:

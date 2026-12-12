@@ -58,18 +58,19 @@ an empty payload; the `value_template` keeps the last value (`ha-mqtt` skill).
 
 ## Entity map
 MQTT entities here have no `default_entity_id` (#146), so their ids are not derivable (rule in
-`.claude/rules/ha-yaml.md`); look them up via ha-mcp `ha_get_entity(unique_id=...)`. Live lookup
-is open: `plans/energy-live-entity-ids.md`.
+`.claude/rules/ha-yaml.md`, also how to look them up live). The ids below were looked up live
+(HA 2026.12.1). The rain water pump keeps `garden_` (its area at creation; now "Outdoor").
 
 | Entity | unique_id | Notes |
 |---|---|---|
-| `sensor.wallbox_power` / `sensor.wallbox_energy` | `wallbox_power` / `wallbox_energy` | template wrappers; the Energy Dashboard's wallbox entities |
-| `sensor.go_echarger_homekopp_power_total`, `sensor.go_echarger_homekopp_total_energy_charged` | (discovery) | wallbox wrapper sources |
-| `sensor.technikraum_heizung_heizung_power` | `shelly_pro3em_heizung_power` | used by `heating` and the heating dashboard |
-| `sensor.technikraum_heizung_heizung_energy` (unverified, derived like the power id) | `shelly_pro3em_heizung_energy` | source of `heating`'s `heating_electricity_daily` |
-| pool pump: power, energy, voltage, current, `switch` (binary) | `shelly_pool_pump_*` | on a fresh registry (tests) `sensor.pool_pool_pump_pool_pump_*` (#146); live ids not verified |
-| rain water pump: same set | `shelly_rainwater_pump_*` | |
-| washer / tumble dryer / dishwasher: power (kW), energy (kWh) | `loxone_washer_*`, `loxone_tumble_dry_*`, `loxone_dishwasher_*` | |
+| `sensor.wallbox_power` / `sensor.wallbox_energy` | `wallbox_power` / `wallbox_energy` | template wrappers, no device; the Energy Dashboard's wallbox entities |
+| `sensor.go_echarger_homekopp_power_total` (W, no `state_class`), `sensor.go_echarger_homekopp_total_energy_charged` (Wh, `total_increasing`) | (discovery) | wallbox wrapper sources |
+| `sensor.technikraum_heizung_heizung_power` / `_energy` | `shelly_pro3em_heizung_power` / `_energy` | power: `heating` and the heating dashboard; energy: source of `heating`'s `heating_electricity_daily` / `_by_mode` |
+| `sensor.pool_pool_pump_pool_pump_{power,energy,voltage,current}`, `binary_sensor.pool_pool_pump_pool_pump_switch` | `shelly_pool_pump_*` | same ids on a fresh registry (tests, #146) |
+| `sensor.garden_rain_water_pump_rain_water_pump_{power,energy,voltage,current}`, `binary_sensor.garden_rain_water_pump_rain_water_pump_switch` | `shelly_rainwater_pump_*` | |
+| `sensor.technikraum_washer_washer_{power,energy}` | `loxone_washer_*` | power kW, energy kWh |
+| `sensor.technikraum_tumble_dryer_tumble_dryer_{power,energy}` | `loxone_tumble_dry_*` | power kW, energy kWh |
+| `sensor.kitchen_dishwasher_dishwasher_{power,energy}` | `loxone_dishwasher_*` | power kW, energy kWh |
 
 ## Decisions in force
 - The wallbox comes from the go-e firmware's own MQTT discovery, not evcc: the previous evcc
