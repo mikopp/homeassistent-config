@@ -20,17 +20,17 @@ Before pushing / at the end of a task the full `.github/scripts/ci-local.sh` (no
 checks, knowledge-layout check and all of `tests/ha` (no Docker); it skips `tests/ha` when no path in
 `.github/test-paths` changed (`--all` forces). `--e2e` adds `tests/e2e` (Docker). A targeted run never counts. Usage: script header. CI runs both
 (`tests.yaml`, `e2e.yaml`). Prerequisites: python3.15 (tooling; yamllint goes into `.venv`), python3.14
-(what HA requires, pinned in `.github/ha-versions/ha-python.txt`) and mosquitto at the version pinned in
-`.github/ha-versions/mosquitto/Dockerfile` (the HA Mosquitto app's broker; Linux:
+(what HA requires, pinned in `ci/versions/ha-python.txt`) and mosquitto at the version pinned in
+`ci/versions/mosquitto/Dockerfile` (the HA Mosquitto app's broker; Linux:
 `.github/scripts/install-mosquitto.sh`).
 
 ## HA version gate — check before trusting any info
-The pinned HA version is the `FROM` line of `.github/ha-versions/ha/Dockerfile` (an image tag like
+The pinned HA version is the `FROM` line of `ci/versions/ha/Dockerfile` (an image tag like
 `ghcr.io/home-assistant/home-assistant:2026.11.1`; Dependabot bumps it; the e2e layer runs this image).
 Never read `.HA_VERSION` (removed in #116). Before applying ANY info from web search, HA docs, ha-mcp
 or even this repo's own code/comments, check it holds for that major version: HA renames/removes
 config keys and shifts YAML syntax. The pytest-homeassistant
-pin in `requirements_test.txt` (in-process tests; same release as the image), the Python and the mosquitto pins are guarded by
+pin in `requirements_test.txt` (in-process tests; same YYYY.M release line as the image, the patch may differ), the Python and the mosquitto pins are guarded by
 `tests/ha/test_versions.py`.
 
 - Read the `FROM` line first, at the start of any research into HA behavior/config/docs. The live

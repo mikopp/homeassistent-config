@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install the pinned mosquitto broker (.github/ha-versions/mosquitto/Dockerfile) as a plain binary.
+# Install the pinned mosquitto broker (ci/versions/mosquitto/Dockerfile) as a plain binary.
 #
 # Why not `apt-get install mosquitto`: the distribution's version drifts (the sandbox has 2.0.18,
 # the Home Assistant Mosquitto app ships 2.1.2). The tests pin the broker like Home Assistant, to
@@ -19,12 +19,12 @@ DEST=$(realpath -m "${1:-.cache/mosquitto}")
 
 [ "$(uname -s)" = "Linux" ] || {
   echo "install-mosquitto.sh extracts a Linux binary; on $(uname -s) install mosquitto with the" >&2
-  echo "version in .github/ha-versions/mosquitto/Dockerfile yourself (brew install mosquitto)." >&2
+  echo "version in ci/versions/mosquitto/Dockerfile yourself (brew install mosquitto)." >&2
   exit 1
 }
 
 # The image is the FROM line of the pin file (never typed twice).
-IMAGE=$(awk '/^FROM /{print $2}' .github/ha-versions/mosquitto/Dockerfile)
+IMAGE=$(awk '/^FROM /{print $2}' ci/versions/mosquitto/Dockerfile)
 echo "Pinned broker image: $IMAGE"
 docker pull --quiet "$IMAGE" >/dev/null
 

@@ -5,7 +5,7 @@ description: "Power→energy sensors, Energy Dashboard and entity migration: int
 
 # Energy metering & entity migration
 
-Grades: **CONFIRMED** = source read at the pinned version (`.github/ha-versions/ha/Dockerfile` `FROM`),
+Grades: **CONFIRMED** = source read at the pinned version (`ci/versions/ha/Dockerfile` `FROM`),
 stack trace, or deterministic repro. **OBSERVED** / **UNPROVEN** = weaker; never promote without new evidence.
 
 ## Choosing the accumulator

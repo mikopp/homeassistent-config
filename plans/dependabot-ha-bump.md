@@ -11,7 +11,8 @@
   needs Docker)
 - [x] Step 5 verify the first real Dependabot HA PR [DONE: FAILED] (run 48958179039, see
   "Step 5 result"; the #166 hypothesis is disproved)
-- [ ] Step 5a move the version pins out of `.github/` [TODO] (awaiting owner approval)
+- [x] Step 5a move the version pins out of `.github/` [DONE] (+ owner decision: image and
+  pytest-homeassistant need only share YYYY.M; ci-local.sh --all --e2e passed)
 - [ ] Step 5b verify the first real Dependabot HA PR, again [TODO]
 - [ ] Step 6 Close [TODO]
 
@@ -129,8 +130,9 @@ updates) or wait for the weekly run.
   It cannot explain the 11-03 and 11-10 failures (ungrouped, other branch name). Delete it
   anyway, by hand in the GitHub UI, so the group PR's branch name is free.
 
-## Step 5a – Move the version pins out of `.github/` [TODO]
-Owner approval needed first.
+## Step 5a – Move the version pins out of `.github/` [DONE]
+Owner approved. Owner decision added: the image and pytest-homeassistant must share the release
+line YYYY.M only, the patch may differ (`test_in_process_ha_matches_docker_image`).
 - `git mv .github/ha-versions ci/versions` (all three Dockerfiles and `ha-python.txt`, so every pin
   lives in one place and the python and mosquitto entries cannot hit the same 400).
 - Update every reference (about 60 in 24 files: `git grep ha-versions`): `dependabot.yml`
@@ -146,9 +148,9 @@ Owner approval needed first.
 Depends on 5a merged and the stale branch deleted. Trigger "Check for updates" for the docker
 entry.
 - Expected: one group PR touching `ci/versions/ha/Dockerfile` and `requirements_test.txt`.
-  Note: Dependabot proposes HA 2026.12.2 but pytest-homeassistant 2026.12.1 (the newest on PyPI,
-  one release behind). `test_versions.py` fails that PR until pytest-homeassistant 2026.12.2 is
-  released; Dependabot then updates the PR, or bump the image tag down to 2026.12.1 by hand.
+  Dependabot proposes HA 2026.12.2 with pytest-homeassistant 2026.12.1: same YYYY.M, so green
+  under the relaxed rule. A PR whose halves land on different YYYY.M stays red until the lagging
+  one is released.
 - Still 400 after the move: the hypothesis is wrong too. Record it, then look for the cause in
   dependabot-core issues.
 
