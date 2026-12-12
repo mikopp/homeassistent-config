@@ -21,8 +21,8 @@ automation: !include automations.yaml
 script: !include scripts.yaml
 scene: !include scenes.yaml
 
+# Main dashboard stays UI-editable: storage is the default (a top-level `mode:` is invalid since HA 2026.12).
 lovelace:
-  mode: storage # Keeps your main dashboard editable in the UI
   dashboards:
     pergola-management: # The URL will be /pergola-management
       mode: yaml

@@ -13,7 +13,10 @@
   "Step 5 result"; the #166 hypothesis is disproved)
 - [x] Step 5a move the version pins out of `.github/` [DONE] (+ owner decision: image and
   pytest-homeassistant need only share YYYY.M; ci-local.sh --all --e2e passed)
-- [ ] Step 5b verify the first real Dependabot HA PR, again [TODO]
+- [x] Step 5b verify the first real Dependabot HA PR, again [DONE] (#213 opened one minute after
+  the move merged; its E2E failed on HA 2026.12 breaking changes, see Step 5c)
+- [x] Step 5c HA 2026.12 fixes on top of the #213 bump [DONE] (ci-local.sh --all --e2e passed on
+  2026.12.2; new PR, #213 closes by itself once merged)
 - [ ] Step 6 Close [TODO]
 
 ## Overview
@@ -153,6 +156,23 @@ entry.
   one is released.
 - Still 400 after the move: the hypothesis is wrong too. Record it, then look for the cause in
   dependabot-core issues.
+
+### Step 5b result
+- After #212 (pins in `ci/versions/`) Dependabot opened group PR #213 at once: image 2026.12.2 +
+  pytest-homeassistant 2026.12.1, one PR, both files. Strong evidence for the `.github/` hypothesis
+  (six weeks of 400 before the move, a PR right after it); record it via `record-learning` at Close.
+- Tests (in-process) green; E2E red on HA 2026.12 (Step 5c).
+
+## Step 5c – HA 2026.12 fixes [DONE]
+Read from the 2026.11.1 and 2026.12.2 images (the GitHub API to home-assistant/core is not
+reachable from this session).
+- `lovelace: mode:` removed (`cv.removed`, logged as error, `check_config` fails): drop
+  `mode: storage` from `configuration.yaml` (storage is the default). Owner deploys via git pull.
+- workday config flow v2.2: `add_holidays`/`remove_holidays` moved into the section
+  `custom_holidays`. e2e sends the new shape. Production's UI entry migrates by itself; tests/ha
+  passes through the same migration (v1 MockConfigEntry).
+- pymetno 0.14 raises instead of logging `[metno] Access to …`: the log-hygiene allowance for the
+  missing weather.home now keys on HA's `Referenced entities weather.home are missing` warning.
 
 ## Step 6 – Close [TODO]
 - Close: per `doc/KNOWLEDGE.md#K-6`.
