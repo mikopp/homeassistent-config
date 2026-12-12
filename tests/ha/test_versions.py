@@ -8,9 +8,10 @@ package in one PR (multi-ecosystem group in .github/dependabot.yml); these tests
 full versions (patch included) match again.
 
 They also check that the integration requirements the package does not install (holidays, cronsim,
-sqlparse, aiohasupervisor; derived from HA's manifests by .github/scripts/ha_integration_requirements.py
-and installed after requirements_test.txt) are installed at those pins, that the Python running the tests is one HA
-accepts, and that the Python CI sets up (.github/ha-versions/ha-python.txt) is exactly HA's.
+sqlparse, aiohasupervisor; derived from HA's manifests by
+.github/scripts/ha_integration_requirements.py and installed after requirements_test.txt) are
+installed at those pins, that the Python running the tests is one HA accepts, and that the Python
+CI sets up (.github/ha-versions/ha-python.txt) is exactly HA's.
 
 The MQTT broker is pinned like Home Assistant: .github/ha-versions/mosquitto/Dockerfile names the
 official Home Assistant Mosquitto app, and the mosquitto the tests start (the first one on PATH,

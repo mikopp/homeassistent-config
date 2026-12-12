@@ -4,8 +4,10 @@
 # Assistant and pins it exactly: 2026.11.1 depends on homeassistant==2026.11.1. That version must
 # equal the tag in the FROM line of .github/ha-versions/ha/Dockerfile; tests/ha/test_versions.py
 # guards it. The integration requirements pytest-homeassistant does not install (holidays,
-# cronsim, sqlparse, aiohasupervisor) are not listed here: .github/scripts/ha_integration_requirements.py
-# derives them from HA's manifests and CI / ci-local.sh install them after this file. Never install pytest-homeassistant-custom-component next to it (overlapping fixtures).
+# cronsim, sqlparse, aiohasupervisor) are not listed here:
+# .github/scripts/ha_integration_requirements.py derives them from HA's manifests, and CI /
+# ci-local.sh install them after this file. Never install pytest-homeassistant-custom-component
+# next to it (overlapping fixtures).
 pytest-homeassistant==2026.11.1
 # Plugins the old test package brought along and pytest-homeassistant does not: --timeout=N bounds
 # a hang (ci-local.sh, tests.yaml), --count=N is the stability gate (each test repeated N times).

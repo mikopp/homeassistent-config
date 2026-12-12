@@ -2,9 +2,10 @@ version: 2
 
 # One PR for the Home Assistant release: the docker image tag (.github/ha-versions/ha/Dockerfile)
 # and pytest-homeassistant (requirements_test.txt) are versioned alike and tests/ha/test_versions.py
-# fails when only one of them moves. Manual, not bumped here: ha-python.txt and the mosquitto-in-app
-# map line. A plain `groups:` cannot span ecosystems; a multi-ecosystem group can (GitHub docs, "Configuring multi-ecosystem updates": top-level `multi-ecosystem-groups`,
-# each member sets `multi-ecosystem-group` and a required `patterns`). UNVERIFIED on a live
+# fails when only one of them moves. Manual, not bumped here: ha-python.txt and the
+# mosquitto-in-app map line. A plain `groups:` cannot span ecosystems; a multi-ecosystem group can
+# (GitHub docs, "Configuring multi-ecosystem updates": top-level `multi-ecosystem-groups`, each
+# member sets `multi-ecosystem-group` and a required `patterns`). UNVERIFIED on a live
 # Dependabot run: check that the first HA bump arrives as one PR touching both files.
 multi-ecosystem-groups:
   home-assistant:
