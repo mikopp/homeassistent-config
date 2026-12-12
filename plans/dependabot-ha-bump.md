@@ -5,8 +5,10 @@
 - [x] Close stale Dependabot PR #166 (owner approved)
 - [x] Step 1 derive integration requirements from the installed HA [DONE]
 - [x] Step 2 wire the script into tests.yaml and ci-local.sh [DONE]
-- [x] Step 3 dependabot.yml and comments [DONE] (grouped pip entry limited to `patterns: [pytest-homeassistant]`; plugin PRs UNVERIFIED)
-- [x] Step 4 full local CI [DONE] (ci-local.sh --all: "All local checks passed."; e2e skipped, needs Docker)
+- [x] Step 3 dependabot.yml and comments [DONE] (grouped pip entry limited to
+  `patterns: [pytest-homeassistant]`; plugin PRs UNVERIFIED)
+- [x] Step 4 full local CI [DONE] (ci-local.sh --all: "All local checks passed."; e2e skipped,
+  needs Docker)
 - [ ] Step 5 verify the first real Dependabot HA PR [TODO]
 - [ ] Step 6 Close [TODO]
 

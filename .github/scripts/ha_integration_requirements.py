@@ -55,7 +55,10 @@ def main() -> int:
         for component, package in INTEGRATION_REQUIREMENTS:
             print(f"{package}=={manifest_pin(component, package)}")
     except LookupError as err:
-        print(f"ERROR: {err}: update INTEGRATION_REQUIREMENTS in {Path(__file__).name}", file=sys.stderr)
+        print(
+            f"ERROR: {err}: update INTEGRATION_REQUIREMENTS in {Path(__file__).name}",
+            file=sys.stderr,
+        )
         return 1
     return 0
 

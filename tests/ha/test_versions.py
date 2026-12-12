@@ -99,7 +99,9 @@ def test_integration_requirements_match_home_assistant() -> None:
         try:
             wanted = ha_requirements.manifest_pin(component, package)
         except LookupError as err:
-            raise AssertionError(f"{err}: update INTEGRATION_REQUIREMENTS in {_SCRIPT.name}") from err
+            raise AssertionError(
+                f"{err}: update INTEGRATION_REQUIREMENTS in {_SCRIPT.name}"
+            ) from err
         assert version(package) == wanted, (
             f"Home Assistant's {component} needs {package}=={wanted}, tests run "
             f"{version(package)}: install the output of .github/scripts/{_SCRIPT.name} "
