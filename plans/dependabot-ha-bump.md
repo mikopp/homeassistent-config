@@ -9,7 +9,10 @@
   `patterns: [pytest-homeassistant]`; plugin PRs UNVERIFIED)
 - [x] Step 4 full local CI [DONE] (ci-local.sh --all: "All local checks passed."; e2e skipped,
   needs Docker)
-- [ ] Step 5 verify the first real Dependabot HA PR [TODO]
+- [x] Step 5 verify the first real Dependabot HA PR [DONE: FAILED] (run 48958179039, see
+  "Step 5 result"; the #166 hypothesis is disproved)
+- [ ] Step 5a move the version pins out of `.github/` [TODO] (awaiting owner approval)
+- [ ] Step 5b verify the first real Dependabot HA PR, again [TODO]
 - [ ] Step 6 Close [TODO]
 
 ## Overview
@@ -102,6 +105,52 @@ updates) or wait for the weekly run.
   `test_versions.py` keep them from merging alone, or find the real cause in the job log.
 - If the PR is red because HA changed its Python minor: bump `ha-python.txt` on that PR by hand
   (expected and documented).
+
+### Step 5 result (2026-12-12, first run after the merge of #211)
+- pip `/` (run 48958177968): found pytest-homeassistant 2026.11.1 → 2026.12.1, its
+  `create_pull_request` returned 204.
+- docker `/.github/ha-versions/ha` (run 48958179039): found 2026.11.1 → 2026.12.2, its
+  `create_pull_request` returned `400 "The request contains invalid or unauthorized changes"`
+  (`dependency_file_not_supported`). No other Dependabot PR was open
+  (`existing-group-pull-requests: []`). Result: no PR at all, the group needs both halves.
+- **The #166 hypothesis is disproved.** The same docker job got the same 400 on 2026-11-03 and
+  2026-11-10 (runs 41597178477, 42776173055) as a plain, ungrouped update (`dependency-groups: []`).
+  It fails whenever an update exists, grouped or not, and since before #166 was opened.
+- docker `/.github/ha-versions/python` (run 48958177321) failed before it did any work: the runner
+  could not pull GitHub's own updater image (`404 No such image: dependabot-updater-docker`).
+  It is GitHub-side and transient (the weekly run passed on 11-17, 11-24, 12-01 and 12-08). No
+  repo fix.
+- HYPOTHESIS (unconfirmed, no doc found): Dependabot's API refuses changes under `.github/` from
+  any ecosystem except github-actions. Evidence: the only failing update is under `.github/`; no
+  update under `.github/` has ever reached `create_pull_request` in this repo (python, mosquitto
+  and the pip `/.github/workflows` entry always reported "No update needed"); the `/` pip update
+  succeeded in the same run and in #166. Step 5b confirms or refutes it.
+- Leftover: the branch `dependabot/home_assistant-a05007b24a` of the closed #166 still exists.
+  It cannot explain the 11-03 and 11-10 failures (ungrouped, other branch name). Delete it
+  anyway, by hand in the GitHub UI, so the group PR's branch name is free.
+
+## Step 5a – Move the version pins out of `.github/` [TODO]
+Owner approval needed first.
+- `git mv .github/ha-versions ci/versions` (all three Dockerfiles and `ha-python.txt`, so every pin
+  lives in one place and the python and mosquitto entries cannot hit the same 400).
+- Update every reference (about 60 in 24 files: `git grep ha-versions`): `dependabot.yml`
+  directories, the workflows, `ci-local.sh`, `install-mosquitto.sh`, `test-paths`,
+  `tests/ha/test_versions.py`, `tests/e2e`, `requirements_test.txt`, `CLAUDE.md`, `README.md`,
+  skills. Leave `doc/*/background.md` (guarded history) as they are.
+- `dependabot.yml`: keep the group. Add a comment explaining why the pins are not under `.github/`,
+  marked UNVERIFIED until 5b.
+- Full `ci-local.sh --all`, `git ls-files --eol`.
+- Rejected: ungrouping the docker entry. It got the same 400 ungrouped (11-03, 11-10).
+
+## Step 5b – First real Dependabot HA PR, again [TODO]
+Depends on 5a merged and the stale branch deleted. Trigger "Check for updates" for the docker
+entry.
+- Expected: one group PR touching `ci/versions/ha/Dockerfile` and `requirements_test.txt`.
+  Note: Dependabot proposes HA 2026.12.2 but pytest-homeassistant 2026.12.1 (the newest on PyPI,
+  one release behind). `test_versions.py` fails that PR until pytest-homeassistant 2026.12.2 is
+  released; Dependabot then updates the PR, or bump the image tag down to 2026.12.1 by hand.
+- Still 400 after the move: the hypothesis is wrong too. Record it, then look for the cause in
+  dependabot-core issues.
 
 ## Step 6 – Close [TODO]
 - Close: per `doc/KNOWLEDGE.md#K-6`.
