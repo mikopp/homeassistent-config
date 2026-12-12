@@ -7,13 +7,13 @@ version: 2
 # until the lagging one is released. Manual, not bumped here: ha-python.txt and the
 # mosquitto-in-app map line.
 #
-# Why the pins are in ci/versions/, not under .github/: as .github/ha-versions/ha the docker update
-# got `400 "The request contains invalid or unauthorized changes"` from Dependabot every time
-# an update existed, grouped or not (plans/dependabot-ha-bump.md, Step 5 result). UNVERIFIED that
-# the location was the cause: the first HA bump after the move settles it. A plain `groups:` cannot span ecosystems; a multi-ecosystem group can
-# (GitHub docs, "Configuring multi-ecosystem updates": top-level `multi-ecosystem-groups`, each
-# member sets `multi-ecosystem-group` and a required `patterns`). UNVERIFIED on a live
-# Dependabot run: check that the first HA bump arrives as one PR touching both files.
+# Why the pins are in ci/versions/, not under .github/: there, Dependabot's docker update was
+# rejected (400 "invalid or unauthorized changes") whenever an update existed (OBSERVED;
+# → .claude/skills/ha-test-harness/references/pins.md).
+#
+# A plain `groups:` cannot span ecosystems; a multi-ecosystem group can (GitHub docs,
+# "Configuring multi-ecosystem updates": top-level `multi-ecosystem-groups`, each member sets
+# `multi-ecosystem-group` and a required `patterns`). Seen working: one PR touching both files.
 multi-ecosystem-groups:
   home-assistant:
     schedule:
