@@ -3,17 +3,18 @@
 The in-process layer (tests/ha) gets Home Assistant from the exact pin inside pytest-homeassistant
 (home-assistant/core, requirements_test.txt), which is versioned like Home Assistant: its release
 number is the HA release it pins. The Docker layer and the CI config check get HA from the image
-tag in the FROM line of .github/ha-versions/ha/Dockerfile. Dependabot bumps the image and the test
-package in one PR (multi-ecosystem group in .github/dependabot.yml); these tests fail until the
-full versions (patch included) match again.
+tag in the FROM line of ci/versions/ha/Dockerfile. Dependabot bumps the image and the test
+package in one PR (multi-ecosystem group in .github/dependabot.yml); these tests fail until both are
+on the same release line YYYY.M again. The patch may differ (owner's decision: pytest-homeassistant
+can lag the image by a patch release, e.g. image 2026.12.2 with package 2026.12.1).
 
 They also check that the integration requirements the package does not install (holidays, cronsim,
 sqlparse, aiohasupervisor; derived from HA's manifests by
 .github/scripts/ha_integration_requirements.py and installed after requirements_test.txt) are
 installed at those pins, that the Python running the tests is one HA accepts, and that the Python
-CI sets up (.github/ha-versions/ha-python.txt) is exactly HA's.
+CI sets up (ci/versions/ha-python.txt) is exactly HA's.
 
-The MQTT broker is pinned like Home Assistant: .github/ha-versions/mosquitto/Dockerfile names the
+The MQTT broker is pinned like Home Assistant: ci/versions/mosquitto/Dockerfile names the
 official Home Assistant Mosquitto app, and the mosquitto the tests start (the first one on PATH,
 what tests/ha/conftest.py runs) must be the version that app ships.
 
@@ -33,15 +34,17 @@ from pathlib import Path
 from homeassistant.const import __version__ as HA_VERSION
 from homeassistant.const import MAJOR_VERSION, MINOR_VERSION, REQUIRED_PYTHON_VER
 
-DOCKERFILE = Path(__file__).resolve().parents[2] / ".github" / "ha-versions" / "ha" / "Dockerfile"
+ROOT = Path(__file__).resolve().parents[2]
+# The pins live outside .github/: see the comment at the top of .github/dependabot.yml.
+DOCKERFILE = ROOT / "ci" / "versions" / "ha" / "Dockerfile"
 
-VERSIONS = DOCKERFILE.parents[1]  # .github/ha-versions
+VERSIONS = DOCKERFILE.parents[1]  # ci/versions
 MOSQUITTO_DOCKERFILE = VERSIONS / "mosquitto" / "Dockerfile"
 HA_PYTHON = VERSIONS / "ha-python.txt"
 
 # The install script holds the one (integration, package) list and reads the manifests; loaded by
 # path because .github/scripts is not a package.
-_SCRIPT = DOCKERFILE.parents[2] / "scripts" / "ha_integration_requirements.py"
+_SCRIPT = ROOT / ".github" / "scripts" / "ha_integration_requirements.py"
 _spec = importlib.util.spec_from_file_location("ha_integration_requirements", _SCRIPT)
 ha_requirements = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ha_requirements)
@@ -49,20 +52,27 @@ INTEGRATION_REQUIREMENTS = ha_requirements.INTEGRATION_REQUIREMENTS
 
 
 # Test requirements file; read as text so the pin line itself is checked, not only the installed one.
-REQUIREMENTS = DOCKERFILE.parents[3] / "requirements_test.txt"
+REQUIREMENTS = ROOT / "requirements_test.txt"
 
 
 def test_in_process_ha_matches_docker_image() -> None:
-    """The Dockerfile image tag is the installed Home Assistant, patch release included."""
+    """The Dockerfile image tag is on the installed Home Assistant's release line (YYYY.M).
+
+    The patch release may differ: pytest-homeassistant can be published a patch behind the image.
+    """
     # Only a pinned X.Y.Z tag matches; latest/stable/beta/dev do not.
     match = re.search(r"^FROM\s+\S+:(\d+\.\d+\.\d+)\s*$", DOCKERFILE.read_text(), re.M)
     assert match, (
         f"{DOCKERFILE} must pin a Home Assistant release tag (YYYY.M.P), "
         "not latest/stable/beta/dev"
     )
-    assert match[1] == HA_VERSION, (
+    # Compare YYYY.M only (HA's MAJOR_VERSION.MINOR_VERSION); the patch is allowed to differ.
+    image_line = ".".join(match[1].split(".")[:2])
+    installed_line = f"{MAJOR_VERSION}.{MINOR_VERSION}"
+    assert image_line == installed_line, (
         f"Docker image is Home Assistant {match[1]}, but the in-process tests run {HA_VERSION}: "
-        "bump both together (requirements_test.txt and .github/ha-versions/ha/Dockerfile)"
+        f"both must be on one release line YYYY.M (patch may differ); bump both together "
+        "(requirements_test.txt and ci/versions/ha/Dockerfile)"
     )
 
 
@@ -120,7 +130,7 @@ def test_python_matches_home_assistant() -> None:
 def test_ci_python_is_the_python_home_assistant_requires() -> None:
     """CI sets up the Python in ha-python.txt; it must be HA's `major.minor`.
 
-    That file is not bumped by Dependabot (the tooling pin in ha-versions/python is, and runs
+    That file is not bumped by Dependabot (the tooling pin in ci/versions/python is, and runs
     ahead of HA): it follows Home Assistant, which supports one Python minor at a time.
     """
     wanted = ".".join(map(str, REQUIRED_PYTHON_VER[:2]))

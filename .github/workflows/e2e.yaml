@@ -1,5 +1,5 @@
 # End-to-end tests (tests/e2e): this repo's real configuration.yaml in a real Home Assistant
-# container (the image in .github/ha-versions/ha/Dockerfile), fed by a real mosquitto on the
+# container (the image in ci/versions/ha/Dockerfile), fed by a real mosquitto on the
 # runner. Deliberately small: only what the in-process layer (tests.yaml) cannot show, each test
 # naming why (@pytest.mark.needs_real_ha). It covers: full boot of every package, HA's own
 # check_config on the staged config (test_check_config.py, so no separate step), totals surviving
@@ -73,7 +73,7 @@ jobs:
             image=ghcr.io/home-assistant/home-assistant:beta
             echo "E2E_IMAGE=$image" >> "$GITHUB_ENV"
           else
-            image=$(awk '/^FROM /{print $2}' .github/ha-versions/ha/Dockerfile)
+            image=$(awk '/^FROM /{print $2}' ci/versions/ha/Dockerfile)
           fi
           echo "PULLED_IMAGE=$image" >> "$GITHUB_ENV"
           nohup sh -c "docker pull $image > /tmp/pull.log 2>&1; echo \$? > /tmp/pull.rc" > /dev/null 2>&1 &
@@ -82,7 +82,7 @@ jobs:
         if: steps.changes.outputs.run == 'true'
         uses: actions/setup-python@v7
         with:
-          python-version-file: .github/ha-versions/ha-python.txt
+          python-version-file: ci/versions/ha-python.txt
           cache: pip
           cache-dependency-path: tests/e2e/requirements.txt
 

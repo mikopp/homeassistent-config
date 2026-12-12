@@ -113,13 +113,13 @@ Dashboard element fragments live in `dashboards/elements/` and are included via 
 Runs on pull requests and on pushes to `master`. Home Assistant core runs inside pytest (pytest-homeassistant) with this repo's real packages loaded, and a real mosquitto per test for the MQTT inputs.
 
 1. Skips the test steps on a pull request that touches none of the paths in `.github/test-paths` (the job still reports green)
-2. Sets up the Python Home Assistant requires (`.github/ha-versions/ha-python.txt`) and installs `requirements_test.txt` (pip cache keyed on that file)
-3. Installs the pinned mosquitto (`.github/scripts/install-mosquitto.sh`): the broker of the official Home Assistant Mosquitto app, version pinned in `.github/ha-versions/mosquitto/Dockerfile` (bumped by Dependabot)
+2. Sets up the Python Home Assistant requires (`ci/versions/ha-python.txt`) and installs `requirements_test.txt` (pip cache keyed on that file)
+3. Installs the pinned mosquitto (`.github/scripts/install-mosquitto.sh`): the broker of the official Home Assistant Mosquitto app, version pinned in `ci/versions/mosquitto/Dockerfile` (bumped by Dependabot)
 4. Installs the custom components of `tests/custom_components.yaml` (`.github/scripts/install_custom_components.py`)
 5. Runs `pytest tests/ha`; `tests/ha/test_versions.py` fails when the Home Assistant, Python or mosquitto versions drift apart
 
 ### `e2e.yaml` — real Home Assistant in Docker (`tests/e2e`)
-Same triggers and change detection, plus a nightly run against the Home Assistant beta image (informational). Boots this repo's real `configuration.yaml` in the pinned image (`.github/ha-versions/ha/Dockerfile`) against the host mosquitto: full boot of every package, `check_config`, totals surviving a real restart, and a log free of errors and deprecations. Logs of a failed run are uploaded as an artifact.
+Same triggers and change detection, plus a nightly run against the Home Assistant beta image (informational). Boots this repo's real `configuration.yaml` in the pinned image (`ci/versions/ha/Dockerfile`) against the host mosquitto: full boot of every package, `check_config`, totals surviving a real restart, and a log free of errors and deprecations. Logs of a failed run are uploaded as an artifact.
 
 **Run the checks locally:** `.github/scripts/ci-local.sh` (needs `brew install yamllint python@3.15 python@3.14 mosquitto`; builds `.venv` and `.venv-test` itself) runs the YAML checks and the in-process suite; `--e2e` adds the Docker layer. While developing, `--package <name>` or `-- <pytest test id / args>` runs only the matching `tests/ha` tests (`--yaml`: only the YAML checks); the full run without arguments is the pre-push check. Like GitHub CI, it runs `tests/ha` only when the branch changes a path in `.github/test-paths`; a docs/rules/plans-only change runs the YAML and knowledge checks alone (`--all` forces the tests; usage: header of the script).
 

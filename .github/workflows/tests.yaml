@@ -4,10 +4,10 @@
 #
 # Three things are pinned, each in ONE file that tests/ha/test_versions.py guards:
 #   * Home Assistant: requirements_test.txt (pytest-homeassistant) must be the image in
-#     .github/ha-versions/ha/Dockerfile (same release, patch included);
-#   * Python: .github/ha-versions/ha-python.txt = the minor Home Assistant requires. NOT the
-#     Python of .github/ha-versions/python (that one runs the YAML tooling and may be newer);
-#   * mosquitto: .github/ha-versions/mosquitto/Dockerfile, the broker of the official Home
+#     ci/versions/ha/Dockerfile (same release line YYYY.M, the patch may differ);
+#   * Python: ci/versions/ha-python.txt = the minor Home Assistant requires. NOT the
+#     Python of ci/versions/python (that one runs the YAML tooling and may be newer);
+#   * mosquitto: ci/versions/mosquitto/Dockerfile, the broker of the official Home
 #     Assistant Mosquitto app, copied out of its image by .github/scripts/install-mosquitto.sh.
 name: Tests
 
@@ -60,7 +60,7 @@ jobs:
         if: steps.changes.outputs.run == 'true'
         uses: actions/setup-python@v7
         with:
-          python-version-file: .github/ha-versions/ha-python.txt
+          python-version-file: ci/versions/ha-python.txt
           cache: pip
           cache-dependency-path: requirements_test.txt
 

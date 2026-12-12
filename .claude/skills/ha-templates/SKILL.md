@@ -5,7 +5,7 @@ description: "Runtime semantics of HA template sensors/automations at the pinned
 
 # HA template & automation runtime semantics
 
-Grades: **CONFIRMED** = source read at the pinned version (`.github/ha-versions/ha/Dockerfile` `FROM`),
+Grades: **CONFIRMED** = source read at the pinned version (`ci/versions/ha/Dockerfile` `FROM`),
 stack trace, or deterministic repro. **OBSERVED** = real data, alternative explanation open.
 **UNPROVEN** = hypothesis, kept so it is not re-litigated. Never promote a grade without new evidence.
 

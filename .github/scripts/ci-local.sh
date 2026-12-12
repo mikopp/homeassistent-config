@@ -6,8 +6,8 @@
 # Prerequisites (macOS): brew install python@3.15 python@3.14 mosquitto (yamllint is installed
 # into .venv)
 #   - python@3.14: the in-process suite runs on the Python Home Assistant requires
-#     (.github/ha-versions/ha-python.txt); without it that step is SKIPPED, loudly.
-#   - mosquitto: must be the version pinned in .github/ha-versions/mosquitto/Dockerfile (the Home
+#     (ci/versions/ha-python.txt); without it that step is SKIPPED, loudly.
+#   - mosquitto: must be the version pinned in ci/versions/mosquitto/Dockerfile (the Home
 #     Assistant Mosquitto app's). On Linux with Docker the script installs it by itself
 #     (.github/scripts/install-mosquitto.sh); elsewhere install that version yourself, or the
 #     step fails with the fix (tests/ha/test_versions.py is the check).
@@ -90,9 +90,9 @@ TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 FAILED=()
 
-# Pick the Python pinned for CI (.github/ha-versions/python/Dockerfile), falling
+# Pick the Python pinned for CI (ci/versions/python/Dockerfile), falling
 # back to plain python3 if that exact minor version is not installed.
-PYVER=$(awk -F'[:@ ]' '/^FROM /{print $3}' .github/ha-versions/python/Dockerfile)
+PYVER=$(awk -F'[:@ ]' '/^FROM /{print $3}' ci/versions/python/Dockerfile)
 PY=$(command -v "python$PYVER" || command -v python3) || { echo "No python3 found"; exit 1; }
 
 # sha256_of: sha256 of stdin (sha256sum on Linux, shasum on macOS, which has no sha256sum).
@@ -188,7 +188,7 @@ SKIPPED=()
 # mosquitto on PATH). Returns 1 when the pinned Python is missing, so the caller records a skip.
 setup_tests_ha() {
   local HAPY MQ_FILE MQ_APP MQ_WANT INT_REQS
-  HAPY=$(tr -d '[:space:]' < .github/ha-versions/ha-python.txt)
+  HAPY=$(tr -d '[:space:]' < ci/versions/ha-python.txt)
   PY_TEST=$(command -v "python$HAPY" || true)
   if [ -z "$PY_TEST" ]; then
     echo "── In-process tests (tests/ha)"
@@ -221,7 +221,7 @@ setup_tests_ha() {
 
   # The pinned mosquitto: a copy extracted by install-mosquitto.sh wins over the system one.
   export PATH="$PWD/.cache/mosquitto/bin:$PATH"
-  MQ_FILE=.github/ha-versions/mosquitto/Dockerfile
+  MQ_FILE=ci/versions/mosquitto/Dockerfile
   MQ_APP=$(awk -F: '/^FROM /{print $2}' "$MQ_FILE")
   MQ_WANT=$(sed -n "s/^# mosquitto-in-app: $MQ_APP = //p" "$MQ_FILE")
   mq_have() { mosquitto -h 2>&1 | sed -n 's/^mosquitto version //p' | head -1; }

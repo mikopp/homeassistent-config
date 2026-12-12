@@ -1,9 +1,16 @@
 version: 2
 
-# One PR for the Home Assistant release: the docker image tag (.github/ha-versions/ha/Dockerfile)
+# One PR for the Home Assistant release: the docker image tag (ci/versions/ha/Dockerfile)
 # and pytest-homeassistant (requirements_test.txt) are versioned alike and tests/ha/test_versions.py
-# fails when only one of them moves. Manual, not bumped here: ha-python.txt and the
-# mosquitto-in-app map line. A plain `groups:` cannot span ecosystems; a multi-ecosystem group can
+# fails until both are on one release line YYYY.M (the patch may differ, e.g. image 2026.12.2 with
+# pytest-homeassistant 2026.12.1). A group PR whose two halves land on different YYYY.M stays red
+# until the lagging one is released. Manual, not bumped here: ha-python.txt and the
+# mosquitto-in-app map line.
+#
+# Why the pins are in ci/versions/, not under .github/: as .github/ha-versions/ha the docker update
+# got `400 "The request contains invalid or unauthorized changes"` from Dependabot every time
+# an update existed, grouped or not (plans/dependabot-ha-bump.md, Step 5 result). UNVERIFIED that
+# the location was the cause: the first HA bump after the move settles it. A plain `groups:` cannot span ecosystems; a multi-ecosystem group can
 # (GitHub docs, "Configuring multi-ecosystem updates": top-level `multi-ecosystem-groups`, each
 # member sets `multi-ecosystem-group` and a required `patterns`). UNVERIFIED on a live
 # Dependabot run: check that the first HA bump arrives as one PR touching both files.
@@ -40,19 +47,19 @@ updates:
     patterns: ["pytest-homeassistant"]
 
   # Pinned HA version used by CI (patch and minor bumps arrive as PRs). Member of the
-  # home-assistant group: the image tag and pytest-homeassistant must be the same release
+  # home-assistant group: the image tag and pytest-homeassistant must be on one release line YYYY.M
   # (tests/ha/test_versions.py fails until they are). Not the python or mosquitto entries below.
   - package-ecosystem: docker
-    directory: /.github/ha-versions/ha
+    directory: /ci/versions/ha
     multi-ecosystem-group: "home-assistant"
     patterns: ["*"]
 
   # Python version of the YAML tooling/lint jobs (setup-python reads it from this Dockerfile,
   # since Dependabot cannot bump `python-version:` in workflow files). NOT the Python of the test
-  # layers: that is .github/ha-versions/ha-python.txt, which follows Home Assistant by hand
+  # layers: that is ci/versions/ha-python.txt, which follows Home Assistant by hand
   # (tests/ha/test_versions.py fails when it differs from the Python HA requires).
   - package-ecosystem: docker
-    directory: /.github/ha-versions/python
+    directory: /ci/versions/python
     schedule:
       interval: weekly
 
@@ -62,6 +69,6 @@ updates:
   # the same PR (tests/ha/test_versions.py fails and names the line until you do). Independent of
   # the Home Assistant bump above; when Home Assistant is bumped, take the latest app release.
   - package-ecosystem: docker
-    directory: /.github/ha-versions/mosquitto
+    directory: /ci/versions/mosquitto
     schedule:
       interval: weekly

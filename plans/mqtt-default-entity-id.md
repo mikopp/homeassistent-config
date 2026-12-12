@@ -38,7 +38,7 @@ Filter and statistics sensors may not support `default_entity_id`; Step 1 must c
 - **Why the current tests do not show it.** The Docker suite seeds states under the short IDs. The in-process spike works around it by pre-registering the production IDs (`tests/ha/conftest.py`, `_victron_mqtt_unique_ids`).
 
 ## Step 1 – Research (read-only)
-1. Read the `FROM` line of `.github/ha-versions/ha/Dockerfile`, and the `ha-mqtt` skill (default_entity_id vs UI rename).
+1. Read the `FROM` line of `ci/versions/ha/Dockerfile`, and the `ha-mqtt` skill (default_entity_id vs UI rename).
 2. Confirm in HA source at the pinned tag (`helpers/entity_platform.py`, `helpers/entity_registry.py`, MQTT entity setup) that `default_entity_id` is used only at first registration. An existing registry entry must keep its ID and history.
 3. List every MQTT sensor without `default_entity_id` in `victron.yaml`, `energy.yaml` and `heating.yaml`.
 4. For each one, look up the live entity ID via ha-mcp by `unique_id` (read-only). Never derive an ID. An ID renamed in the UI stays as the registry has it; note it.

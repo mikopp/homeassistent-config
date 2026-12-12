@@ -3,7 +3,7 @@
 Part of the `ha-test-harness` skill; grades as there (CONFIRMED unless marked).
 
 - `pytest-homeassistant` (home-assistant/core `packages/pytest-homeassistant`) is versioned like HA and pins it exactly:
-  its version must equal the Dockerfile `FROM` tag, patch included, and the `requirements_test.txt` pin line must equal
+  its version must be on the Dockerfile `FROM` tag's release line YYYY.M (owner's decision: the patch may differ), and the `requirements_test.txt` pin line must equal
   the installed version; `holidays`/`cronsim`/`sqlparse` equal HA's manifest pins (the package does not install them).
   Never install `pytest-homeassistant-custom-component` next to it (overlapping fixtures; the guard fails). The package
   brings no `pytest-timeout`/`pytest-cov`; `requirements_test.txt` pins `pytest-timeout` and `pytest-repeat` itself.

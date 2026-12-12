@@ -37,7 +37,7 @@ cause is **proven**, not when it is merely plausible.
 - **A single green CI run is not proof.** Neither is "the symptom went away after I changed X":
   that is correlation on a sample of one, and for an intermittent failure it is worth nothing.
 - Acceptable evidence: a stack trace / thread dump / error naming the mechanism; the relevant
-  source read at the pinned version (`FROM` line of `.github/ha-versions/ha/Dockerfile`); a
+  source read at the pinned version (`FROM` line of `ci/versions/ha/Dockerfile`); a
   config-check or test failure that reproduces deterministically; a bisect over several runs.
 - If the cause is still a hypothesis, it belongs in the feature's `plans/` file marked as such,
   not in any knowledge home.

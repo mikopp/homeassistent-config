@@ -7,7 +7,7 @@ description: "Writing, running (a single test or one package's tests), debugging
 
 Grades as in `record-learning`: everything below is CONFIRMED (source read at the pinned version,
 stack trace, or deterministic repro) unless marked. Package-specific test facts live in the package
-notes (`doc/<pkg>/notes.md`), not here. Pins: HA = `FROM` line of `.github/ha-versions/ha/Dockerfile`.
+notes (`doc/<pkg>/notes.md`), not here. Pins: HA = `FROM` line of `ci/versions/ha/Dockerfile`.
 
 ## Where does a new test go?
 1. Behaviour of the config given inputs (templates, automations, helpers, MQTT ingest, clock)? →
@@ -29,8 +29,8 @@ notes (`doc/<pkg>/notes.md`), not here. Pins: HA = `FROM` line of `.github/ha-ve
   A targeted run is never verification (YAML checks skipped; summary says so).
 - End of task / before pushing: `.github/scripts/ci-local.sh` (no arguments; skips `tests/ha` when no path in
   `.github/test-paths` changed, `--all` forces; `--e2e` adds Docker, full only: e2e has
-  no per-package split). Needs python3.14 (`.github/ha-versions/ha-python.txt`) and mosquitto at the version of
-  `.github/ha-versions/mosquitto/Dockerfile`. The script does the venv/custom-component/mosquitto setup (`.venv-test`:
+  no per-package split). Needs python3.14 (`ci/versions/ha-python.txt`) and mosquitto at the version of
+  `ci/versions/mosquitto/Dockerfile`. The script does the venv/custom-component/mosquitto setup (`.venv-test`:
   `requirements_test.txt`, which pins pytest-homeassistant and with it HA); do not call raw pytest for `tests/ha`. Each layer has
   its own ini; there is no root pytest config. Usage reference: header of the script.
 - `tests/e2e` alone (no script equivalent): `pytest -c tests/e2e/pytest.ini --confcutdir tests/e2e --rootdir . tests/e2e -p no:pytest_homeassistant --timeout=300 --timeout-method=thread`
