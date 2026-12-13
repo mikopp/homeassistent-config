@@ -32,9 +32,9 @@ Goal:
   frost (weather station) > device_lock > rain > rain_stopped > user_override.
   Owner decision (2026-12-01): a separate `device_lock` state, not folded into `frost`.
 - **Every lock exit runs the same rain check (binding).** A drive that was locked did not
-  follow the weather, so rain may have fallen on the slats unseen. During a frost lock the drive's
-  rain sensor does not even lock (device SBP-3, installer claim). So each exit decides "drain or
-  not" the same way:
+  follow the weather, so rain may have fallen on the slats unseen. Rain or snow below the
+  frost threshold can close the slats during frost (device SBP-3, T16). So each exit decides
+  "drain or not" the same way:
   - rain exit → always `rain_stopped` + drain (unchanged);
   - frost exit, user_override exit (both already do this) and **device_lock exit** →
     `script.pergola_exit_to_normal`: hourly rain > 0 → `rain_stopped` + drain, else rules 5-9.
@@ -218,14 +218,28 @@ current state, `last_changed` / `last_updated` / `last_reported`, and automation
    (UNPROVEN: `7680` = io "unlimited"; 7680 = 256 × 30 s). History (H1): 7680 held since
    12-01 02:40, never cleared, no thaw yet. The threshold is not a station-temperature crossing.
    When it clears, also record the station temperature.
-3. [TODO] Frost vs rain (manual part settled: the TaHoma app moves the slats during the frost
-   lock, device T8; the technician says the frost lock blocks only the app's automatic moves and
-   the wired rain sensor, SBP-3): if it rains while the frost lock holds, record the originator, timer and
-   level (diagnostics download). Settles SBP-3 (installer claim vs [REN], UNPROVEN). Also
+3. [IN_PROGRESS] Frost vs rain (manual part settled: the TaHoma app moves the slats during the frost
+   lock, device T8). Owner result: dry frost → frost position (T15); rain or snow at 0 to −2 °C,
+   below the 4 °C threshold → slats closed (T16), against the installer's "frost outranks rain"
+   (SBP-3). Left: what the drive reports then, settled by step 3a. Also
    download diagnostics during any rain lock and any remote "user" lock: settles SBP-14 on this
    unit (forum data says `comfortLevel1` for both). History (H2): no rain since 11-27, nothing
    during the 7680 lock. Past rain and user locks cannot be read (no timer or originator
    history), so the drive vs station rain timing needs a live rain event.
+3a. [TODO] Cold rain = Somfy "snow" case (HYPOTHESIS, UNPROVEN; device SBP-3 open question).
+   Sibling Somfy controllers treat rain sensor + temperature below the threshold as *snow*, with
+   its own position (SOMF p.25, STB), separate from the dry frost case; this unit has both
+   procedures (T1). So T16 means either (a) snow protection is off and the rain lock wins, or
+   (b) snow is on with its position set to closed. Check in a session with ha-mcp (read-only):
+   - find spells with `sensor.wheatherstation_outdoor_temperature` < 4 °C and rain
+     (`sensor.wheatherstation_rain_rate` > 0, or either lock originator `rain`);
+   - read both `sensor.dach_*_priority_lock_originator` / `_timer`, the covers' tilt and
+     `input_select.pergola_automation_state` (refresh only on a forced report, device SBP-25);
+   - (a) if originator `rain` with the 900 s countdown after the rain; (b) if originator
+     `unknown` with the timer held at 7680 while the slats report closed; anything else: record
+     it, the hypothesis is wrong.
+   Settles the SBP-3 open question; feeds the owner's request to the installer (snow on,
+   snow position ≈ 90°).
 4. [TODO] Is HA blocked by the frost lock? Still unknown: app commands go at a different level
    than local API calls (technician, SBP-3). No consent given yet. With the owner's consent, the owner sends one tilt
    command from HA while the frost lock holds and records whether the slats move and what the
@@ -315,7 +329,9 @@ current state, `last_changed` / `last_updated` / `last_reported`, and automation
 Phase 0 done (device SBP-21 … SBP-23; command budget ≤ 10 per 5 min, invariant in the note).
 Phase 1: history read (other agent, section History) settled nothing; owner answers settled
 step 1 (timer 0 = no lock, T6), the lock course 7680 → 900 → 0 (SBP-13, T7) and manual app moves
-during frost (T8). Steps 2-3 wait for a live thaw / rain; step 4 for owner consent.
+during frost (T8). Step 2 waits for a live thaw; step 3 has the owner's cold-rain result (T15,
+T16), step 3a checks the snow hypothesis in HA history (session with ha-mcp); step 4 waits for
+owner consent.
 Rain window: keep 60 min (owner). Phase 2: steps 5-7 done (lock = named originator OR timer > 0;
 device_lock with 30 s debounce) and step 8 (tests) done. Phase 2 complete: deployable. Phase 3:
 step 9 done (slat facts confirmed by the owner, T9-T12); Close done except the

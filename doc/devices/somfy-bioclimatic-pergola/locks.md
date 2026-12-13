@@ -105,21 +105,27 @@ states are read: `interface.md`.
 
 ## Frost protection
 
-- **SBP-3** **Frost protection (installer configuration):**
+- **SBP-3** **Frost and snow protection (installer configuration, threshold 4 °C [INST]):**
   - When the frost threshold is crossed with the slats closed, the drives move the slats to the
-    frost position (installer: "70 %", slats at 90°).
+    frost position (installer: "70 %", slats at 90°) [INST]; on a dry night below zero they did
+    [T15].
   - It blocks only the TaHoma app's automatic moves (scenarios, sensor rules) and the wired rain
     sensor; manual commands from the app are sent at a different level and pass [INST]. On this
     unit the app moved the slats during the frost lock [T8]. A maker of pergolas on Somfy io
     drives says the opposite (frost position cannot be overruled by remote) [REN] (other
     product); this unit wins.
   - Whether a local API command (HA) passes is not known: `## Open questions`.
-  - The frost lock outranks the rain lock, so the rain sensor does not lock the roof while it
-    holds [INST].
+  - The installer says the frost lock outranks the rain lock, so the rain sensor does not lock
+    the roof while it holds [INST]. This unit does not do that: with rain or snow at 0 to −2 °C,
+    below the threshold, the slats closed [T16].
   - Seen: after the cold night of 2026-12-01 the slats reported the 90° position at 03:20 with
     no command from HA [T3].
-  - The frost and snow positions are set with the procedures `save_anti_frost_position` and
-    `save_secured_against_snow_position` [T1].
+  - Frost and snow have separate positions on this unit, set with the procedures
+    `save_anti_frost_position` and `save_secured_against_snow_position` [T1]. Trap: "frost"
+    is the dry case only. On sibling Somfy pergola controllers, snow is the rain sensor and the
+    temperature combined [SOMF p.25] and has its own snow position; priority frost > snow > wind,
+    rain position closed [STB]. Why this unit closed in T16 (snow off, or snow position closed):
+    `## Open questions`.
 
 ## Open questions
 
@@ -128,5 +134,6 @@ All tracked in `plans/pergola-device-lock.md`:
 - the level a rain lock and a user lock report on this unit (SBP-14);
 - whether HA's local API commands are blocked by the frost lock, and with which failure type
   (SBP-18);
-- frost vs rain priority (SBP-3, installer claim only);
+- why rain or snow below the frost threshold closes the slats (snow protection off, or snow
+  position closed) and which lock it reports (SBP-3, T16);
 - what set the 2026-11-29 lock (SBP-13).

@@ -13,7 +13,8 @@ What the drives do, independent of HA. Lock and slat states as delivered: `inter
 - **Locks:** a lock is active when its timer is > 0. The originator names rain or user, and
   shows `unknown` for frost and other unnamed sources (SBP-1, `locks.md`).
 - **Frost protection:** installer-configured; it moves closed slats to 90° and holds an unlimited
-  lock (SBP-2, SBP-3, `locks.md`).
+  lock (SBP-2, SBP-3, `locks.md`). Rain or snow below the frost threshold still closes the slats
+  (SBP-3).
 - **SBP-24** **Rain sensor:** wired directly to the motor, no radio link [INST] [T14]. On rain
   it closes the slats to flat (tilt 0) and the drives set a rain lock (originator `rain`, course
   SBP-13) [T7] [T12]. Nothing of this is reported until a command (a stop counts) forces a report
