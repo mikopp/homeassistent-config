@@ -11,8 +11,9 @@
   device URLs (owner's branch: redact there before it merges, the check now fails it)
 - [ ] Step 5 Close (after merge)
 - Owner to-dos: add `loxone_update_url` and `loxone_send_url` to `secrets.yaml` on the host BEFORE
-  `git pull`; `git config core.hooksPath .githooks`; enable GitHub secret scanning + push protection;
-  confirm the ebusd example file skip (`SENSITIVE_SKIP_FILES`; agents may not open that folder).
+  `git pull`; `git config core.hooksPath .githooks`; enable GitHub secret scanning + push protection.
+- D7 DECIDED: the ebusd example config is skipped by path (`SENSITIVE_SKIP_FILES`); owner confirmed
+  it holds only examples, no real data.
 
 This plan names hits by file and kind only. It must never quote a value it is meant to remove.
 

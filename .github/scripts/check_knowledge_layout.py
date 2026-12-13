@@ -254,7 +254,8 @@ SENSITIVE_ALLOW = {
 # Inline exception marker (rule: Exceptions); the why after the colon is required.
 SENSITIVE_OK_RE = re.compile(r"sensitive-ok:\s*\S")
 # Not scanned, by path: the ebusd skill's config example. Agents may not open anything under
-# .claude/skills/ebusd/ (ebusd skill: Never); the owner confirmed it holds only placeholders (D5).
+# .claude/skills/ebusd/ (ebusd skill: Never); the owner confirmed it holds only examples, no real
+# data (D5; skip confirmed by the owner).
 SENSITIVE_SKIP_FILES = {".claude/skills/ebusd/.ebusctl.conf.example"}
 # Not scanned: binary files by suffix (a NUL byte also marks a file binary).
 SENSITIVE_SKIP_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".ico", ".pdf", ".xlsx", ".zip", ".gz", ".woff", ".woff2"}
