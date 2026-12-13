@@ -1,0 +1,824 @@
+[
+  {
+    "definition": {
+      "states": [
+        {
+          "name": "core:StatusState"
+        },
+        {
+          "name": "core:PriorityLockTimerState"
+        },
+        {
+          "name": "io:PriorityLockLevelState"
+        },
+        {
+          "name": "io:PriorityLockOriginatorState"
+        },
+        {
+          "name": "core:Memorized1OrientationState"
+        },
+        {
+          "name": "core:DiscreteRSSILevelState"
+        },
+        {
+          "name": "core:RSSILevelState"
+        },
+        {
+          "name": "core:NameState"
+        },
+        {
+          "name": "core:AdditionalStatusState"
+        },
+        {
+          "name": "core:SecuredOrientationState"
+        },
+        {
+          "name": "core:SlatsOpenClosedState"
+        },
+        {
+          "name": "core:SlatsOrientationState"
+        },
+        {
+          "name": "core:SlateOrientationState"
+        },
+        {
+          "name": "core:CommandLockLevelsState"
+        }
+      ],
+      "widgetName": "BioclimaticPergola",
+      "commands": [
+        {
+          "nparams": 1,
+          "commandName": "delayedStopIdentify",
+          "paramsSig": "p1"
+        },
+        {
+          "nparams": 1,
+          "commandName": "wink",
+          "paramsSig": "p1"
+        },
+        {
+          "commandName": "unpairAllOneWayControllersAndDeleteNode",
+          "nparams": 0
+        },
+        {
+          "commandName": "openSlats",
+          "nparams": 0
+        },
+        {
+          "commandName": "closeSlats",
+          "nparams": 0
+        },
+        {
+          "nparams": 1,
+          "commandName": "executeManufacturerProcedure",
+          "paramsSig": "p1,*p2"
+        },
+        {
+          "nparams": 1,
+          "commandName": "writeManufacturerData",
+          "paramsSig": "p1"
+        },
+        {
+          "nparams": 1,
+          "commandName": "readManufacturerData",
+          "paramsSig": "p1"
+        },
+        {
+          "nparams": 1,
+          "commandName": "removeLockLevel",
+          "paramsSig": "p1"
+        },
+        {
+          "commandName": "sendIOKey",
+          "nparams": 0
+        },
+        {
+          "nparams": 1,
+          "commandName": "unpairOneWayController",
+          "paramsSig": "p1,*p2"
+        },
+        {
+          "nparams": 1,
+          "commandName": "setSecuredOrientation",
+          "paramsSig": "p1"
+        },
+        {
+          "commandName": "my",
+          "nparams": 0
+        },
+        {
+          "nparams": 1,
+          "commandName": "setOrientation",
+          "paramsSig": "p1"
+        },
+        {
+          "commandName": "identify",
+          "nparams": 0
+        },
+        {
+          "nparams": 1,
+          "commandName": "setName",
+          "paramsSig": "p1"
+        },
+        {
+          "commandName": "keepOneWayControllersAndDeleteNode",
+          "nparams": 0
+        },
+        {
+          "nparams": 1,
+          "commandName": "setMemorized1Orientation",
+          "paramsSig": "p1"
+        },
+        {
+          "commandName": "refreshMemorized1Orientation",
+          "nparams": 0
+        },
+        {
+          "nparams": 1,
+          "commandName": "addLockLevel",
+          "paramsSig": "p1,*p2"
+        },
+        {
+          "commandName": "resetLockLevels",
+          "nparams": 0
+        },
+        {
+          "commandName": "getName",
+          "nparams": 0
+        },
+        {
+          "nparams": 1,
+          "commandName": "setConfigState",
+          "paramsSig": "p1"
+        },
+        {
+          "commandName": "stop",
+          "nparams": 0
+        },
+        {
+          "commandName": "unpairAllOneWayControllers",
+          "nparams": 0
+        },
+        {
+          "commandName": "stopIdentify",
+          "nparams": 0
+        },
+        {
+          "commandName": "startIdentify",
+          "nparams": 0
+        },
+        {
+          "nparams": 1,
+          "commandName": "advancedRefresh",
+          "paramsSig": "p1,*p2"
+        },
+        {
+          "nparams": 1,
+          "commandName": "pairOneWayController",
+          "paramsSig": "p1,*p2"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "core:SupportedManufacturerProcedures"
+        },
+        {
+          "name": "core:SupportedReadableManufacturerData"
+        },
+        {
+          "name": "core:Manufacturer"
+        },
+        {
+          "name": "core:FirmwareRevision"
+        }
+      ],
+      "type": "ACTUATOR",
+      "uiClass": "Pergola"
+    },
+    "controllableName": "io:SimpleBioclimaticPergolaIOComponent",
+    "type": 1,
+    "enabled": true,
+    "synced": true,
+    "deviceURL": "io://XXXX-XXXX-XXXX/10044991",
+    "subsystemId": 0,
+    "states": [
+      {
+        "value": [],
+        "name": "core:CommandLockLevelsState",
+        "type": 11
+      },
+      {
+        "value": "available",
+        "name": "core:StatusState",
+        "type": 3
+      },
+      {
+        "value": "normal",
+        "name": "core:DiscreteRSSILevelState",
+        "type": 3
+      },
+      {
+        "value": 66,
+        "name": "core:RSSILevelState",
+        "type": 1
+      },
+      {
+        "value": "open",
+        "name": "core:SlatsOpenClosedState",
+        "type": 3
+      },
+      {
+        "value": 108,
+        "name": "core:SlatsOrientationState",
+        "type": 1
+      },
+      {
+        "value": 108,
+        "name": "core:SlateOrientationState",
+        "type": 1
+      },
+      {
+        "value": "Dach rechts",
+        "name": "core:NameState",
+        "type": 3
+      },
+      {
+        "value": 50,
+        "name": "core:Memorized1OrientationState",
+        "type": 1
+      },
+      {
+        "value": 240,
+        "name": "core:PriorityLockTimerState",
+        "type": 1
+      },
+      {
+        "value": "rain",
+        "name": "io:PriorityLockOriginatorState",
+        "type": 3
+      },
+      {
+        "value": "comfortLevel1",
+        "name": "io:PriorityLockLevelState",
+        "type": 3
+      }
+    ],
+    "attributes": [
+      {
+        "value": [
+          {
+            "params": {
+              "duration": {}
+            },
+            "procedureName": "dead_man_down"
+          },
+          {
+            "procedureName": "dead_man_impulse_down"
+          },
+          {
+            "procedureName": "dead_man_impulse_up"
+          },
+          {
+            "procedureName": "dead_man_stop"
+          },
+          {
+            "params": {
+              "duration": {}
+            },
+            "procedureName": "dead_man_up"
+          },
+          {
+            "procedureName": "delete_anti_frost_position"
+          },
+          {
+            "procedureName": "delete_my_position"
+          },
+          {
+            "procedureName": "delete_rain_protected_position"
+          },
+          {
+            "procedureName": "delete_secured_against_snow_position"
+          },
+          {
+            "procedureName": "delete_secured_position"
+          },
+          {
+            "procedureName": "double_power_cut"
+          },
+          {
+            "procedureName": "eject_from_setting_mode"
+          },
+          {
+            "procedureName": "enter_settings_mode"
+          },
+          {
+            "procedureName": "invert_rotation"
+          },
+          {
+            "procedureName": "remove_broken_local_sensors"
+          },
+          {
+            "procedureName": "reset_actuator"
+          },
+          {
+            "procedureName": "save_anti_frost_position"
+          },
+          {
+            "procedureName": "save_lower_end_limit"
+          },
+          {
+            "procedureName": "save_my_position"
+          },
+          {
+            "procedureName": "save_rain_protected_position"
+          },
+          {
+            "procedureName": "save_secured_against_snow_position"
+          },
+          {
+            "procedureName": "save_secured_position"
+          },
+          {
+            "procedureName": "save_settings"
+          },
+          {
+            "procedureName": "save_upper_end_limit"
+          },
+          {
+            "procedureName": "start_evb_auto_learning"
+          },
+          {
+            "procedureName": "stop_after_save_limit"
+          }
+        ],
+        "name": "core:SupportedManufacturerProcedures",
+        "type": 10
+      },
+      {
+        "value": [
+          "cde_nb",
+          "client_model_name",
+          "client_model_reference",
+          "current_position",
+          "customer_production_date",
+          "dbe_up",
+          "eom_name",
+          "max_acceptable_sink_current",
+          "motors_synchronizability",
+          "nb_of_double_power_cut",
+          "nb_of_eld_tcs_in_roll_at_rel",
+          "nb_of_eld_tcs_in_unroll_at_uel",
+          "nb_of_factory_mode_due_to_a_prog_7s_on_a_1w_after_a_double_power_cut",
+          "nb_of_factory_mode_due_to_an_explicit_io_frame",
+          "nb_of_factory_mode_due_to_ems_frame_raz_oem",
+          "nb_of_obstacle_in_roll",
+          "nb_of_obstacle_in_unroll",
+          "nb_of_paired_1w_sensors_out_of_order",
+          "nb_of_power_shutdown",
+          "nb_of_rel_reached_in_counting_mode",
+          "nb_of_uel_reached_in_counting_mode",
+          "obstacle_ELD_level",
+          "of_nb",
+          "paired_1w_controllers",
+          "paired_1w_sensors",
+          "production_date",
+          "profil_id",
+          "roll_end_limit_state",
+          "rotation_direction",
+          "sensor_based_automatism_configuration",
+          "setting_state",
+          "status_of_intermediate_position",
+          "total_nb_of_resets",
+          "tube_rotation_in_pulses_nb",
+          "unroll_end_limit_state"
+        ],
+        "name": "core:SupportedReadableManufacturerData",
+        "type": 10
+      },
+      {
+        "value": "Somfy",
+        "name": "core:Manufacturer",
+        "type": 3
+      },
+      {
+        "value": "5145655A11",
+        "name": "core:FirmwareRevision",
+        "type": 3
+      }
+    ],
+    "available": true,
+    "label": "Dach rechts"
+  },
+  {
+    "definition": {
+      "states": [
+        {
+          "name": "core:StatusState"
+        },
+        {
+          "name": "core:PriorityLockTimerState"
+        },
+        {
+          "name": "io:PriorityLockLevelState"
+        },
+        {
+          "name": "io:PriorityLockOriginatorState"
+        },
+        {
+          "name": "core:Memorized1OrientationState"
+        },
+        {
+          "name": "core:DiscreteRSSILevelState"
+        },
+        {
+          "name": "core:RSSILevelState"
+        },
+        {
+          "name": "core:NameState"
+        },
+        {
+          "name": "core:AdditionalStatusState"
+        },
+        {
+          "name": "core:SecuredOrientationState"
+        },
+        {
+          "name": "core:SlatsOpenClosedState"
+        },
+        {
+          "name": "core:SlatsOrientationState"
+        },
+        {
+          "name": "core:SlateOrientationState"
+        },
+        {
+          "name": "core:CommandLockLevelsState"
+        }
+      ],
+      "widgetName": "BioclimaticPergola",
+      "commands": [
+        {
+          "nparams": 1,
+          "commandName": "delayedStopIdentify",
+          "paramsSig": "p1"
+        },
+        {
+          "nparams": 1,
+          "commandName": "wink",
+          "paramsSig": "p1"
+        },
+        {
+          "commandName": "unpairAllOneWayControllersAndDeleteNode",
+          "nparams": 0
+        },
+        {
+          "commandName": "openSlats",
+          "nparams": 0
+        },
+        {
+          "commandName": "closeSlats",
+          "nparams": 0
+        },
+        {
+          "nparams": 1,
+          "commandName": "executeManufacturerProcedure",
+          "paramsSig": "p1,*p2"
+        },
+        {
+          "nparams": 1,
+          "commandName": "writeManufacturerData",
+          "paramsSig": "p1"
+        },
+        {
+          "nparams": 1,
+          "commandName": "readManufacturerData",
+          "paramsSig": "p1"
+        },
+        {
+          "nparams": 1,
+          "commandName": "removeLockLevel",
+          "paramsSig": "p1"
+        },
+        {
+          "commandName": "sendIOKey",
+          "nparams": 0
+        },
+        {
+          "nparams": 1,
+          "commandName": "unpairOneWayController",
+          "paramsSig": "p1,*p2"
+        },
+        {
+          "nparams": 1,
+          "commandName": "setSecuredOrientation",
+          "paramsSig": "p1"
+        },
+        {
+          "commandName": "my",
+          "nparams": 0
+        },
+        {
+          "nparams": 1,
+          "commandName": "setOrientation",
+          "paramsSig": "p1"
+        },
+        {
+          "commandName": "identify",
+          "nparams": 0
+        },
+        {
+          "nparams": 1,
+          "commandName": "setName",
+          "paramsSig": "p1"
+        },
+        {
+          "commandName": "keepOneWayControllersAndDeleteNode",
+          "nparams": 0
+        },
+        {
+          "nparams": 1,
+          "commandName": "setMemorized1Orientation",
+          "paramsSig": "p1"
+        },
+        {
+          "commandName": "refreshMemorized1Orientation",
+          "nparams": 0
+        },
+        {
+          "nparams": 1,
+          "commandName": "addLockLevel",
+          "paramsSig": "p1,*p2"
+        },
+        {
+          "commandName": "resetLockLevels",
+          "nparams": 0
+        },
+        {
+          "commandName": "getName",
+          "nparams": 0
+        },
+        {
+          "nparams": 1,
+          "commandName": "setConfigState",
+          "paramsSig": "p1"
+        },
+        {
+          "commandName": "stop",
+          "nparams": 0
+        },
+        {
+          "commandName": "unpairAllOneWayControllers",
+          "nparams": 0
+        },
+        {
+          "commandName": "stopIdentify",
+          "nparams": 0
+        },
+        {
+          "commandName": "startIdentify",
+          "nparams": 0
+        },
+        {
+          "nparams": 1,
+          "commandName": "advancedRefresh",
+          "paramsSig": "p1,*p2"
+        },
+        {
+          "nparams": 1,
+          "commandName": "pairOneWayController",
+          "paramsSig": "p1,*p2"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "core:SupportedManufacturerProcedures"
+        },
+        {
+          "name": "core:SupportedReadableManufacturerData"
+        },
+        {
+          "name": "core:Manufacturer"
+        },
+        {
+          "name": "core:FirmwareRevision"
+        }
+      ],
+      "type": "ACTUATOR",
+      "uiClass": "Pergola"
+    },
+    "controllableName": "io:SimpleBioclimaticPergolaIOComponent",
+    "type": 1,
+    "enabled": true,
+    "synced": true,
+    "deviceURL": "io://XXXX-XXXX-XXXX/7064385",
+    "subsystemId": 0,
+    "states": [
+      {
+        "value": [],
+        "name": "core:CommandLockLevelsState",
+        "type": 11
+      },
+      {
+        "value": "available",
+        "name": "core:StatusState",
+        "type": 3
+      },
+      {
+        "value": "normal",
+        "name": "core:DiscreteRSSILevelState",
+        "type": 3
+      },
+      {
+        "value": 66,
+        "name": "core:RSSILevelState",
+        "type": 1
+      },
+      {
+        "value": "open",
+        "name": "core:SlatsOpenClosedState",
+        "type": 3
+      },
+      {
+        "value": 25,
+        "name": "core:SlatsOrientationState",
+        "type": 1
+      },
+      {
+        "value": 25,
+        "name": "core:SlateOrientationState",
+        "type": 1
+      },
+      {
+        "value": "Dach links",
+        "name": "core:NameState",
+        "type": 3
+      },
+      {
+        "value": 50,
+        "name": "core:Memorized1OrientationState",
+        "type": 1
+      },
+      {
+        "value": 240,
+        "name": "core:PriorityLockTimerState",
+        "type": 1
+      },
+      {
+        "value": "rain",
+        "name": "io:PriorityLockOriginatorState",
+        "type": 3
+      },
+      {
+        "value": "comfortLevel1",
+        "name": "io:PriorityLockLevelState",
+        "type": 3
+      }
+    ],
+    "attributes": [
+      {
+        "value": [
+          {
+            "params": {
+              "duration": {}
+            },
+            "procedureName": "dead_man_down"
+          },
+          {
+            "procedureName": "dead_man_impulse_down"
+          },
+          {
+            "procedureName": "dead_man_impulse_up"
+          },
+          {
+            "procedureName": "dead_man_stop"
+          },
+          {
+            "params": {
+              "duration": {}
+            },
+            "procedureName": "dead_man_up"
+          },
+          {
+            "procedureName": "delete_anti_frost_position"
+          },
+          {
+            "procedureName": "delete_my_position"
+          },
+          {
+            "procedureName": "delete_rain_protected_position"
+          },
+          {
+            "procedureName": "delete_secured_against_snow_position"
+          },
+          {
+            "procedureName": "delete_secured_position"
+          },
+          {
+            "procedureName": "double_power_cut"
+          },
+          {
+            "procedureName": "eject_from_setting_mode"
+          },
+          {
+            "procedureName": "enter_settings_mode"
+          },
+          {
+            "procedureName": "invert_rotation"
+          },
+          {
+            "procedureName": "remove_broken_local_sensors"
+          },
+          {
+            "procedureName": "reset_actuator"
+          },
+          {
+            "procedureName": "save_anti_frost_position"
+          },
+          {
+            "procedureName": "save_lower_end_limit"
+          },
+          {
+            "procedureName": "save_my_position"
+          },
+          {
+            "procedureName": "save_rain_protected_position"
+          },
+          {
+            "procedureName": "save_secured_against_snow_position"
+          },
+          {
+            "procedureName": "save_secured_position"
+          },
+          {
+            "procedureName": "save_settings"
+          },
+          {
+            "procedureName": "save_upper_end_limit"
+          },
+          {
+            "procedureName": "start_evb_auto_learning"
+          },
+          {
+            "procedureName": "stop_after_save_limit"
+          }
+        ],
+        "name": "core:SupportedManufacturerProcedures",
+        "type": 10
+      },
+      {
+        "value": [
+          "cde_nb",
+          "client_model_name",
+          "client_model_reference",
+          "current_position",
+          "customer_production_date",
+          "dbe_up",
+          "eom_name",
+          "max_acceptable_sink_current",
+          "motors_synchronizability",
+          "nb_of_double_power_cut",
+          "nb_of_eld_tcs_in_roll_at_rel",
+          "nb_of_eld_tcs_in_unroll_at_uel",
+          "nb_of_factory_mode_due_to_a_prog_7s_on_a_1w_after_a_double_power_cut",
+          "nb_of_factory_mode_due_to_an_explicit_io_frame",
+          "nb_of_factory_mode_due_to_ems_frame_raz_oem",
+          "nb_of_obstacle_in_roll",
+          "nb_of_obstacle_in_unroll",
+          "nb_of_paired_1w_sensors_out_of_order",
+          "nb_of_power_shutdown",
+          "nb_of_rel_reached_in_counting_mode",
+          "nb_of_uel_reached_in_counting_mode",
+          "obstacle_ELD_level",
+          "of_nb",
+          "paired_1w_controllers",
+          "paired_1w_sensors",
+          "production_date",
+          "profil_id",
+          "roll_end_limit_state",
+          "rotation_direction",
+          "sensor_based_automatism_configuration",
+          "setting_state",
+          "status_of_intermediate_position",
+          "total_nb_of_resets",
+          "tube_rotation_in_pulses_nb",
+          "unroll_end_limit_state"
+        ],
+        "name": "core:SupportedReadableManufacturerData",
+        "type": 10
+      },
+      {
+        "value": "Somfy",
+        "name": "core:Manufacturer",
+        "type": 3
+      },
+      {
+        "value": "5145655A11",
+        "name": "core:FirmwareRevision",
+        "type": 3
+      }
+    ],
+    "available": true,
+    "label": "Dach links"
+  }
+]
