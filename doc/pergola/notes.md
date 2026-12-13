@@ -37,9 +37,16 @@ This note holds what you must not break.
   angle → tilt and sends `cover.set_cover_tilt_position` (always both covers). Never inline the
   formula; `sensor.pergola_tilt_position` only mirrors it (`PG-4.6`).
 - **Gateway command budget (owner rule).** The package sends at most 10 cover commands (one per
-  drive) in any 5-minute window; today's peak is 6, counted in `plans/pergola-device-lock.md`. A
-  change that adds a command path counts the peak again. The gateway rejects executions beyond
-  about 10 at once (device SBP-21).
+  drive) in any 5-minute window. A change that adds a command path counts the peak again. The
+  gateway rejects executions beyond about 10 at once (device SBP-21). Worst tick per state
+  (counted from the YAML, 2026-12-01):
+  - locked states (frost, device_lock, rain, user_override): 2 watchdog stops (every tick while
+    a lock is held) + 2 responder stops (only when the originator changes) + 2 on the exit
+    tick = **6**;
+  - cooling / heating 4-6; rain_stopped 2-4; no_sun_behind_house / not_enough_sun / sun_down 4-6;
+  - every gateway dropout adds 2 responder stops in any state (originator `unavailable` →
+    `unknown`). Seen in frost: 2 per tick (24/h), worst hour about 32 (OBSERVED, core log
+    2026-11).
 - Master switch only stops cover movement, never gate a sensor on it (`PG-6.3`); watchdogs stay
   suppressed in the moving states (`PG-2.4`); the deadband compares tilt units (`PG-5.1`).
 
@@ -53,6 +60,10 @@ This note holds what you must not break.
   missing" (CONFIRMED, core 2026.11.1 `helpers/service.py`), so no command reaches the gateway
   then; templates must still not read `unavailable` as a value (e.g. "unlocked").
 - Weather station prefix is spelled `sensor.wheatherstation_` (sic).
+- Past lock values cannot be read from statistics: the lock timers / originators and the state
+  `input_select` have no `state_class`, and ha-mcp reads only statistics (CONFIRMED,
+  2026-12-13). Originator changes survive only in the two lock responders' traces (last 5 runs,
+  with from / to state). The weather-station sensors do have statistics (5-min rows for about 10 days).
 
 ## Entity map
 Full map: `doc/pergola/design.md#PG-7`. Automation entity IDs (looked up live; neither `id:` nor

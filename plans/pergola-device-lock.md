@@ -70,18 +70,9 @@ Goal:
       drive can lose its connection permanently: **no source found**. The gateway ↔ drive link
       has no frame counter (2W), and the known permanent dropouts are a gateway firmware fault
       not tied to command volume (device SBP-22, UNPROVEN). Kept as a precaution anyway.
-  - Count today (one command = one drive; a call to both drives is one execution, SBP-21),
-    worst 5-min tick per state, from `packages/pergola.yaml`:
-
-    | State | Watchdog stops | Responder stops | Cover response / drain | Peak |
-    |---|---|---|---|---|
-    | frost, rain, user_override (locked) | 2 (every tick while a lock is held) | 2 (only when the forced report changes the originator) | 2 on the exit tick (move after exit), else 0 | **6** (≤ 5 executions) |
-    | cooling, heating | 0 (suppressed) | 0-2 (rain starting) | ≤ 2 moves × 2 (state change + /5) | 4-6 |
-    | rain_stopped (drain) | 0 (suppressed) | 0-2 | 2 per drain step | 2-4 |
-    | no_sun_behind_house, not_enough_sun, sun_down | 2 when nothing updated | 0-2 | ≤ 2 (90°; no_sun_behind_house sends it every tick, idempotent) | 4-6 |
-
-    Observation, out of scope (UNPROVEN): in no_sun_behind_house the 90° re-send changes no
-    state, so the watchdog also fires on the same tick: a steady 4 commands per tick there.
+  - Count per state and the dropout extra: `doc/pergola/notes.md` invariant "Gateway command
+    budget" (peak 6). Observation, out of scope (UNPROVEN): in no_sun_behind_house the 90°
+    re-send changes no state, so the watchdog also fires on the same tick (4 per tick).
   - **Budget (owner approved 2026-12-01):**
     - at most **10 commands from this package in any 5-min window** (owner); today's peak is 6
       and this plan must not raise it. Now an invariant in `doc/pergola/notes.md`;
@@ -104,12 +95,7 @@ Goal:
     Exception seen in history (H3): after every gateway dropout the originator goes
     `unavailable` → `unknown`, which fires both responders. That is 2 real stops per dropout, in
     every state, frost and device_lock included.
-  - **Observed baseline (History H3)** in frost, 2026-11-28 … 12-01, master switch off:
-    - steady 2 commands per tick (24/h): both watchdogs fire on every tick;
-    - plus 2 responder stops per dropout recovery;
-    - worst hour seen: about 32 (11-27 10:00-11:00, 4 dropouts); worst 5-min window: up to 6
-      (two dropouts 10:39 and 10:42, UNPROVEN because recovery times are not logged);
-    - 0 moves.
+  - **Observed baseline (History H3):** in the note (24/h in frost, worst hour about 32).
     The implementation must not raise these numbers.
 
 ## History (read 2026-12-01, ha-mcp read-only)
@@ -165,7 +151,7 @@ current state, `last_changed` / `last_updated` / `last_reported`, and automation
   |---|---|---|
   | 11-14 → 11-26 | 8, all on 11-15 14:14-16:16. The covers were unavailable at almost every /5 tick 14:30-16:10, so about 2 h. It ended in a "Session is closed" burst at 16:19 | connection timeout |
   | 11-27 06:33 → 11-30 05:16 | 73 (23 / 25 / 21 / 4 per day) | 72 × mDNS lookup failed, 1 × timeout (the last) |
-  | 11-30 05:16 → 12-01 22:10 | 0; one blip at 12-01 20:32:28 with no connect error = the reload for the IP switch (entry now `192.168.1.98:8443`) | none |
+  | 11-30 05:16 → 12-01 22:10 | 0; one blip at 12-01 20:32:28 with no connect error = the reload for the IP switch (entry now the gateway's IP) | none |
 
   - Recovery is not logged: the coordinator logs only the first failure. Bound: through frost
     the watchdog never hit an `unavailable` cover on a tick, so each dropout from 11-27 on
@@ -221,9 +207,8 @@ current state, `last_changed` / `last_updated` / `last_reported`, and automation
 3. [IN_PROGRESS] Frost vs rain (manual part settled: the TaHoma app moves the slats during the frost
    lock, device T8). Owner result: dry frost → frost position (T15); rain or snow at 0 to −2 °C,
    below the 4 °C threshold → slats closed (T16), against the installer's "frost outranks rain"
-   (SBP-3). Left: what the drive reports then, settled by step 3a. Also
-   download diagnostics during any rain lock and any remote "user" lock: settles SBP-14 on this
-   unit (forum data says `comfortLevel1` for both). History (H2): no rain since 11-27, nothing
+   (SBP-3). Left: what the drive reports then, settled by step 3a. Rain lock level read: `comfortLevel1` (T18); a remote "user" lock
+   still to download (SBP-14). History (H2): no rain since 11-27, nothing
    during the 7680 lock. Past rain and user locks cannot be read (no timer or originator
    history), so the drive vs station rain timing needs a live rain event.
 3a. [TODO] Cold rain = Somfy "snow" case (HYPOTHESIS, UNPROVEN; device SBP-3 open question).
@@ -240,6 +225,23 @@ current state, `last_changed` / `last_updated` / `last_reported`, and automation
      it, the hypothesis is wrong.
    Settles the SBP-3 open question; feeds the owner's request to the installer (snow on,
    snow position ≈ 90°).
+   **Checked 2026-12-13, recorded as device T17 (SBP-3, SBP-24):** above 0 °C cold rain gives a
+   plain `rain` lock, and there is no frost lock or frost move at station 1.1-3.7 °C. Still open:
+   (a) vs (b) needs rain or snow while the timer holds 7680 (frost lock, so far only below
+   0 °C). How to read it: lock values have no statistics, and ha-mcp reads only statistics. The
+   originator changes are in the two lock responders' traces (last 5 runs, from / to state).
+   HYPOTHESIS (not checked): two lock *ends* (12-12 20:46:41, 22:28:37) came between ticks with no
+   HA command. Is the lock end pushed, against SBP-25?
+3b. [TODO] Snow position = frost position (owner's goal). Nothing the gateway reports shows the
+   frost / snow settings, and the local API cannot switch snow on and has no read-back (device
+   SBP-29, SBP-3). Planned route: the installer / technician in Set&Go io, both drives:
+   1. read out frost and snow on/off, positions and threshold. This settles 3a (a) vs (b)
+      directly and fills the SBP-3 open question;
+   2. switch snow on, set the snow position to the frost position on Set&Go's scale (% closed,
+      SBP-3 trap), leave frost unchanged; check the threshold against T17.
+   Not via the local API (no on/off, no read-back, destructive procedures next to it, SBP-29).
+   Effect on HA, expected (UNPROVEN until seen): a snow lock may show as `unknown` + 7680 →
+   device_lock instead of rain; exit without drain if the gauge saw no rain (PG-9 gap).
 4. [TODO] Is HA blocked by the frost lock? Still unknown: app commands go at a different level
    than local API calls (technician, SBP-3). No consent given yet. With the owner's consent, the owner sends one tilt
    command from HA while the frost lock holds and records whether the slats move and what the
@@ -297,7 +299,7 @@ current state, `last_changed` / `last_updated` / `last_reported`, and automation
    keeps the helper baselines. Skipped: the dropout row (fails the gate until the IP switch is
    judged, see below). Owner confirmed (T9-T12): SBP-27, SBP-28, SBP-10
    scale, slat 22 × 3 cm with 20 cm axis spacing, SBP-24 (rain sensor wired to the motor closes to tilt
-   0; seen only after a forced report, position stale until the 900 s countdown, SBP-26; T14). Faster than the station: T13 (heated
+   0; seen only after a forced report, position stale until the lock has ended and a report is forced, SBP-26; T14, T19). Faster than the station: T13 (heated
    capacitive plate vs volume gauge).
    Dropout follow-up (HYPOTHESIS):
      On 2026-12-01 the owner pointed the Overkiz
@@ -340,6 +342,13 @@ tilt test with consent); then delete this plan.
 Each step needs explicit approval (root CLAUDE rules 2-5).
 2026-12-01: Overkiz integration switched from mDNS to IP (owner); judge only on dropouts after
 20:32 (History H3).
+2026-12-13: step 3a checked against traces and weather: three cold-rain locks at 1.1-3.6 °C were
+all originator `rain` and lifted by themselves. (a) vs (b) is still open, because the drive was
+not in its frost lock (timer 0 at 1-2 °C); it needs rain while the timer holds 7680. The 7680
+frost lock is gone (timer 0 on 12-13); when it cleared is not readable. Step 2: watch for the next
+one. Recorded as device T17 (SBP-3, SBP-24). setup dump (12-03) recorded as T18 / SBP-29;
+new step 3b: snow = frost position via the technician in Set&Go. Also: the device_lock code is not deployed live
+(no `sensor.pergola_lock`, no `device_lock` option).
 
 ## Knowledge homes touched
 `doc/devices/somfy-bioclimatic-pergola/` (facts, T rows), `doc/pergola/design.md` (state

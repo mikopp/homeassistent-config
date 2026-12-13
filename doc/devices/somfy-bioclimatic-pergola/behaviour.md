@@ -18,10 +18,11 @@ What the drives do, independent of HA. Lock and slat states as delivered: `inter
 - **SBP-24** **Rain sensor:** wired directly to the motor, no radio link [INST] [T14]. On rain
   it closes the slats to flat (tilt 0) and the drives set a rain lock (originator `rain`, course
   SBP-13) [T7] [T12]. Nothing of this is reported until a command (a stop counts) forces a report
-  (SBP-25) [T14]; that report shows the lock but the old slat position, which updates only once
-  the lock enters its 900 s countdown (SBP-26) [T12]. It is a heated capacitive plate that reacts on the
+  (SBP-25) [T14]; that report shows the lock but not the closed slats: the position is trustworthy only after
+  the lock has ended and a later command forced a report (SBP-26) [T19]. It is a heated capacitive plate that reacts on the
   first drop, so it locks before a volume-based rain gauge (which needs a minimum amount of rain
-  to register) reports anything [T13].
+  to register) reports anything, or for light rain while the gauge reports none at all [T13] [T17].
+  When the lock lifts, the slats stay closed: the drive does not reopen them [T17].
 - **SBP-27** **Slat travel:** one direction only, flat 0° (closed) → vertical 90° → 122° (32°
   past vertical, the back face then points the other way); 122°–180° is unreachable [T9].
 

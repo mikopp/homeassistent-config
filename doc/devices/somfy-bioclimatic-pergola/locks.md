@@ -35,6 +35,8 @@ states are read: `interface.md`.
   |---|---|---|---|---|
   | `unknown` (frost lock) | 7680 held | `comfortLevel1` | this unit, both drives | [T1] [T5] |
   | `unknown` | 870, counting | `comfortLevel1` | this unit, both drives | [T4] |
+  | `rain` | 240, counting | `comfortLevel1` | this unit, both drives | [T18] |
+  | `rain` | 840, counting | `comfortLevel1` | this unit, both drives | [T20] |
   | `rain` | 420 | `comfortLevel1` | Velux io skylight with rain sensor | [F109] |
   | `user` | 7680 | `comfortLevel1` | Somfy Sunilus io screen | [F259] |
   | `user` | 7650 | `comfortLevel1` | io roller shutter | [F564] |
@@ -44,7 +46,7 @@ states are read: `interface.md`.
 
   - `comfortLevel1` appears for rain, user, wind and frost locks alike, so the originator, not
     the level, tells rain from user from wind [F109] [F259] [F564] [F319].
-  - Rain and user locks on *this* unit have not been read yet: `## Open questions`.
+  - A user lock on *this* unit has not been read yet: `## Open questions`.
   - In the one wind log, the level changed as the timer ran down. That would make the level
     track the phase of the lock rather than its source. One log only, UNPROVEN [F504].
 
@@ -118,10 +120,20 @@ states are read: `interface.md`.
   - The installer says the frost lock outranks the rain lock, so the rain sensor does not lock
     the roof while it holds [INST]. This unit does not do that: with rain or snow at 0 to −2 °C,
     below the threshold, the slats closed [T16].
+  - Trap: the 4 °C is not the station's air temperature. At station 1.1–3.7 °C the drives set
+    no frost lock (timer 0) and did not move closed slats to the frost position; rain there
+    gave a plain rain lock (originator `rain`, lifted by itself) [T17]. Frost locks and the
+    frost position have been seen only below 0 °C [T15] [T16].
   - Seen: after the cold night of 2026-12-01 the slats reported the 90° position at 03:20 with
     no command from HA [T3].
-  - Frost and snow have separate positions on this unit, set with the procedures
-    `save_anti_frost_position` and `save_secured_against_snow_position` [T1]. Trap: "frost"
+  - Frost and snow have separate positions on this unit, saved with separate procedures
+    (SBP-29, `interface.md`) [T1] [T18]. Nothing the gateway reports shows what is configured:
+    on/off per function, positions and threshold are set and read in Somfy Set&Go io
+    (installer app) [LVC]. On the sibling Louver Control, frost uses the controller box's own
+    temperature sensor and snow combines it with the rain sensor; threshold 0–8 °C (default
+    5 °C); positions in % *closed* (default frost position "90 % closed", about 10° open) [LVC].
+    Trap: the installer's "70 %" for 90° slats may be on that scale; give values to the
+    technician on their scale. Trap: "frost"
     is the dry case only. On sibling Somfy pergola controllers, snow is the rain sensor and the
     temperature combined [SOMF p.25] and has its own snow position; priority frost > snow > wind,
     rain position closed [STB]. Why this unit closed in T16 (snow off, or snow position closed):
@@ -131,9 +143,12 @@ states are read: `interface.md`.
 
 All tracked in `plans/pergola-device-lock.md`:
 - the frost lock clears by itself (timer 7680 → 900 → 0, SBP-13);
-- the level a rain lock and a user lock report on this unit (SBP-14);
+- the level a user lock reports on this unit (SBP-14);
 - whether HA's local API commands are blocked by the frost lock, and with which failure type
   (SBP-18);
-- why rain or snow below the frost threshold closes the slats (snow protection off, or snow
-  position closed) and which lock it reports (SBP-3, T16);
-- what set the 2026-11-29 lock (SBP-13).
+- why rain or snow during the frost lock (below 0 °C) closes the slats (snow protection off, or
+  snow position closed) and which lock it reports (SBP-3, T16); above 0 °C it is a plain rain
+  lock [T17];
+- what set the 2026-11-29 lock (SBP-13);
+- the configured frost / snow on/off, positions and threshold (Set&Go readout by the
+  installer, SBP-3).

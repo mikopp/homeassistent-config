@@ -7,7 +7,8 @@ How the drives are reached and what they answer. What a drive does with a state 
 
 - **io-homecontrol → Somfy TaHoma gateway (local API, port 8443, events fetched by polling) →
   Home Assistant Overkiz integration** [T1] [OVK]. Source checks were made at core 2026.11.1
-  (pyoverkiz 2.3.2); the live system runs 2026.11.3 [T5].
+  (pyoverkiz 2.3.2); the live system ran 2026.11.3 [T5], 2026.12.2 on 2026-12-13 with gateway
+  firmware `2026.5.3-7` [T20].
   - **SBP-4** **The gateway's local API delivers the full lock state for both drives; HA exposes
     only part of it.**
     - `GET …/enduserAPI/setup/devices` and the integration's diagnostics download carry
@@ -56,20 +57,41 @@ How the drives are reached and what they answer. What a drive does with a state 
     failures appear in the core log as a failed coordinator update; the two events do not
     [OVK].
 
+  - **SBP-29** **Frost, snow, rain, secured and "my" positions are saved by manufacturer
+    procedures, not by commands.**
+    - `executeManufacturerProcedure(p1, *p2)` with p1 = `save_anti_frost_position`,
+      `save_secured_against_snow_position`, `save_rain_protected_position`,
+      `save_secured_position`, `save_my_position` or the matching `delete_*`. None of them takes
+      a parameter; only `dead_man_up` / `dead_man_down` take a `duration` [T18].
+    - A save stores the drive's current position, not a value: shown for `save_my_position`
+      (gateway writes `current_position`) [IOWN]; the same for frost / snow is [ASSUMED]. The
+      gateway's own setup flow for the sibling Pergola Box io (`5145655A05`) moves the slats
+      first and then saves the frost or snow position, then the temperature threshold [IOWN].
+    - No procedure or command switches frost or snow protection on or off or sets the
+      threshold, and no state or readable manufacturer data reports the saved positions or the
+      threshold. `sensor_based_automatism_configuration` is readable, but its decode is unknown
+      [T18].
+    - The same list holds procedures that break the drive's setup: `reset_actuator`,
+      `invert_rotation`, `save_lower_end_limit` / `save_upper_end_limit`, `double_power_cut`,
+      `enter_settings_mode` / `save_settings` [T18]. HA cannot send any of them (SBP-20); only
+      the local API can.
+
 ## Registers
 
 | ID | Register / path | Decode (type, scale, unit) | Values / range | Access | Evidence |
 |---|---|---|---|---|---|
 | SBP-6 | `io:PriorityLockOriginatorState` | string enum | `rain`, `user`, `wind`, `temperature`, `timer`, `localUser`, `externalGateway`, `myself`, `SAAC`, `SFC`, `LSC`, `UPS`, `security` [PYO]; raw `unknown` (not in that list) for unnamed sources; omitted when unlocked [F564] | r | [PYO] [T1] |
 | SBP-7 | `core:PriorityLockTimerState` | int, s | 0 = no lock [T6]; `7680` held while a lock's cause lasts (SBP-12), then a 900 s countdown to 0 (SBP-13) | r | [T1] [T2] [T4] [T6] [T7] |
-| SBP-8 | `io:PriorityLockLevelState` | string enum | `humanProtection`, `environmentProtection`, `userLevel1`, `userLevel2`, `comfortLevel1` … `comfortLevel4`; order and meaning SBP-11; `comfortLevel1` during every lock read on this unit so far | r, no HA entity | [PYO] [KLF] [T1] [T4] |
+| SBP-8 | `io:PriorityLockLevelState` | string enum | `humanProtection`, `environmentProtection`, `userLevel1`, `userLevel2`, `comfortLevel1` … `comfortLevel4`; order and meaning SBP-11; `comfortLevel1` during every lock read on this unit so far (frost, rain) | r, no HA entity | [PYO] [KLF] [T1] [T4] [T18] |
 | SBP-9 | `core:CommandLockLevelsState` | list | gateway-side locks set via `addLockLevel` (SBP-16); `[]` during the drive's own locks | r, no HA entity | [PYO] [T1] [T4] [T5] |
-| SBP-10 | `core:SlatsOrientationState` | int, % | HA tilt = 100 − value (26 ↔ tilt 74 = slats 90°) [T1]; tilt 0 = slats flat (closed), 100 = 122° stop (SBP-27) [T11] | r | [T1] [T5] [T11] |
+| SBP-10 | `core:SlatsOrientationState` | int, % | HA tilt = 100 − value (26 ↔ tilt 74 = slats 90°) [T1]; tilt 0 = slats flat (closed), 100 = 122° stop (SBP-27) [T11]; values outside 0–100 occur during locks (108 [T18]), see SBP-26 | r | [T1] [T5] [T11] [T18] |
 
-- **SBP-26** **The slat position reported while locked is unreliable:** the drive's own
-  protection moves the slats (both drives reported a new tilt during the frost lock with no
-  command sent [T3]); after a rain sensor close the report keeps the old position until the lock
-  enters its 900 s countdown [T12].
+- **SBP-26** **The slat position reported while locked is unreliable; trust it only after the
+  lock has ended (timer 0) and a later command (a stop counts) forced a report** [T19].
+  - Through the whole lock, the 900 s countdown included, the report often keeps the position
+    from before the lock while the drive's protection has moved the slats [T19] [T20], or shows
+    a value outside 0–100 [T18] [T19].
+  - The drive's own protection moves the slats with no command sent (frost lock) [T3].
 
 ## Unusable on this unit
 

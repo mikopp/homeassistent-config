@@ -119,7 +119,8 @@ Rests on: (device SBP-24), (device SBP-25), (device SBP-26).
     "unlocked".
   - `rain` comes from the drives' own rain sensor.
   - Rests on: (device SBP-1), (device SBP-13), (device SBP-24).
-  - The slat position reported during a rain lock is stale until the countdown (device SBP-26).
+  - The slat position reported during a rain lock is stale until the lock has ended and a
+    later report was forced (device SBP-26).
 - Every lock ends with a 900 s countdown, then unlocked (device SBP-13). The drives do not push
   lock changes; HA learns them only when a command forces a state report (device SBP-25). Two
   mechanisms:
