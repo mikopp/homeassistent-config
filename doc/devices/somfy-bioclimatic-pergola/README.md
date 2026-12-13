@@ -8,7 +8,7 @@ Only the unit, independent of HA. Format and evidence tags: `.claude/rules/devic
 |---|---|
 | Prefix | SBP |
 | Maker, model | Somfy io-homecontrol pergola slat drive, controllable `io:SimpleBioclimaticPergolaIOComponent`, widget `BioclimaticPergola` [T1] |
-| Units | two drives: "Dach rechts" io node `10044991`, "Dach links" io node `7064385`; both report the same lock values [T4] [T5] |
+| Units | two drives: "Dach rechts" and "Dach links"; both report the same lock values [T4] [T5] |
 | Firmware / controller | `5145655A11` on both drives [T4] |
 | Interface | io-homecontrol via the Somfy TaHoma gateway, local API; `interface.md` [T1] |
 | Installed | terrace roof; frost protection configured in the drives by the installer (Nov 2026) [INST] |

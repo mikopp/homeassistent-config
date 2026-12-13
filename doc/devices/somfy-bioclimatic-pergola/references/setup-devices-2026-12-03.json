@@ -200,7 +200,7 @@
     "type": 1,
     "enabled": true,
     "synced": true,
-    "deviceURL": "io://XXXX-XXXX-XXXX/10044991",
+    "deviceURL": "io://XXXX-XXXX-XXXX/<io-node>",
     "subsystemId": 0,
     "states": [
       {
@@ -611,7 +611,7 @@
     "type": 1,
     "enabled": true,
     "synced": true,
-    "deviceURL": "io://XXXX-XXXX-XXXX/7064385",
+    "deviceURL": "io://XXXX-XXXX-XXXX/<io-node>",
     "subsystemId": 0,
     "states": [
       {
