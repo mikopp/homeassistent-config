@@ -601,3 +601,16 @@ facts are in the skill and `tests/ha/conftest.py`; this keeps the measurements b
   `test_history_stats_read_back_from_recorder` (reload forces the read). Mutation checks and 20x stability runs of the
   structural guards were done; the results are not kept.
 - Dropped alternative: a separate script for targeted runs (would duplicate the venv/mosquitto setup).
+
+## Dependabot HA bump (PRs #211, #212, #214)
+- Dependabot proposed no HA bump after 2026.11.1. The group PR #166 had moved `sqlparse`/`aiohasupervisor` to the
+  newest PyPI versions instead of HA's manifest pins and blocked the group; the docker job got a 400 every week.
+- #211 stopped hand-pinning the integration requirements (derived from HA's manifests by a script), so a bump moves only
+  the image tag and pytest-homeassistant. Hypothesis then: the open #166 caused the 400.
+- First run after #211: pip half accepted (204), docker half 400 with no PR open. The same 400 had appeared on
+  2026-11-03 and 2026-11-10 for an ungrouped update, which disproved the #166 hypothesis. Every failing update was the
+  only one under `.github/` that ever had something to change.
+- #212 moved the pins to `ci/versions/` and relaxed the guard to YYYY.M (owner's decision). Dependabot opened group PR
+  #213 a minute after the merge. Its E2E failed on 2026.12 changes (lovelace top-level `mode` removed, workday options
+  in sections, pymetno 0.14 no longer logging the failed access), fixed in #214 together with the bump; #213 closed.
+- The python docker job's failure in the same run was GitHub failing to pull its own updater image (404), transient.
