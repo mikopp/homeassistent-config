@@ -10,6 +10,8 @@
 7. User will deploy via `git pull` on the HA host, NEVER do that yourself
 8. ALL files use LF (Linux) line endings — never CRLF. Before committing run `git ls-files --eol`
    (nothing may show `w/crlf` or `i/crlf`). Enforced by `.gitattributes` (`eol=lf`) and `.editorconfig`.
+9. Public repo: no IP, host, serial, token or coordinates in any file, commit message or PR body;
+   roles, placeholders, `!secret` (`.claude/rules/no-sensitive-data.md`).
 
 Deploy/migration docs come from `git diff origin/master...HEAD`, never the live system.
 

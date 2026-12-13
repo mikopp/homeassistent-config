@@ -50,7 +50,7 @@ an empty payload; the `value_template` keeps the last value (`ha-mqtt` skill).
 |---|---|---|
 | Heizung (Shelly Pro 3EM `shellypro3em-heizung`) | bridged from a separate mosquitto broker under the `shelly/` prefix; `em:0`, `emdata:0` | Gen2/3 EM schema differs from the Plug S `switch:0` schema: `em:0.total_act_power` already W; `emdata:0.total_act` cumulative all-phase **Wh** → ÷1000 kWh |
 | Washer, Tumble Dryer, Dishwasher (Loxone) | MQTT `loxone/<device>/power`, `loxone/<device>/energy` | plain numbers; publish on change only (invariant above) |
-| Wallbox (go-e Charger, serial `291401`) | the charger firmware's own MQTT auto-discovery: `homeassistant/<domain>/go-e_291401/*`, data `go-eCharger/<key>` | power from `nrg` (`nrg[11]`, all phases); energy from `eto` (lifetime, natively Wh) |
+| Wallbox (go-e Charger) | the charger firmware's own MQTT auto-discovery: `homeassistant/<domain>/go-e_<serial>/*`, data `go-eCharger/<key>` | power from `nrg` (`nrg[11]`, all phases); energy from `eto` (lifetime, natively Wh) |
 
 - The go-e source entities are owned by the MQTT integration; their ids can change if the device is
   re-paired. In YAML only the wallbox wrapper's `state:`/`availability:` reference them; the seeds

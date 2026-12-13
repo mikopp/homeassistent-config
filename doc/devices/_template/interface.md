@@ -5,7 +5,8 @@
 How this unit is reached and what it answers, independent of the packages using it; what the unit
 does with a register is in `behaviour.md`. No entity ids (the package note's entity map maps
 entity → register). Generic behaviour of the program or integration is cited by a `software`
-References row, never restated. Over its cap (K-1.2) the registers move out first, then an access
+References row, never restated. Gateways and hosts by role, never an IP, host, port or serial
+(`.claude/rules/no-sensitive-data.md`). Over its cap (K-1.2) the registers move out first, then an access
 path (`.claude/rules/devices.md` Parts).
 
 ## Access
@@ -14,7 +15,7 @@ path (`.claude/rules/devices.md` Parts).
 `access-<path>.md` — read before <decision> (polling, writes, wiring, a new register). -->
 
 - **<path>** (<bus or protocol>, <gateway or adapter>, <program or HA integration, version>,
-  config source <catalog or file>): addressing <address, circuit, unit id> [T<n>]; the rest of the
+  config source <catalog or file>): addressing <bus address, circuit, unit id; no IP or host> [T<n>]; the rest of the
   path in `access-<path>.md` (template `access.md`) or below while this file is small.
 
 ## Registers

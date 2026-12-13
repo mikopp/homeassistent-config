@@ -6,7 +6,8 @@
 
 Covers how this unit is reached over <path> and what it answers there; indexed by `interface.md`.
 Only what the program's or integration's documentation omits, gets wrong or hides for this unit;
-the generic part is a `software` References row with `Covers`. No entity ids.
+the generic part is a `software` References row with `Covers`. No entity ids; gateway and host by
+role, never their IP, host name, port or serial (`.claude/rules/no-sensitive-data.md`).
 
 ## Path and config
 
@@ -16,7 +17,7 @@ the generic part is a `software` References row with `Covers`. No entity ids.
 
 ## Addressing
 
-- <bus address, circuit, unit id, register offset convention> [<REF> p.<n>] [T<n>]
+- <bus address, circuit, unit id, register offset convention; no IP, host or port> [<REF> p.<n>] [T<n>]
 
 ## Polling and limits
 

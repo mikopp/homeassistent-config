@@ -1,7 +1,6 @@
 # Gemini Conversation — Pergola Slat Angle Formulas
 
 > Transcribed from PDF export of Gemini conversation (30 pages).
-> Original link: https://gemini.google.com/share/56ae3ad44de1
 
 ---
 

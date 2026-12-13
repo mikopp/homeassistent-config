@@ -52,7 +52,7 @@ costs a lookup or a repeated test, a useless one costs context in every read.
 | the unit's behaviour, a protection, a sequence, a threshold from the manual | device `behaviour.md` |
 | a lever that steers the unit, or one that does not | device `behaviour.md` `## Control` / `## Does not work` |
 | a register's decode, access, timeout or bogus answer | device `interface.md` (or its `registers-<area>.md`) |
-| how the unit is reached: path, program/integration and config source, addressing, polling, write payload and read-back, wiring a write needs, a quirk of the software in between as it affects this unit | device `interface.md` `## Access` (or its `access-<path>.md`) |
+| how the unit is reached, by role (no IP, host or port): path, program/integration and config source, addressing, polling, write payload and read-back, wiring a write needs, a quirk of the software in between as it affects this unit | device `interface.md` `## Access` (or its `access-<path>.md`) |
 | a manual, catalog, program/integration doc (`software`, with version) or forum post used as a source | device `README.md` `## References` |
 | which entity reads it, why the package uses it, a workaround for a device limit, a package procedure (poll registration, PR deploy lines) | package note / design, citing `(device <ID>)` |
 | generic behaviour of a program or HA platform: documented | a `software` References row, never restated |
@@ -75,7 +75,8 @@ three template files.
 **Full:**
 1. `cp -R doc/devices/_template doc/devices/<maker>-<model>` (lowercase kebab), then remove the
    template banners and placeholder rows.
-2. `README.md`: identity from the type plate, manual and ha-mcp device info (read-only lookups).
+2. `README.md`: identity from the type plate, manual and ha-mcp device info (read-only lookups),
+   never the serial, MAC, `configuration_url` or host (`.claude/rules/no-sensitive-data.md`).
    One `## References` row per document, with document number, edition and download URL; give
    each a short uppercase ID (`IA`, `BA`, `CAT`).
 3. Fill `behaviour.md` and `interface.md` only with tagged facts. Every lever you know to fail
@@ -93,7 +94,7 @@ three template files.
 Apply the device gate first; a finding that fails it is not written.
 
 1. A test on the unit: add the next `T<n>` row to `evidence.md` (date, repeatable method, what
-   was seen, grade), cite it in the fact, replace the `[ASSUMED]` or forum tag it settles, mark
+   was seen, grade; no host, address, serial or token), cite it in the fact, replace the `[ASSUMED]` or forum tag it settles, mark
    the plan step done.
 2. A lever did not steer the unit: a `## Does not work` entry saying what was tried (register or
    menu, value), what happened instead, and its tag. A manual saying a lever does not exist counts.

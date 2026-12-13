@@ -133,7 +133,7 @@ Runs on every push and on manual dispatch; checks only, it never commits.
 ### `knowledge-layout.yml` — knowledge layout
 Runs `.github/scripts/check_knowledge_layout.py` (stdlib only; also part of `ci-local.sh`). It checks the agent knowledge described in `doc/KNOWLEDGE.md`, where every file is one of four kinds: *always* (root `CLAUDE.md`, skill descriptions), *rule* (`.claude/rules/**`, including the symlinked package notes; loads when a matching file is touched), *skill* (`.claude/skills/<topic>/SKILL.md`; loads when invoked) or *reference* (design docs, device docs, package reference docs, skill `references/`, plans; read on demand through a read-when pointer).
 
-- **Errors:** plan Status and Close steps and sub-plan `Master:` links; package note symlinks; design-doc IDs and references to them; device-doc format and `(device <ID>)` anchors; size caps per kind (K-1.2); skill and rule frontmatter; reference indexes (every skill, device or package reference file is named by its index; device `access-*`/`registers-*` parts by `interface.md`, and each device part names its index in its opening lines).
+- **Errors:** plan Status and Close steps and sub-plan `Master:` links; package note symlinks; design-doc IDs and references to them; device-doc format and `(device <ID>)` anchors; size caps per kind (K-1.2); skill and rule frontmatter; reference indexes (every skill, device or package reference file is named by its index; device `access-*`/`registers-*` parts by `interface.md`, and each device part names its index in its opening lines); local or secret values (private IPs, LAN hosts, MACs, serials, tokens, coordinates …) in any tracked text file, printed masked (`.claude/rules/no-sensitive-data.md`).
 - **Warnings:** warn-level size caps, history markers in design docs, mentions of background or sources in agent knowledge.
 
 The full list is in the script's docstring.
@@ -145,6 +145,8 @@ The full list is in the script's docstring.
 Credentials and local IP addresses are stored in `secrets.yaml` (excluded from the repository via `.gitignore`). The file `fakesecrets.yaml` contains placeholder entries used by CI in place of the real secrets file.
 
 Copy `fakesecrets.yaml` to `secrets.yaml` and fill in your actual values before running Home Assistant locally.
+
+The repository is public: no IP, host name, serial, token or coordinates go into any file, commit message or PR body (`.claude/rules/no-sensitive-data.md`). Enable the local hooks once per clone, so a leak is refused before it is committed: `git config core.hooksPath .githooks` (`pre-commit` scans the staged files, `commit-msg` the message).
 
 ---
 
