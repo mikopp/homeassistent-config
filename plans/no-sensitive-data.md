@@ -5,7 +5,7 @@
 - [ ] Step 1 rule `.claude/rules/no-sensitive-data.md`, awaiting approval
 - [ ] Step 2 pointers in knowledge homes and device templates, awaiting approval
 - [ ] Step 3 automated check (layout check + pre-commit hook), awaiting approval
-- [ ] Step 4 fix the current hits, awaiting approval and owner decisions D3, D4, D6 (D1, D2, D5 decided)
+- [ ] Step 4 fix the current hits, awaiting approval and owner decision D6 (D1–D5 decided)
 - [ ] Step 5 Close
 
 This plan names hits by file and kind only. It must never quote a value it is meant to remove.
@@ -52,7 +52,7 @@ without a "never record" item. The layout check runs only after a push.
 ## Step 2 – Pointers and templates [TODO]
 Depends on Step 1.
 - `doc/KNOWLEDGE.md`: rules row in the homes table, one bullet in K-1, K-9 "addressing" limited to bus
-  address / circuit / unit id, K-8 names the new scan. File is near its 26,000 warn level (D4).
+  address / circuit / unit id, K-8 names the new scan. Warn-level overshoot accepted (D4).
 - `record-learning`: "Do NOT record" item; "how it is reached" by role.
 - `device-knowledge`: identity without serial/MAC/`configuration_url`/host; access path by role;
   evidence without host, address, serial or token.
@@ -60,7 +60,7 @@ Depends on Step 1.
 - `doc/devices/_template/{README,access,interface,evidence}.md`: field hints say "by role, no IP,
   host, port, serial".
 - `.claude/rules/devices.md` (near its warn level): pointer only if it fits.
-- `CLAUDE.md`: constraint 9 for commits and PR bodies, which no file rule reaches (D3).
+- `CLAUDE.md`: constraint 9 for commits and PR bodies, which no file rule reaches; warn-level overshoot accepted (D3).
 
 ## Step 3 – Automated check [TODO]
 Depends on Step 1.
@@ -90,10 +90,10 @@ Depends on Step 3 (the check proves they are gone) and D1–D6.
 - D1 DECIDED: allowlist the Victron portal id in `SENSITIVE_ALLOW` (why: useless without VRM login or LAN
   access). Owner checks the GX is linked to their own VRM account, so nobody else can claim it.
 - D2 DECIDED: keep the coordinates, allowlist them (Linz centre; the home is elsewhere in the same state).
-- D3 Add constraint 9 to `CLAUDE.md` (over its warn level)?
-- D4 Accept a `doc/KNOWLEDGE.md` warn-level overshoot or trim elsewhere?
-- D5 DECIDED: remove the Gemini share link. Still open: owner confirms the tracked `ebusd` `.ebusctl.conf.example`
-  holds only placeholders (agents may not read that folder's dotfiles).
+- D3 DECIDED: add constraint 9 to `CLAUDE.md`, accepting its warn-level overshoot.
+- D4 DECIDED: accept the `doc/KNOWLEDGE.md` warn-level overshoot.
+- D5 DECIDED: remove the Gemini share link. Owner confirmed the ebusd skill's tracked example config
+  template holds only placeholders.
 - D6 Local literal denylist: wanted? It needs a `settings.json` deny entry, which only the owner adds.
 - History rewrite: not planned (private IPs only). After merge, delete `pergola/frost-lock` on GitHub
   once merged; owner may delete the local `refs/agents/*` refs.
