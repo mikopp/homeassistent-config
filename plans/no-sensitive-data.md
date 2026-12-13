@@ -5,7 +5,7 @@
 - [ ] Step 1 rule `.claude/rules/no-sensitive-data.md`, awaiting approval
 - [ ] Step 2 pointers in knowledge homes and device templates, awaiting approval
 - [ ] Step 3 automated check (layout check + pre-commit hook), awaiting approval
-- [ ] Step 4 fix the current hits, awaiting approval and owner decisions D1–D6
+- [ ] Step 4 fix the current hits, awaiting approval and owner decisions D1, D3, D4, D6 (D2, D5 decided)
 - [ ] Step 5 Close
 
 This plan names hits by file and kind only. It must never quote a value it is meant to remove.
@@ -20,9 +20,9 @@ pushed ref, and `secrets.yaml` was never committed. It did find:
 | Victron GX portal id (MAC-derived) | `packages/victron.yaml` topics, `doc/victron/*`, 4 test files | D1 |
 | go-e charger serial | `doc/energy/notes.md` (energy note) | `<serial>` placeholder |
 | Somfy io node ids | pergola device README, setup-devices JSON dump | drop from README; redact in dump |
-| Linz city-centre coordinates | `tests/e2e/stage.py` and 3 mentions | D2 |
+| Linz city-centre coordinates | `tests/e2e/stage.py` and 3 mentions | keep, allowlist (D2) |
 | `venus.local` (Venus OS default) | `packages/victron.yaml` `configuration_url` | `sensitive-ok` marker or drop |
-| Gemini share link | `doc/sources/pergola/gemini-conversation-slat-formulas.md` | owner decides (D5) |
+| Gemini share link | `doc/sources/pergola/gemini-conversation-slat-formulas.md` | remove the link line (D5) |
 | `.claude/settings.local.json` tracked despite `.gitignore` | repo root `.claude/` | `git rm --cached` |
 
 Also: the Somfy gateway LAN address is in the history of `pergola/frost-lock` only (already removed
@@ -89,10 +89,10 @@ Depends on Step 3 (the check proves they are gone) and D1–D6.
 ## Owner decisions
 - D1 Victron portal id: allowlist it (no VRM login or LAN access = useless) or remap the topic prefix in
   the broker bridge (outside the repo) and change all topics and tests.
-- D2 Coordinates: round to 2 decimals or allowlist (city centre, not the home).
+- D2 DECIDED: keep the coordinates, allowlist them (Linz centre; the home is elsewhere in the same state).
 - D3 Add constraint 9 to `CLAUDE.md` (over its warn level)?
 - D4 Accept a `doc/KNOWLEDGE.md` warn-level overshoot or trim elsewhere?
-- D5 Gemini share link: keep or remove. Owner also confirms the tracked `ebusd` `.ebusctl.conf.example`
+- D5 DECIDED: remove the Gemini share link. Still open: owner confirms the tracked `ebusd` `.ebusctl.conf.example`
   holds only placeholders (agents may not read that folder's dotfiles).
 - D6 Local literal denylist: wanted? It needs a `settings.json` deny entry, which only the owner adds.
 - History rewrite: not planned (private IPs only). After merge, delete `pergola/frost-lock` on GitHub
