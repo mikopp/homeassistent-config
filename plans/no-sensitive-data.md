@@ -5,7 +5,7 @@
 - [ ] Step 1 rule `.claude/rules/no-sensitive-data.md`, awaiting approval
 - [ ] Step 2 pointers in knowledge homes and device templates, awaiting approval
 - [ ] Step 3 automated check (layout check + pre-commit hook), awaiting approval
-- [ ] Step 4 fix the current hits, awaiting approval and owner decisions D1, D3, D4, D6 (D2, D5 decided)
+- [ ] Step 4 fix the current hits, awaiting approval and owner decisions D3, D4, D6 (D1, D2, D5 decided)
 - [ ] Step 5 Close
 
 This plan names hits by file and kind only. It must never quote a value it is meant to remove.
@@ -17,7 +17,7 @@ pushed ref, and `secrets.yaml` was never committed. It did find:
 | Kind | Where (tracked, master) | Fix |
 |---|---|---|
 | Loxone Miniserver LAN IP | `configuration.yaml` `rest_command` URLs | whole URL template via `!secret`; placeholder in `fakesecrets.yaml` |
-| Victron GX portal id (MAC-derived) | `packages/victron.yaml` topics, `doc/victron/*`, 4 test files | D1 |
+| Victron GX portal id (MAC-derived) | `packages/victron.yaml` topics, `doc/victron/*`, 4 test files | keep, allowlist the literal (D1) |
 | go-e charger serial | `doc/energy/notes.md` (energy note) | `<serial>` placeholder |
 | Somfy io node ids | pergola device README, setup-devices JSON dump | drop from README; redact in dump |
 | Linz city-centre coordinates | `tests/e2e/stage.py` and 3 mentions | keep, allowlist (D2) |
@@ -87,8 +87,8 @@ Depends on Step 3 (the check proves they are gone) and D1–D6.
 - Full `.github/scripts/ci-local.sh` (and `--e2e` for the Loxone secret) before pushing.
 
 ## Owner decisions
-- D1 Victron portal id: allowlist it (no VRM login or LAN access = useless) or remap the topic prefix in
-  the broker bridge (outside the repo) and change all topics and tests.
+- D1 DECIDED: allowlist the Victron portal id in `SENSITIVE_ALLOW` (why: useless without VRM login or LAN
+  access). Owner checks the GX is linked to their own VRM account, so nobody else can claim it.
 - D2 DECIDED: keep the coordinates, allowlist them (Linz centre; the home is elsewhere in the same state).
 - D3 Add constraint 9 to `CLAUDE.md` (over its warn level)?
 - D4 Accept a `doc/KNOWLEDGE.md` warn-level overshoot or trim elsewhere?
