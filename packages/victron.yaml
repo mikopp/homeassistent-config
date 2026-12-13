@@ -40,7 +40,7 @@ mqtt:
         manufacturer: "Victron Energy"
         model: "Cerbo GX"
         model_id: "BPP010300200"
-        configuration_url: "http://venus.local"
+        configuration_url: "http://venus.local" # sensitive-ok: Venus OS factory default host name, same on every GX
         suggested_area: "Electrical"
       value_template: "{% if value_json is defined and value_json.value is not none %}{{ value_json.value | round(0) }}{% endif %}"
 

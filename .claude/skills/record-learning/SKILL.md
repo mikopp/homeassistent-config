@@ -23,6 +23,8 @@ Do NOT record:
   the PR description.
 - That a procedure worked because the user said so: that is an outcome, not a mechanism.
 - Behaviour that follows directly from a config value you can see.
+- A local or secret value (IP, host, serial, token, coordinates): write its role or a placeholder
+  (`.claude/rules/no-sensitive-data.md`).
 
 If unsure, ask the user before writing; skipping costs nothing, a useless entry stays.
 
@@ -68,7 +70,7 @@ its cap (K-1.2: 24,000 chars) takes no new entry: move content per K-1.2 or have
 
 | The learning is… | Write it to |
 |---|---|
-| a fact about a physical unit itself, true whichever package uses it (first matching row wins): behaviour, measured value, a lever that works or does not, register decode, how it is reached (access path, polling, write payload, wiring a write needs, a quirk of ebusd/Modbus/the HA integration as it affects this unit), manual page, test on the unit | `doc/devices/<device>/` per the `device-knowledge` skill (tagged; T row in `evidence.md`); the package note points to it |
+| a fact about a physical unit itself, true whichever package uses it (first matching row wins): behaviour, measured value, a lever that works or does not, register decode, how it is reached by role (access path, polling, write payload, wiring a write needs, a quirk of ebusd/Modbus/the HA integration as it affects this unit), manual page, test on the unit | `doc/devices/<device>/` per the `device-knowledge` skill (tagged; T row in `evidence.md`); the package note points to it |
 | a current fact about one package that an editor needs before touching its YAML/tests (invariant, quirk, measured value, entity, owner value), even one behind a design decision | `doc/<pkg>/notes.md`, graded; a design doc cites it, never copies it (if missing: create the note + symlink rule, `doc/KNOWLEDGE.md#K-6`) |
 | how a component works, a state machine or decision table, a decision with its rejected alternative, an invariant's mechanism, a contract with another package, an extension rule | `doc/<pkg>/design.md` (K-4.1 gate; create at the K-4 threshold), plus a one-line `→ design.md#ID` in the note if breaking it fails silently |
 | a known architectural gap or accepted risk | a GitHub issue; link `#n` from the note AND the design doc's Known gaps |

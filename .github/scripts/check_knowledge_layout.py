@@ -50,6 +50,13 @@ Fails (exit 1) when:
         background*.md, not named in that package's notes.md or design.md,
   * a plans/*.md with a line `Master: plans/<x>.md` names a master that does not exist, or a
     master that does not name the sub-plan's filename (.claude/rules/plans.md "Splitting a plan").
+  * a tracked or untracked (not ignored) text file holds a local or secret value
+    (.claude/rules/no-sensitive-data.md; kinds in SENSITIVE_PATTERNS): private/link-local IP, LAN
+    or DDNS host name, URL with host:port, MAC, 12-hex id, JWT, long hex, literal credential,
+    serial/portal/node id, radio device URL, coordinates, e-mail, chat share link, local user path. Background and
+    sources are scanned too. Not a hit: loopback, documentation addresses and hosts, placeholders,
+    `!secret`, templates, a line with `sensitive-ok: <why>`, a value whose hash is in
+    SENSITIVE_ALLOW. Hits are printed masked (CI logs are public).
 
 Warns (exit code unchanged) when:
   * a design doc has a history marker outside code fences (a date, `pre-#n`, `since #n`,
@@ -65,7 +72,10 @@ Warns (exit code unchanged) when:
     doc/sources/; exempt: doc/KNOWLEDGE.md, CLAUDE.md, the record-learning SKILL, plans/ (K-1).
 
 Stdlib only; run from anywhere inside the repo: python3 .github/scripts/check_knowledge_layout.py
+`--sensitive-only [FILE ...]` runs only the sensitive-data scan, on the given files (a commit
+message: .githooks/commit-msg) or, without files, on the whole repo.
 """
+import hashlib
 import re
 import subprocess
 import sys
@@ -170,6 +180,171 @@ BACKGROUND_RE = re.compile(r"background[\w*-]*\.md|doc/sources/")
 # Agent-knowledge folders scanned for BACKGROUND_RE, and the files exempt from it (K-1).
 AGENT_DIRS = (".claude/", "doc/", "packages/", "tests/", "custom_templates/")
 BACKGROUND_EXEMPT = {"CLAUDE.md", "doc/KNOWLEDGE.md", ".claude/skills/record-learning/SKILL.md"}
+
+# --- Sensitive data (.claude/rules/no-sensitive-data.md) -----------------------------------------
+# One row per kind: (kind, regex). The value checked against the allowlist and printed masked is
+# the named group `v` when the regex has one, else the whole match.
+SENSITIVE_PATTERNS = [
+    # RFC 1918, link-local and CGNAT IPv4; not part of a longer dotted number (version strings).
+    ("private IPv4", re.compile(
+        r"(?<![\d.])(?:10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])|192\.168|169\.254"
+        r"|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\.\d{1,3}\.\d{1,3}(?!\d|\.\d)")),
+    # IPv6 link-local and unique-local prefixes.
+    ("private IPv6", re.compile(r"(?i)(?<![\w:])(?:fe[89ab][0-9a-f]|f[cd][0-9a-f]{2}):[0-9a-f]{0,4}:[0-9a-f:]*")),
+    # LAN and dynamic-DNS host names; `settings.local.json` and `~/.local` are not hosts.
+    ("LAN host", re.compile(
+        r"(?i)(?<![\w.-])[a-z0-9][\w-]*(?:\.[\w-]+)*\.(?:local|lan|fritz\.box|home\.arpa|duckdns\.org"
+        r"|myfritz\.net|ddns\.net|dyndns\.org|no-ip\.org)(?![\w-]|\.[\w-])")),
+    # A URL naming a host and a port (the host is checked against SENSITIVE_SAFE_HOST).
+    ("URL host:port", re.compile(
+        r"(?i)\b[a-z][a-z0-9+.-]*://(?:[^\s/@\"'<>]*@)?(?P<v>[^\s/:\"'<>{}\[\]]+:\d{2,5})\b")),
+    ("MAC", re.compile(r"(?i)(?<![\w:-])[0-9a-f]{2}([:-])[0-9a-f]{2}(?:\1[0-9a-f]{2}){4}(?![\w:-])")),
+    # 12 hex digits with letters and digits: a MAC without separators (Victron portal id, MAC-derived
+    # serials). `_` before it still matches (`victron_<id>`).
+    ("hex id", re.compile(r"(?<![0-9A-Za-z])(?=[0-9a-f]*[a-f])(?=[0-9a-f]*\d)[0-9a-f]{12}(?![0-9A-Za-z])")),
+    ("JWT", re.compile(r"\beyJ[\w-]{8,}\.eyJ[\w-]{8,}\.[\w-]{8,}")),
+    # Keys, hashes of secrets, long tokens; image digests after `sha256:` are skipped.
+    ("long hex", re.compile(r"(?i)(?<![\w-])(?<!sha256:)(?<!sha1:)(?=[0-9a-f]*[a-f])[0-9a-f]{32,}(?![\w-])")),
+    # A credential key with a literal value (see sensitive_values for the exclusions).
+    ("credential", re.compile(
+        r"(?i)\b(?:password|passwd|pwd|passphrase|token|api[_-]?key|client[_-]?secret|access[_-]?key)"
+        r"[\"']?\s*[:=]\s*(?P<q>[\"']?)(?P<v>[^\s\"'#,;)]{3,})")),
+    ("serial/id", re.compile(
+        r"(?i)\b(?:serial(?:\s*(?:no|number|nr))?|portal[ _-]?id|vrm[ _-]?id|gateway[ _-]?(?:id|pin)"
+        r"|node(?:[ _-]?id)?|pairing[ _-]?code|pin[ _-]?code)\b[\s:=`'\"#.]{1,4}"
+        r"(?P<v>(?=[A-Za-z0-9-]{4,})[A-Za-z0-9][A-Za-z0-9-]*\d[A-Za-z0-9-]*)")),
+    # A device URL of a home-automation radio (Somfy io/RTS, Overkiz): gateway PIN and node id.
+    ("device URL", re.compile(r"(?i)\b(?:io|rts|ogp|zigbee|enocean|hue|internal)://(?P<v>[^\s\"'<>`]*\d[^\s\"'<>`]*)")),
+    # A latitude/longitude pair, or one after a lat/lon key; integer part non-zero.
+    ("coordinates", re.compile(
+        r"(?<![\w.])-?[1-9]\d{0,2}\.\d{3,},\s*-?[1-9]\d{0,2}\.\d{3,}(?![\w.])"
+        r"|(?i:\b(?:lat|latitude|lon|lng|longitude)\b)[\"']?\s*[:=]\s*-?[1-9]\d{0,2}\.\d{3,}")),
+    ("e-mail", re.compile(r"(?i)(?<![\w.+-])[\w.+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}\b")),
+    ("share link", re.compile(
+        r"(?i)\b(?:gemini\.google\.com/share|g\.co/gemini/share|chatgpt\.com/share"
+        r"|chat\.openai\.com/share|claude\.ai/share|bard\.google\.com/share)/\S+")),
+    # A user's home folder on Windows, macOS or Linux (`/home/user`, CI's `runner` excepted).
+    ("user path", re.compile(
+        r"(?i)(?:\b[a-z]:\\{1,2}|(?<![\w.])/[a-z]/|(?<![\w.])/)Users[/\\]+(?!<|\{|\$|Public\b|Shared\b)[\w.-]+"
+        r"|(?<![\w.~])/home/(?!user\b|runner\b|<|\$|\{)[\w.-]+")),
+]
+# Hosts a URL may name with a port: loopback, documentation names (RFC 2606/5737/3849), CI's own.
+SENSITIVE_SAFE_HOST = re.compile(
+    r"(?i)^(?:localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|\[?::1\]?|(?:[\w-]+\.)*example\.(?:com|org|net)"
+    r"|[\w-]+\.(?:example|test|invalid|localhost)|192\.0\.2\.\d+|198\.51\.100\.\d+|203\.0\.113\.\d+"
+    r"|mosquitto|homeassistant|host\.docker\.internal)$")
+# Credential values that are placeholders, references or code, never a secret.
+SENSITIVE_PLACEHOLDERS = {
+    "password", "user", "username", "secret", "token", "changeme", "xxx", "fake", "dummy",
+    "example", "test", "none", "null", "true", "false", "str",
+}
+# E-mail addresses that are no one's: documentation and commit-trailer addresses.
+SENSITIVE_SAFE_MAIL = re.compile(r"(?i)@(?:(?:[\w-]+\.)*example\.(?:com|org|net)|anthropic\.com|users\.noreply\.github\.com)$")
+# Owner-reviewed values that stay (rule: Exceptions). Keyed by the first 16 hex digits of the
+# value's SHA-256, so this file never repeats the value: (kind, why). Add a row only on the owner's
+# decision; `python3 <this script> --hash <value>` prints the key.
+SENSITIVE_ALLOW = {
+    # D1: Victron GX portal id (MQTT topic root and device identifier). Useless without VRM login or
+    # LAN access; the GX is linked to the owner's VRM account.
+    "7d4577798c481bcf": ("hex id", "Victron portal id, owner decision D1"),
+    # D2: Linz city-centre coordinates for `sun` in the test harness; the home is elsewhere.
+    "ba046fc6cfc409a3": ("coordinates", "Linz centre latitude, owner decision D2"),
+    "875977baa12e4433": ("coordinates", "Linz centre longitude, owner decision D2"),
+}
+# Inline exception marker (rule: Exceptions); the why after the colon is required.
+SENSITIVE_OK_RE = re.compile(r"sensitive-ok:\s*\S")
+# Not scanned, by path: the ebusd skill's config example. Agents may not open anything under
+# .claude/skills/ebusd/ (ebusd skill: Never); the owner confirmed it holds only placeholders (D5).
+SENSITIVE_SKIP_FILES = {".claude/skills/ebusd/.ebusctl.conf.example"}
+# Not scanned: binary files by suffix (a NUL byte also marks a file binary).
+SENSITIVE_SKIP_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".ico", ".pdf", ".xlsx", ".zip", ".gz", ".woff", ".woff2"}
+
+
+def sensitive_hash(value):
+    """Allowlist key of a value: the first 16 hex digits of its SHA-256."""
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()[:16]
+
+
+def sensitive_values(kind, m, is_py):
+    """Return the values of one match that count as a hit ([] = not sensitive)."""
+    value = m.groupdict().get("v") or m.group(0)
+    if kind == "URL host:port" and SENSITIVE_SAFE_HOST.match(value.rsplit(":", 1)[0]):
+        return []
+    if kind == "credential":
+        # Python: only a quoted literal is a value (`token: str`, `password=password` are code).
+        if is_py and not m.group("q"):
+            return []
+        if (
+            value.lower().strip("_-") in SENSITIVE_PLACEHOLDERS
+            or value.startswith(("!secret", "!env_var", "{", "$", "<", "*", "%", "os.", "self."))
+        ):
+            return []
+    if kind == "e-mail" and SENSITIVE_SAFE_MAIL.search(value):
+        return []
+    if kind == "coordinates":
+        return re.findall(r"-?\d+\.\d+", value)
+    return [value]
+
+
+def mask(value):
+    """Print a hit without its value: first two characters, then its length."""
+    return f"{value[:2]}… ({len(value)} chars)"
+
+
+def scan_sensitive(name, text, hits):
+    """Append (name, line, kind, value) for every sensitive value in text not excepted."""
+    is_py = name.endswith(".py")
+    for n, line in enumerate(text.splitlines(), 1):
+        if SENSITIVE_OK_RE.search(line):
+            continue
+        for kind, regex in SENSITIVE_PATTERNS:
+            for m in regex.finditer(line):
+                for value in sensitive_values(kind, m, is_py):
+                    if sensitive_hash(value) not in SENSITIVE_ALLOW:
+                        hits.append((name, n, kind, value))
+
+
+def sensitive_files(names=None):
+    """Yield (name, text) of the given files, or of all tracked and untracked (not ignored) files;
+    symlinks, binaries and SENSITIVE_SKIP_FILES skipped. Given names are relative to the cwd."""
+    if names is None:
+        out = subprocess.check_output(["git", "ls-files", "-co", "--exclude-standard"], cwd=ROOT, text=True)
+        names = sorted(set(out.splitlines()))
+        base = ROOT
+    else:
+        base = Path.cwd()
+    for name in names:
+        path = base / name
+        # A given file inside the repo is named (and matched against SENSITIVE_SKIP_FILES) by its
+        # repo path, as in the whole-repo scan.
+        if base != ROOT and path.absolute().is_relative_to(ROOT):
+            name = path.absolute().relative_to(ROOT).as_posix()
+        if (
+            name in SENSITIVE_SKIP_FILES
+            or path.is_symlink()
+            or not path.is_file()
+            or path.suffix.lower() in SENSITIVE_SKIP_SUFFIXES
+        ):
+            continue
+        raw = path.read_bytes()
+        if b"\0" in raw[:8192]:
+            continue
+        try:
+            yield name, raw.decode("utf-8")
+        except UnicodeDecodeError:
+            continue
+
+
+def check_sensitive(errors, files=None):
+    """No local or secret value in the repo (.claude/rules/no-sensitive-data.md); output masked."""
+    hits = []
+    for name, text in sensitive_files(files):
+        scan_sensitive(name, text, hits)
+    for name, n, kind, value in hits:
+        errors.append(
+            f"{name}:{n}: {kind} {mask(value)}: use a role, placeholder or `!secret` "
+            "(.claude/rules/no-sensitive-data.md)"
+        )
 
 
 def strip_fences(text):
@@ -694,8 +869,19 @@ def check_no_background_refs(warnings):
                 warnings.append(f"{name}:{n}: names '{m.group(0)}' (doc/KNOWLEDGE.md#K-1)")
 
 
-def main():
+def main(argv):
     errors, warnings = [], []
+    # Print an allowlist key (owner adds the SENSITIVE_ALLOW row).
+    if argv[:1] == ["--hash"]:
+        for value in argv[1:]:
+            print(sensitive_hash(value))
+        return 0
+    # Hooks: only the sensitive-data scan, on the given files or the whole repo.
+    if argv[:1] == ["--sensitive-only"]:
+        check_sensitive(errors, argv[1:] or None)
+        for e in errors:
+            print(f"ERROR {e}")
+        return 1 if errors else 0
     check_plans(errors)
     check_package_notes(errors)
     check_design_docs(errors, warnings)
@@ -709,6 +895,7 @@ def main():
     check_reference_index(errors)
     check_plan_masters(errors)
     check_no_background_refs(warnings)
+    check_sensitive(errors)
     for w in warnings:
         print(f"WARNING {w}")
     for e in errors:
@@ -720,4 +907,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

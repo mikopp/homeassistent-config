@@ -2,11 +2,17 @@
 
 ## Status
 - [x] Audit done: tracked files on master and all remote branches, full history, knowledge rules and skills (session 2026-12-13)
-- [ ] Step 1 rule `.claude/rules/no-sensitive-data.md`, awaiting approval
-- [ ] Step 2 pointers in knowledge homes and device templates, awaiting approval
-- [ ] Step 3 automated check (layout check + pre-commit hook), awaiting approval
-- [ ] Step 4 fix the current hits, awaiting approval and owner decision D6 (D1–D5 decided)
-- [ ] Step 5 Close
+- [x] Step 1 rule `.claude/rules/no-sensitive-data.md`
+- [x] Step 2 pointers in knowledge homes and device templates (`.claude/rules/devices.md` skipped:
+  at its warn level; the device templates it points to carry the hint)
+- [x] Step 3 automated check in `check_knowledge_layout.py`, `.githooks/pre-commit` and
+  `.githooks/commit-msg`, README; D6 (local literal denylist) still open, not built
+- [x] Step 4 current hits on this branch fixed; `pergola/frost-lock` still holds Somfy node ids and
+  device URLs (owner's branch: redact there before it merges, the check now fails it)
+- [ ] Step 5 Close (after merge)
+- Owner to-dos: add `loxone_update_url` and `loxone_send_url` to `secrets.yaml` on the host BEFORE
+  `git pull`; `git config core.hooksPath .githooks`; enable GitHub secret scanning + push protection;
+  confirm the ebusd example file skip (`SENSITIVE_SKIP_FILES`; agents may not open that folder).
 
 This plan names hits by file and kind only. It must never quote a value it is meant to remove.
 
@@ -21,7 +27,7 @@ pushed ref, and `secrets.yaml` was never committed. It did find:
 | go-e charger serial | `doc/energy/notes.md` (energy note) | `<serial>` placeholder |
 | Somfy io node ids | pergola device README, setup-devices JSON dump | drop from README; redact in dump |
 | Linz city-centre coordinates | `tests/e2e/stage.py` and 3 mentions | keep, allowlist (D2) |
-| `venus.local` (Venus OS default) | `packages/victron.yaml` `configuration_url` | `sensitive-ok` marker or drop |
+| Venus OS default `.local` host name | `packages/victron.yaml` `configuration_url` | `sensitive-ok` marker or drop |
 | Gemini share link | `doc/sources/pergola/gemini-conversation-slat-formulas.md` | remove the link line (D5) |
 | `.claude/settings.local.json` tracked despite `.gitignore` | repo root `.claude/` | `git rm --cached` |
 
@@ -43,13 +49,13 @@ without a "never record" item. The layout check runs only after a push.
 - Enforcement in `check_knowledge_layout.py` (K-8), run by CI, `ci-local.sh` and a pre-commit
   hook so a leak is caught before it is pushed. Hits are printed masked (CI logs are public).
 
-## Step 1 – Rule [TODO]
+## Step 1 – Rule [DONE]
 - Create `.claude/rules/no-sensitive-data.md` (paths: `doc/**`, `plans/**`, `.claude/rules|skills|commands/**`,
   `packages/**`, `custom_templates/**`, `configuration.yaml`, `tests/**`, `CLAUDE.md`, `README.md`).
   Content: banned kinds, what to write instead, what stays allowed, redact command output / ha-mcp
   answers / API dumps before quoting, exception marker `sensitive-ok: <why>`. Under the 4,000 rule cap.
 
-## Step 2 – Pointers and templates [TODO]
+## Step 2 – Pointers and templates [DONE]
 Depends on Step 1.
 - `doc/KNOWLEDGE.md`: rules row in the homes table, one bullet in K-1, K-9 "addressing" limited to bus
   address / circuit / unit id, K-8 names the new scan. Warn-level overshoot accepted (D4).
@@ -62,7 +68,7 @@ Depends on Step 1.
 - `.claude/rules/devices.md` (near its warn level): pointer only if it fits.
 - `CLAUDE.md`: constraint 9 for commits and PR bodies, which no file rule reaches; warn-level overshoot accepted (D3).
 
-## Step 3 – Automated check [TODO]
+## Step 3 – Automated check [DONE]
 Depends on Step 1.
 - `check_sensitive()` in `.github/scripts/check_knowledge_layout.py`, stdlib only: private/link-local
   IPv4/IPv6, LAN/DDNS host names, URL with host:port, MAC, JWT, long hex, high-entropy token, literal
@@ -76,12 +82,12 @@ Depends on Step 1.
 - Rename the step in `knowledge-layout.yml`; docstring bullet.
 - Recommend enabling GitHub secret scanning + push protection (owner, repo settings).
 
-## Step 4 – Fix current hits [TODO]
+## Step 4 – Fix current hits [DONE]
 Depends on Step 3 (the check proves they are gone) and D1–D6.
 - Loxone: `url: !secret loxone_update_url` / `loxone_send_url`; verify a templated URL from `!secret`
   still renders at the pinned HA version (source check + `check_config` / e2e boot). Deploy note: owner
   adds both keys to `secrets.yaml` on the host BEFORE `git pull`.
-- go-e serial, Somfy node ids, `venus.local`, coordinates, portal id per decisions.
+- go-e serial, Somfy node ids, Venus OS default host name, coordinates, portal id per decisions.
 - `git rm --cached .claude/settings.local.json`; drop the contradictory `.claude/settings.json` line
   from `.gitignore` if it is tracked on purpose.
 - Full `.github/scripts/ci-local.sh` (and `--e2e` for the Loxone secret) before pushing.
