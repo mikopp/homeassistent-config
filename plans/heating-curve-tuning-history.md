@@ -42,7 +42,7 @@ master's Judging rules and invariants apply.
 | 2026-12-05 (day) | Q350 week program, night step (low 100 m³/h) | 21:00–05:00 → 21:00–06:45 | Owner at the Q350 (3.3); in effect 12-06…08 |
 | 2026-12-08 (evening) | Q350 week program | 21:00–06:45 → **21:00–05:45** | Owner (3.3 closed): back to 150 m³/h at 05:45, not 05:00; 150 m³/h ≈ 15.25 h/day (≥ 12 h rule) |
 | 2026-12-08 ≈ 14:56 – 14:57 | `HeatingCurve`; `TempDesired` | 0.10 → 0.11 (HA last_changed 14:56:33); 23.0 → 22.5 (14:57:09) | Owner (2.7). `read -f` ≈ 15:00: 0.11, 22.5, `mc` FlowTempDesired 26.5, `uih` 26.00, `ehp` OutsideTemp 0.06 (was fine 27.0 / W 27 under 0.10/23.0 at the same outdoor); matches the staircase rule (x = 0.11 × (22.5 − 0.06) = 2.47 → n +4 → fine 26.5, W 26). The HA fine-setpoint sensor still showed 27.0 two minutes later: HA lags the bus, read the bus or wait for the poll |
-| reported 2026-12-14 (time not logged) | Floor loops, ground floor (all) | each closed a very small step; turns before/after not recorded | Owner (3.1c, done on all ground-floor loops, not only living). Exact time and amount: ask the owner; settle days count from the change |
+| 2026-12-14 ≈ 07:10 | Floor loops, ground floor (all) | each closed **½ turn** | Owner (3.1c, all ground-floor loops, not only living). Manifold marks are coarse, most loops read ≈ 0.5 L (owner). Settle days count from 12-15 (first full day) |
 | before 2026-11-21 | `CompHysteresis` | likely 6 → 7 K | Owner, during the cycling tuning |
 | unchanged | everything else | — | current values: the note's "Owner-side configuration" |
 
@@ -185,7 +185,7 @@ living peaked 23.3 (12-12 21–22 h) and 23.1 (12-13 11 h), daily range 1.1 K on
 W 25 hours of 12-10/11. 12-09…13 together: h −0.20…+0.12, bathroom 21.6–21.8, living means
 22.3–22.8, every other room in band, starts ≤ 8/day → 2.7 settle check passed for the
 −2.9…+3.4 band (master). From 12-13 19:30 W 25 (+3.4…+6 band); the ground-floor loop step
-(change log, reported 12-14) overlaps it.
+(change log, 12-14 ≈ 07:10) overlaps it.
 
 **Evening rise in the sleeping rooms** (5 min data, 11-26…12-04; table at commit
 `4865daf`): onset Kilian 21:00–21:50, bedroom 21:00–23:00, rise +0.4–0.8 K (bedroom to 21.9–22.1

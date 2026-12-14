@@ -256,15 +256,17 @@ together, the pump speed cannot be set (device VWS-23), no flow meters.
     Possible test (owner's choice): a spare Ecowitt channel at the top of the stair (and one at
     the basement landing), compared with the corridor and living, and with the basement door
     closed vs open for a few days each.
-  - **3.1b** [TODO] Record every loop's valve setting (turns or marks); the 3.1c step was made
-    before this, so record the settings as they are now and the size of that step.
-  - **3.1c** [DONE] Owner closed **all ground-floor loops** a very small step (reported 12-14,
-    time and amount to log: change log). Expected (HYPOTHESIS): living and dining fall, the upper
+  - **3.1b** [IN_PROGRESS] Record every loop's valve setting. Owner 12-14: marks are coarse,
+    most loops ≈ 0.5 L; ground floor closed ½ turn each (3.1c). Still open: a per-loop list
+    (which loop, which room, mark) if the owner wants finer steps later.
+  - **3.1c** [DONE] Owner closed **all ground-floor loops** ½ turn each (12-14 ≈ 07:10, change
+    log). Expected (HYPOTHESIS): living and dining fall, the upper
     rooms (bathroom first) gain a little; lower total flow widens the flow-return spread (≈ 8 K
     before), which can shorten runs: check starts and mean run length. Living at 22.3–22.8 and the
     bathroom at the band floor: if h drops below −0.3 after settling, that is a `TempDesired`
     question (decision table), not a reason to undo the step.
-  - **3.1d** [TODO] After ≥ 4 qualifying days from the loop step (earliest ≈ 12-18), evaluate as
+  - **3.1d** [TODO] After ≥ 4 full qualifying days from the loop step (12-15…18, evaluate from
+    12-19), evaluate as
     1.2 (living − bathroom was 0.73–0.9 K on 12-09…13): repeat 3.1c or accept the spread.
   Depends on: 2.7 settled (owner).
 - [TODO] **3.2** After any manifold change: settle ≥ 4 qualifying days, log it, continue Phase 2.
@@ -325,8 +327,8 @@ Done steps are in the step lists above; this lists the open state.
   check passed 12-14 (h −0.20…+0.12, no change); still to check the forecast at the first spells
   near +7…+10 and −7…−10 (HYPOTHESIS); option: HA trigger for 22.0 above +7 (owner approval,
   design change)
-- [IN_PROGRESS] 3.1 balancing: 3.1c done (all ground-floor loops a very small step, reported
-  12-14); 3.1b record valve settings; 3.1d evaluate after ≥ 4 qualifying days (≈ 12-18);
+- [IN_PROGRESS] 3.1 balancing: 3.1c done (all ground-floor loops ½ turn, 12-14 ≈ 07:10); 3.1b
+  marks coarse, most ≈ 0.5 L; 3.1d evaluate from 12-19 (≥ 4 full qualifying days);
   staircase gain/loss open. [TODO] 3.2. 5.2 deferred, mode-writer review against 2.7 after
   tuning (owner)
 - [DONE] 0.1–0.4, 0.6, 0.7, 0.9, 0.12, 1.x, 2.1–2.6, 3.3, 4.3, 4.5–4.10 (Phase 4 done), 5.1, 6.1; [DROPPED] 4.1, 4.2, 4.4
