@@ -1,7 +1,7 @@
 # Home Assistant Config — Claude Instructions
 
 ## Important constraints for this project:
-1. Feature work: ALWAYS create/maintain a plan file in `plans/`; read `.claude/rules/plans.md` first. Small ad-hoc changes the owner asks for directly need no plan.
+1. Feature work: ALWAYS create/maintain a plan file in `plans/`; create it with the `new-plan` skill. Small ad-hoc changes the owner asks for directly need no plan.
 2. NEVER start implementation without explicit approval
 3. ALWAYS await step-by-step instructions and explicit approval before coding
 4. ALWAYS update the plan file's status section after each step
@@ -84,8 +84,8 @@ Kinds (`doc/KNOWLEDGE.md#K-1`): **always** = in every session; **rule** = a Clau
 |---|---|---|
 | `CLAUDE.md`, skill descriptions | always | this file; skill triggers |
 | `doc/<pkg>/notes.md` | rule (symlink) | what to know before editing one package (invariants, quirks, entity map) |
-| `.claude/rules/*.md` | rule | file-type rules (`ha-yaml.md`, `tests.md`, `plans.md`, `devices.md`, `knowledge.md`) |
-| `.claude/skills/<topic>/SKILL.md` | skill | cross-package topic knowledge and workflows (`record-learning`, `device-knowledge`) |
+| `.claude/rules/*.md` | rule | file-type rules (`ha-yaml.md`, `tests.md`, `devices.md`, `knowledge.md`) |
+| `.claude/skills/<topic>/SKILL.md` | skill | cross-package topic knowledge and workflows (`record-learning`, `device-knowledge`, `new-plan`) |
 | `doc/<pkg>/design.md` | reference | architecture, decisions, trade-offs, gaps; no implementation detail |
 | `doc/devices/<device>/` | reference | one physical unit, how it is reached, its registers; tagged facts (`device-knowledge` skill) |
 | skill `references/`, `doc/<pkg>/<topic>.md` | reference | detail split off a skill or note; listed in its index with a read-when condition |
