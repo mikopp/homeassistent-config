@@ -210,11 +210,12 @@ The decision table and its rules: the decision-table sub-plan. Done 2.1-2.4: his
     +2. The unit follows the live outdoor value, so daily swings average W across an edge (a −9 day
     runs partly at 27, partly at 29): the weak spots are smaller than the table.
   - Uncertainties: edge brackets (device VWS-30, up to ≈ ±1.4 K outdoor); fit sensitivity ±25 %; 0.11/22.5 itself not swept, but follows the rule confirmed for 0.03–0.14.
-  - Evaluate: settle ≥ 4 full qualifying days (12-09…12-12, evaluate after 12-12), judge by h and
-    extract air (07–20 h). Expected at today's ≈ −3…0: W 26/27 around the −2.95 edge, bathroom
-    ≈ 21.4, living ≈ 22.5 (slightly cooler than 12-06/07, intended). Then, at the first spell of
-    ≥ 3 qualifying days near 0…+2, +7…+10 and −7…−10: compare with the table (daily means of all
-    rooms, extract air, h), correct the fit.
+  - Settle check PASSED (12-14, days 12-09…13, outdoor +1.4…+4.3, W 26 mostly; history
+    "Observations"): h −0.20…+0.12, extract air steady, bathroom 21.6–21.8 (weekdays 0.1 K under
+    band, accepted), living means 22.3–22.8 (peaks 23.3), other rooms in band, starts ≤ 8/day.
+    Matches the forecast row −2.9…+3.4. No setting change. Still open: at the first spell of
+    ≥ 3 qualifying days near +7…+10 and −7…−10 compare with the table (daily means of all rooms,
+    extract air, h), correct the fit. Days after the ground-floor loop step (3.1c) reflect both.
   - Option (only if +7…+10 runs warm): one HA trigger, `TempDesired` 22.0 while the 24 h mean of
     geoTHERM outdoor > +7, back to 22.5 below +6.5 (0.11/22.0 gives W 24 from +2.9 to +9.3, 23
     above; forecast living 22.4–22.8 at +7…+10). Writes only in shoulder seasons. Needs owner
@@ -244,7 +245,7 @@ sensors, every other room in its band (living upper bound only after Phase 3); d
 The upper-floor rooms run 0.5–1.0 K below the living room (Baseline). The curve shifts every room
 together, the pump speed cannot be set (device VWS-23), no flow meters.
 
-- [TODO] **3.1** Hydraulic balancing: the split is wrong at the right level (2.5 evaluated 12-08:
+- [IN_PROGRESS] **3.1** Hydraulic balancing: the split is wrong at the right level (2.5 evaluated 12-08:
   living − bathroom 0.8–1.2 K, rooms at both band edges, at every outdoor value seen, 2.6). Owner:
   wait until 2.7 has settled. Candidates: the living-room loop(s) (3.1c) and/or the office loop, one small
   step at a time; the office then stops being a fully-open room.
@@ -255,10 +256,16 @@ together, the pump speed cannot be set (device VWS-23), no flow meters.
     Possible test (owner's choice): a spare Ecowitt channel at the top of the stair (and one at
     the basement landing), compared with the corridor and living, and with the basement door
     closed vs open for a few days each.
-  - **3.1b** Record every loop's valve setting (turns or marks).
-  - **3.1c** Throttle the living-room loop(s) one small step (owner's choice). This lowers the
-    total flow and widens the flow-return spread (≈ 8 K now), which can shorten runs: check them.
-  - **3.1d** After the settle time, evaluate as 1.2: repeat 3.1c or accept the spread.
+  - **3.1b** [TODO] Record every loop's valve setting (turns or marks); the 3.1c step was made
+    before this, so record the settings as they are now and the size of that step.
+  - **3.1c** [DONE] Owner closed **all ground-floor loops** a very small step (reported 12-14,
+    time and amount to log: change log). Expected (HYPOTHESIS): living and dining fall, the upper
+    rooms (bathroom first) gain a little; lower total flow widens the flow-return spread (≈ 8 K
+    before), which can shorten runs: check starts and mean run length. Living at 22.3–22.8 and the
+    bathroom at the band floor: if h drops below −0.3 after settling, that is a `TempDesired`
+    question (decision table), not a reason to undo the step.
+  - **3.1d** [TODO] After ≥ 4 qualifying days from the loop step (earliest ≈ 12-18), evaluate as
+    1.2 (living − bathroom was 0.73–0.9 K on 12-09…13): repeat 3.1c or accept the spread.
   Depends on: 2.7 settled (owner).
 - [TODO] **3.2** After any manifold change: settle ≥ 4 qualifying days, log it, continue Phase 2.
   Depends on: 3.1.
@@ -314,12 +321,14 @@ References table of `doc/devices/vaillant-vws-83-2/README.md`.
 
 Done steps are in the step lists above; this lists the open state.
 - [TODO] 0.5 (informative), 0.8 (offset test at the first offset change); [DROPPED] 0.10, 0.11
-- [IN_PROGRESS] 2.7 curve 0.11 / `TempDesired` 22.5 / mode `on` since 2026-12-08 ≈ 14:57 (read back:
-  fine 26.5, W 26 at +0.06): settle ≥ 4 qualifying days (evaluate after 12-12), then check the
-  forecast at the first spells near 0…+2, +7…+10, −7…−10 (HYPOTHESIS); option: HA trigger for
-  22.0 above +7 (owner approval, design change)
-- [TODO] 3.1–3.2 balancing: waits for 2.7 settled (owner); staircase gain/loss open; 5.2
-  deferred, mode-writer review against 2.7 after tuning (owner)
+- [IN_PROGRESS] 2.7 curve 0.11 / `TempDesired` 22.5 / mode `on` since 2026-12-08 ≈ 14:57: settle
+  check passed 12-14 (h −0.20…+0.12, no change); still to check the forecast at the first spells
+  near +7…+10 and −7…−10 (HYPOTHESIS); option: HA trigger for 22.0 above +7 (owner approval,
+  design change)
+- [IN_PROGRESS] 3.1 balancing: 3.1c done (all ground-floor loops a very small step, reported
+  12-14); 3.1b record valve settings; 3.1d evaluate after ≥ 4 qualifying days (≈ 12-18);
+  staircase gain/loss open. [TODO] 3.2. 5.2 deferred, mode-writer review against 2.7 after
+  tuning (owner)
 - [DONE] 0.1–0.4, 0.6, 0.7, 0.9, 0.12, 1.x, 2.1–2.6, 3.3, 4.3, 4.5–4.10 (Phase 4 done), 5.1, 6.1; [DROPPED] 4.1, 4.2, 4.4
 - [TODO] Close; sub-plans (history, runs, decision-table, rooms) close with it
 

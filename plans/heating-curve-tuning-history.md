@@ -42,6 +42,7 @@ master's Judging rules and invariants apply.
 | 2026-12-05 (day) | Q350 week program, night step (low 100 m³/h) | 21:00–05:00 → 21:00–06:45 | Owner at the Q350 (3.3); in effect 12-06…08 |
 | 2026-12-08 (evening) | Q350 week program | 21:00–06:45 → **21:00–05:45** | Owner (3.3 closed): back to 150 m³/h at 05:45, not 05:00; 150 m³/h ≈ 15.25 h/day (≥ 12 h rule) |
 | 2026-12-08 ≈ 14:56 – 14:57 | `HeatingCurve`; `TempDesired` | 0.10 → 0.11 (HA last_changed 14:56:33); 23.0 → 22.5 (14:57:09) | Owner (2.7). `read -f` ≈ 15:00: 0.11, 22.5, `mc` FlowTempDesired 26.5, `uih` 26.00, `ehp` OutsideTemp 0.06 (was fine 27.0 / W 27 under 0.10/23.0 at the same outdoor); matches the staircase rule (x = 0.11 × (22.5 − 0.06) = 2.47 → n +4 → fine 26.5, W 26). The HA fine-setpoint sensor still showed 27.0 two minutes later: HA lags the bus, read the bus or wait for the poll |
+| reported 2026-12-14 (time not logged) | Floor loops, ground floor (all) | each closed a very small step; turns before/after not recorded | Owner (3.1c, done on all ground-floor loops, not only living). Exact time and amount: ask the owner; settle days count from the change |
 | before 2026-11-21 | `CompHysteresis` | likely 6 → 7 K | Owner, during the cycling tuning |
 | unchanged | everything else | — | current values: the note's "Owner-side configuration" |
 
@@ -161,6 +162,30 @@ explained; left in. Probably not sun (east window): radiation 10–13 h was 79/1
 but 114/135/72 on 12-10 (peak 261) with the bathroom flat at 21.8, and the rise started only at
 11 h, after the morning sun on the east side. A bath or the door kept shut fits better
 (hypothesis, not checked). 12-08 15 h…24 h: transition, not used.
+
+**12-12…13, 0.11 / 22.5** (2.7 settle days 4–5, weekend; HA 24 h means, read 12-14). Both
+qualifying (daytime radiation mean ≈ 45 / 32 W/m², peaks 171 / 88). Bathroom on 12-13 without the
+shower hours (humidity: 10 h, 21 h; 12-12 08 h and 23 h).
+
+| Day | 12-12 Sat | 12-13 Sun |
+|---|---|---|
+| Outdoor ws / geoTHERM | +2.72 / +1.78 | +3.26 / +2.57 |
+| W (`uih`) | 26 (25 at 13–14 h) | 26, 25 at 10–13 h and from 19:30 (geoTHERM ≈ +5) |
+| Living / VR 90 | 22.63 / 22.34 | 22.78 / 22.51 |
+| Office | 22.30 | 22.28 |
+| Bathroom | 21.72 | ≈ 21.8 (24 h 21.86) |
+| Bedroom / Kilian (24 h) | 21.53 / 21.76 | 21.58 / 21.88 |
+| Extract air 07–20 h | ≈ 21.53 | ≈ 21.56 |
+| h (house mean − 22.11) | +0.01 | +0.12 |
+| Compressor starts | 7 | 6 |
+
+OBSERVED: the house rose ≈ 0.2–0.3 K over 12-11 at the same W and a slightly colder outdoor;
+living peaked 23.3 (12-12 21–22 h) and 23.1 (12-13 11 h), daily range 1.1 K on 12-12; office
+22.8 on 12-12 17–19 h. HYPOTHESIS: weekend occupancy plus midday sun, perhaps catch-up after the
+W 25 hours of 12-10/11. 12-09…13 together: h −0.20…+0.12, bathroom 21.6–21.8, living means
+22.3–22.8, every other room in band, starts ≤ 8/day → 2.7 settle check passed for the
+−2.9…+3.4 band (master). From 12-13 19:30 W 25 (+3.4…+6 band); the ground-floor loop step
+(change log, reported 12-14) overlaps it.
 
 **Evening rise in the sleeping rooms** (5 min data, 11-26…12-04; table at commit
 `4865daf`): onset Kilian 21:00–21:50, bedroom 21:00–23:00, rise +0.4–0.8 K (bedroom to 21.9–22.1
