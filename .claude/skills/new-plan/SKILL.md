@@ -1,6 +1,6 @@
 ---
 name: new-plan
-description: Create or split a feature plan in plans/ (the plan format). Use before writing a new plan for feature work (a new or changed feature, a multi-step change) or when a plan is over its size cap. Not for small ad-hoc changes the owner asks for directly, nor when the owner says no plan.
+description: Before implementing a new or changed feature (automation, sensor, notification, behaviour): plan it in plans/, await approval. Also splits oversized plans. Not for small tweaks or when told no plan.
 argument-hint: <plan>
 ---
 
