@@ -1,13 +1,13 @@
 ---
-paths:
-  - "plans/**"
+name: new-plan
+description: Before implementing a new or changed feature (automation, sensor, notification, behaviour): plan it in plans/, await approval. Also splits oversized plans. Not for small tweaks or when told no plan.
+argument-hint: <plan>
 ---
 
 # Plan files (`plans/<feature>.md`)
 
-The single source for how a plan looks and is closed. The `/new-plan` command and root `CLAUDE.md`
-constraint 1 point here; do not copy this list elsewhere. Read this file before creating a plan:
-it loads by itself only once a file under `plans/` is touched.
+Create a DETAILED IMPLEMENTATION PLAN ONLY for $ARGUMENTS in `plans/`. Do NOT implement anything
+yet; after creating the plan, wait for the owner's approval.
 
 ## Creating a plan
 A plan file has:
@@ -19,7 +19,8 @@ A plan file has:
 5. Steps marked `[TODO]`, `[IN_PROGRESS]` or `[DONE]`, and a `## Status` section.
 6. Which knowledge homes it will update (the homes table in root `CLAUDE.md`). If the result changes the
    architecture, the Close step updates the design doc (K-4.1 gate).
-7. A last step named `Close`, done per `doc/KNOWLEDGE.md#K-6`.
+7. A last step `Close: done per doc/KNOWLEDGE.md#K-6` (the plan carries this pointer, so closing
+   needs nothing from this skill).
 
 Content: open work and hypotheses only, hypotheses
 marked as such, no learnings until CONFIRMED. A step that tests unit behaviour names the device
@@ -34,9 +35,3 @@ follows the implementation order, is a complete self-contained plan (all items a
 the line `Master: plans/<feature>.md`, never contradicts the master, and its Close ticks it off in
 the master. The layout check fails a `Master:` naming a missing plan or a master that does not
 name the sub-plan.
-
-## Working on a plan
-Confirmed bugs and learnings: invoke the `record-learning` skill; it routes them to their home.
-
-## Closing a plan
-At the last step, read `doc/KNOWLEDGE.md#K-6` and follow its last-step procedure (it names the other sections it needs).

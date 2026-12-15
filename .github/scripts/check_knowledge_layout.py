@@ -49,7 +49,7 @@ Fails (exit 1) when:
       - a doc/<pkg>/*.md (not devices/ or sources/) other than notes.md, design.md, tests.md and
         background*.md, not named in that package's notes.md or design.md,
   * a plans/*.md with a line `Master: plans/<x>.md` names a master that does not exist, or a
-    master that does not name the sub-plan's filename (.claude/rules/plans.md "Splitting a plan").
+    master that does not name the sub-plan's filename (.claude/skills/new-plan/SKILL.md "Splitting a plan").
   * a tracked or untracked (not ignored) text file holds a local or secret value
     (.claude/rules/no-sensitive-data.md; kinds in SENSITIVE_PATTERNS): private/link-local IP, LAN
     or DDNS host name, URL with host:port, MAC, 12-hex id, JWT, long hex, literal credential,
@@ -840,7 +840,7 @@ def check_reference_index(errors):
             )
 
 
-# Sub-plan header naming its master plan (.claude/rules/plans.md "Splitting a plan").
+# Sub-plan header naming its master plan (.claude/skills/new-plan/SKILL.md "Splitting a plan").
 MASTER_RE = re.compile(r"^Master:\s*plans/([\w.-]+\.md)", re.MULTILINE)
 
 

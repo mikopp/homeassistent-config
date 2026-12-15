@@ -23,14 +23,14 @@ Not loaded as knowledge: background and sources (guarded), manufacturer copies u
 | Home | Kind | What goes there |
 |---|---|---|
 | root `CLAUDE.md` | always | rules needed in every session (constraints, version gate, MCP, config layout, homes table) |
-| `.claude/rules/*.md` | rule | file-type rules: `ha-yaml.md`, `tests.md`, `plans.md` (plan format), `devices.md` (device-doc format), `knowledge.md` (sends here), `no-sensitive-data.md` (public repo: no local or secret values) |
+| `.claude/rules/*.md` | rule | file-type rules: `ha-yaml.md`, `tests.md`, `devices.md` (device-doc format), `knowledge.md` (sends here), `no-sensitive-data.md` (public repo: no local or secret values) |
 | `doc/<pkg>/notes.md`, `doc/<pkg>/tests.md` | rule (symlink) | what an agent must know before editing the package (K-1.1, K-3) |
-| `.claude/skills/<topic>/SKILL.md` | skill | cross-package topic knowledge and workflows (`record-learning`, `device-knowledge`) |
+| `.claude/skills/<topic>/SKILL.md` | skill | cross-package topic knowledge and workflows (`record-learning`, `device-knowledge`, `new-plan`: plan format and split) |
 | `.claude/skills/<topic>/references/*.md` | reference | a skill's detail, indexed in its `SKILL.md` (K-1.3) |
 | `doc/<pkg>/design.md` | reference | current architecture: components, decision tables, interfaces, decisions and trade-offs, known gaps, extension points (K-1.1, K-4) |
 | `doc/<pkg>/<topic>.md` | reference | lookup material the package owns (unit facts: K-9), indexed in the note header |
 | `doc/devices/<device>/` | reference | one physical unit and how it is reached, independent of the packages using it (K-9); `devices.md` loads when one is read |
-| `plans/` | reference | open work and hypotheses only; deleted when done; large ones split (`.claude/rules/plans.md`) |
+| `plans/` | reference | open work and hypotheses only; deleted when done; large ones split (`new-plan` skill) |
 | YAML comments | with the file | what a block does + one-line why + pointer (K-1.1, K-5) |
 | `doc/<pkg>/background.md`, `doc/<topic>/background.md`, `doc/sources/<pkg>/` | guarded | history, superseded designs, investigations; raw transcripts, spreadsheets. Never current behaviour; read only when the user asks for history |
 | GitHub issues | external | confirmed bug or flaky test not being fixed now; `#n` linked from the affected note; a plan only when work starts |
@@ -115,7 +115,7 @@ At a cap, move or split; never raise it:
   never delete a row or reuse a T number.
 - any other reference: split per K-1.3. A plan first collapses finished steps and distils
   confirmed facts; still over the warn level → a master plan with sub-plans
-  (`.claude/rules/plans.md`).
+  (`new-plan` skill).
 
 ### K-1.3 Splitting a reference: progressive disclosure
 
