@@ -187,6 +187,55 @@ W 25 hours of 12-10/11. 12-09…13 together: h −0.20…+0.12, bathroom 21.6–
 −2.9…+3.4 band (master). From 12-13 19:30 W 25 (+3.4…+6 band); the ground-floor loop step
 (change log, 12-14 ≈ 07:10) overlaps it.
 
+**12-14…15, after the ground-floor loop step** (3.1c; settle days 0–1, HA, read 12-16 07 h).
+**Confounded:** W 25 for the whole 12-13 19:30…12-15 22:30 (geoTHERM +4…+10), so these days show
+the step and W 25 together. Back to W 26 from 12-15 ≈ 22:30 (cold front, geoTHERM −1.4 at 03 h on
+12-16). Daytime radiation low (24 h 8 / 17 W/m², peaks 48 / 165). Bathroom without shower hours
+(humidity: 12-14 06–07, 20–23; 12-15 06–07, 20–23; plus the hour after a late shower).
+
+| Day | 12-14 Mon (step 07:10) | 12-15 Tue |
+|---|---|---|
+| Outdoor ws / geoTHERM | +5.46 / +4.64 | +6.71 / +5.92 |
+| W (`uih`) | 25 | 25 (24 at 13 h), 26 from ≈ 22:30 |
+| Living / VR 90 | 22.37 / 22.08 | 22.20 / 21.93 |
+| Office | 21.91 (Mon, occupied) | 21.88 |
+| Bathroom (cut / 24 h) | 21.56 / 21.65 | 21.65 / 21.71 |
+| Bedroom / Kilian (24 h) | 21.36 / 21.60 | 21.41 / 21.64 |
+| Extract air (24 h) | 21.26 | 21.22 |
+| h (house mean − 22.11) | −0.22 | −0.28 |
+| Compressor starts / hours | 7 / 4 | 7 / 4 |
+
+OBSERVED: against the weekdays before (12-09…11, W 26, outdoor +1.4…+4.3), 12-15 has the ground
+floor ≈ 0.2 K lower (living 22.34–22.47 → 22.20, VR 90 22.10–22.19 → 21.93) and the upper rooms
+flat or slightly up (bathroom 21.59–21.68 → 21.65, bedroom +0.05, Kilian +0.05…+0.15, office
+−0.1…−0.2), at 1 K less W and ≈ 2–3 K milder. Living − bathroom (cut) 0.73–0.79 → **0.55**; at
+night (01–05 h) 1.0 (12-13) → 0.85 → 0.52 → 0.64 (12-16, W 26 again). HYPOTHESIS: the step moves heat
+from the ground floor upward as intended; the fit (−1 K W, +3 K outdoor ≈ −0.15…0 K) explains the
+upper rooms but not the extra ≈ 0.3–0.4 K drop on the ground floor. Steady-state flow−return during
+runs ≈ 31.5 / 24.7 (≈ 7 K, as before): no visible widening; starts unchanged. Living dips 12-14 13 h
+(to 21.8) and 12-15 12–13 h (to 21.4) are sharp and short (window or door, not the loops): cut them
+when comparing hours. Not a settled result: one day, wrong W band, weekday only.
+
+**12-16 Wed, first like-for-like day** (W 26 except 13–15 h and hot water; HA 00–20 h, read 12-16
+20:25). Outdoor ws / geoTHERM ≈ +1.6 / +1.4, the same as 12-09 Wed (+1.35 / +1.35); daytime sun
+moderate (peak 155 W/m²). Bathroom without 00 h and 06–08 h (showers).
+
+| Room | 12-09 Wed (before) | 12-16 Wed (after) | Δ |
+|---|---|---|---|
+| Living / VR 90 | 22.39 / 22.19 | 22.41 / 22.13 | 0 / −0.06 |
+| Office | 22.03 | 22.13 | +0.10 |
+| Bathroom (cut) | 21.66 | 21.76 | +0.10 |
+| Bedroom / Kilian (08–20 h) | 21.16 / 21.41 | 21.58 / 21.85 | +0.4 / +0.4 |
+| Extract air 07–20 h | 21.36 (24 h) | 21.40 | ≈ 0 |
+| h | −0.20 | −0.07 | +0.13 |
+| Living − bathroom | 0.73 | 0.65 (night 01–05 h 0.64) | −0.08 |
+
+OBSERVED: at matched W, outdoor and weekday the ground floor held level and the upper rooms gained
+0.1–0.4 K; every room in its band, the bathroom in band on a weekday for the first time under 2.7.
+The day still follows ≈ 50 h of W 25 (slab lag), which would bias it low, not high. HYPOTHESIS:
+the step works as intended (heat to the upper floor); the bedroom/Kilian gain may partly be
+occupancy. One day only: 3.1d judges 12-15…18.
+
 **Evening rise in the sleeping rooms** (5 min data, 11-26…12-04; table at commit
 `4865daf`): onset Kilian 21:00–21:50, bedroom 21:00–23:00, rise +0.4–0.8 K (bedroom to 21.9–22.1
 at night); W constant, compressor starts and hot water do not line up. Explained by occupancy

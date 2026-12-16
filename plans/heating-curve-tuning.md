@@ -268,6 +268,15 @@ together, the pump speed cannot be set (device VWS-23), no flow meters.
   - **3.1d** [TODO] After ≥ 4 full qualifying days from the loop step (12-15…18, evaluate from
     12-19), evaluate as
     1.2 (living − bathroom was 0.73–0.9 K on 12-09…13): repeat 3.1c or accept the spread.
+    Early read 12-14/15 (history "Observations"): ground floor ≈ −0.2 K vs the weekdays before,
+    upper rooms flat, living − bathroom 0.55, h −0.28; confounded by W 25 (mild) on both days.
+    Compare like with like: weekdays at W 26 with outdoor +1…+4 (12-16…18 if the weather holds)
+    against 12-09…11 (living − bathroom 0.73–0.79, h −0.14…−0.20). Decide on the split first; if
+    h then sits below −0.3 at W 26, that is the decision table (`TempDesired` 23.0 may have room
+    now that living runs lower, HYPOTHESIS: re-check its 0…+2 overheat with the new split).
+    12-16 (first matched day, W 26, outdoor +1.4, vs 12-09): ground floor level, upper rooms
+    +0.1…+0.4, living − bathroom 0.65, h −0.07, every room in band. Leaning (HYPOTHESIS): accept
+    the spread rather than a second ½ turn; no `TempDesired` question at this h.
   Depends on: 2.7 settled (owner).
 - [TODO] **3.2** After any manifold change: settle ≥ 4 qualifying days, log it, continue Phase 2.
   Depends on: 3.1.
@@ -328,7 +337,8 @@ Done steps are in the step lists above; this lists the open state.
   near +7…+10 and −7…−10 (HYPOTHESIS); option: HA trigger for 22.0 above +7 (owner approval,
   design change)
 - [IN_PROGRESS] 3.1 balancing: 3.1c done (all ground-floor loops ½ turn, 12-14 ≈ 07:10); 3.1b
-  marks coarse, most ≈ 0.5 L; 3.1d evaluate from 12-19 (≥ 4 full qualifying days);
+  marks coarse, most ≈ 0.5 L; 3.1d evaluate from 12-19 (≥ 4 full qualifying days; early read
+  12-16 matched to 12-09: living − bathroom 0.73 → 0.65, h −0.07, all rooms in band);
   staircase gain/loss open. [TODO] 3.2. 5.2 deferred, mode-writer review against 2.7 after
   tuning (owner)
 - [DONE] 0.1–0.4, 0.6, 0.7, 0.9, 0.12, 1.x, 2.1–2.6, 3.3, 4.3, 4.5–4.10 (Phase 4 done), 5.1, 6.1; [DROPPED] 4.1, 4.2, 4.4
