@@ -1,7 +1,8 @@
 ---
 # Knowledge layout (doc/KNOWLEDGE.md K-6, K-8): every plans/*.md has a Status section and a
 # Close step, every packages/*.yaml has a note symlink in .claude/rules/packages/, every
-# doc/devices/<device>/ meets the K-9 format.
+# doc/devices/<device>/ meets the K-9 format, and no tracked file holds a local or secret value
+# (.claude/rules/no-sensitive-data.md; hits printed masked, the log is public).
 # Its own workflow so it needs no Docker and no pip install (the script is stdlib only).
 name: Knowledge Layout
 
@@ -22,5 +23,5 @@ jobs:
         uses: actions/checkout@v7
 
       # Runner's preinstalled python3 is enough; the script exits 1 and prints each violation.
-      - name: Check plans and package notes
+      - name: Check knowledge layout and sensitive data
         run: python3 .github/scripts/check_knowledge_layout.py

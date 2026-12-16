@@ -98,3 +98,19 @@ edited. 3 runs, one model, one task. T7 was not re-run.
 - Headless re-test of the reworded CLAUDE.md constraint 1 (plan-less small work).
 - Sonnet instead of haiku.
 - More than 3 runs per task.
+
+## No local or secret data (plan no-sensitive-data, #215)
+
+- Audit (2026-12-13) of master, all remote branches and history: no credential, MAC or personal
+  e-mail was ever pushed; `secrets.yaml` never committed. Found: the Loxone Miniserver LAN address,
+  the Victron portal id, a go-e serial, Somfy io node ids, a chat share link, a local user name.
+  Root cause: no general rule, and several knowledge homes (K-9 addressing, device templates,
+  ha-mcp device info) invited such values; the layout check ran only after a push.
+- Result: one rule (`.claude/rules/no-sensitive-data.md`), a masked scan in the layout check plus
+  pre-commit and commit-msg hooks. Owner decisions: portal id and the Linz-centre coordinates kept
+  via `SENSITIVE_ALLOW`; CLAUDE.md and KNOWLEDGE.md warn-level overshoot accepted; the ebusd example
+  config skipped by path; a local literal denylist declined.
+- Loxone: `update_loxone` had no caller in the repo or the live install and was removed;
+  `send_to_loxone` is the only rest command, so one URL secret.
+- #204 merged before #215 and brought the Somfy io node ids to master; redacted at the Close. They
+  stay in git history (no history rewrite: local ids, owner's call).

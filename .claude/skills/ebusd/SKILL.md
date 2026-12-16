@@ -42,6 +42,7 @@ A permission prompt is not consent: stop and ask in chat first.
 - Open, read, list, copy or search anything under `.claude/skills/ebusd/`.
 - Find out, guess, ask for or record the ebusd host or port, by any means: files, script options
   (`-s`, `-p`), command output, ha-mcp, DNS, network tools, scanning.
-- Repeat or record a host, address or port that appears in any output.
+- Repeat or record a host, address or port that appears in any output
+  (`.claude/rules/no-sensitive-data.md`).
 - Work around these rules: another script path, shortcut letters (`r`, `w`), retry loops,
   troubleshooting the connection.

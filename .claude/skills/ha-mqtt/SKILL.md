@@ -8,7 +8,7 @@ description: "MQTT sensors in this repo: unique_id vs entity_id/default_entity_i
 HA MQTT platform semantics only. A unit's topics, payload forms and broker bridge wiring live in its
 device doc (`interface.md` `## Access`, `device-knowledge` skill).
 
-Grades: **CONFIRMED** = source read at the pinned version (`.github/ha-versions/ha/Dockerfile` `FROM`),
+Grades: **CONFIRMED** = source read at the pinned version (`ci/versions/ha/Dockerfile` `FROM`),
 stack trace, or deterministic repro. Never promote a grade without new evidence.
 
 ## `unique_id` is NOT the entity ID
@@ -19,7 +19,7 @@ General rule (never derive an ID from `unique_id:` or `name:`; look it up): `.cl
   → `binary_sensor.loxone_heating_heating_loxone_warm_enough`); `suggested_area` can add an area
   prefix on a new registration.
 - `default_entity_id:` only applies at first creation; for an existing entity a UI rename wins.
-  When absent or possibly renamed: ha-mcp `ha_get_entity(unique_id="<unique_id>")`.
+  When absent or possibly renamed: look it up live (`.claude/rules/ha-yaml.md` "Entity IDs").
 
 ## `value_template` and empty payloads (CONFIRMED 2026.10.1, `components/mqtt/sensor.py::_update_state`, corroborated by sensor.mqtt docs)
 - On a sensor with `device_class`/`unit_of_measurement`/`state_class`:

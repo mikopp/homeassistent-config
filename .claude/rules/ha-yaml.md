@@ -43,8 +43,9 @@ How HA picks the ID (CONFIRMED, source 2026.10.1 `helpers/entity_platform.py`, `
 4. Taken: `_2` suffix. The ID is fixed at first registration; later YAML or HA changes do not move
    it, so older entities may lack the area part that a new one would get.
 Rules:
-- Never derive an ID from `unique_id:` or `name:`. Use `default_entity_id:` from the defining block,
-  or look the ID up via ha-mcp `ha_get_entity(unique_id=...)`.
+- Never derive an ID from `unique_id:` or `name:`: use the block's `default_entity_id:` or ha-mcp
+  `ha_get_entity(unique_id=...)`; if missing (OBSERVED), match integration + device
+  + `original_name` via `render_template`.
 - A wrong ID fails silently as "entity not available".
 - MQTT specifics (`default_entity_id` vs UI rename): `ha-mqtt` skill.
 

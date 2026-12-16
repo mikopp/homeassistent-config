@@ -15,7 +15,7 @@ Raw material, never edited, guarded (`doc/sources/pergola/`):
   calculations (columns C, D, H and cells L7/L8 are referenced in PG-B4).
 
 Outside the repo (read only after asking the user):
-- Loxone config file: `C:\Users\mikop\Documents\Loxone\Loxone Config\Projects\Haus.Loxone`
+- Loxone config file: `C:\Users\<user>\Documents\Loxone\Loxone Config\Projects\Haus.Loxone`
 - Loxone config documentation: https://www.loxone.com/enen/kb-cat/loxone-config/
 
 ## PG-B2 Facts corrected when the design doc was rebuilt (2026-11-07)

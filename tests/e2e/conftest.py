@@ -13,7 +13,7 @@ Parts, top to bottom:
   through the real config flows, entity ids made production-like, restarted into a clean boot);
 - `restart_ha`, `ha_log`, `publish`: what the tests use.
 
-Environment: `E2E_IMAGE` (default: the `FROM` line of .github/ha-versions/ha/Dockerfile),
+Environment: `E2E_IMAGE` (default: the `FROM` line of ci/versions/ha/Dockerfile),
 `E2E_ARTIFACTS` (where logs land, default `tests/e2e/.artifacts`).
 
 Run: pytest -c tests/e2e/pytest.ini --confcutdir tests/e2e --rootdir . tests/e2e -p no:pytest_homeassistant
@@ -171,8 +171,8 @@ WORKDAY_OPTIONS = {
     "workdays": ["mon", "tue", "wed", "thu", "fri"],
     "excludes": ["sat", "sun", "holiday"],
     "days_offset": 0,
-    "add_holidays": [],
-    "remove_holidays": [],
+    # A section of the options step (HA 2026.12 config flow; older entries are migrated to it).
+    "custom_holidays": {"add_holidays": [], "remove_holidays": []},
 }
 
 

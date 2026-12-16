@@ -45,6 +45,10 @@ class Allowed(NamedTuple):
     only_if_log_has: re.Pattern[str] | None = None  # the cause that must also be in the log
 
 
+# HA's warning when an action targets weather.home and it does not exist (Met.no unreachable).
+WEATHER_HOME_MISSING = re.compile(r"\[homeassistant\.helpers\.service\] Referenced entities weather\.home are missing")
+
+
 # Noise from outside this config. Nothing here may hide an error of our own YAML.
 EXTERNAL_NOISE = [
     # default_config loads bluetooth; on a host with a Bluetooth stack (the GitHub runner) HA
@@ -92,16 +96,17 @@ EXTERNAL_NOISE = [
         only_if_log_has=re.compile(r"Cannot connect to host [\w.]*radio-browser\.info"),
     ),
     # Follow-ups of an unreachable Met.no: weather.home is then missing, so the forecast call of
-    # packages/heating_cooling_indicator.yaml finds no entity. Allowed only together with that cause.
+    # packages/heating_cooling_indicator.yaml finds no entity. Allowed only together with HA's own
+    # warning that weather.home is missing (pymetno raises instead of logging the failed access).
     Allowed(
         re.compile(r"trigger_update_coordinator.*did not match any entities"),
         "weather.get_forecasts has no weather entity while Met.no is unreachable",
-        only_if_log_has=re.compile(r"\[metno\] Access to"),
+        only_if_log_has=WEATHER_HOME_MISSING,
     ),
     Allowed(
         re.compile(r"^homeassistant Error doing job: Task exception was never retrieved"),
         "the asyncio companion of the line above (same cause)",
-        only_if_log_has=re.compile(r"\[metno\] Access to"),
+        only_if_log_has=WEATHER_HOME_MISSING,
     ),
 ]
 

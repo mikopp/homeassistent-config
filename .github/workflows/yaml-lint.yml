@@ -16,7 +16,7 @@ jobs:
       - name: Read Python version
         id: pyver
         run: |
-          echo "version=$(awk -F'[:@ ]' '/^FROM /{print $3}' .github/ha-versions/python/Dockerfile)" >> "$GITHUB_OUTPUT"
+          echo "version=$(awk -F'[:@ ]' '/^FROM /{print $3}' ci/versions/python/Dockerfile)" >> "$GITHUB_OUTPUT"
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -59,7 +59,7 @@ jobs:
       - name: Read Python version
         id: pyver
         run: |
-          echo "version=$(awk -F'[:@ ]' '/^FROM /{print $3}' .github/ha-versions/python/Dockerfile)" >> "$GITHUB_OUTPUT"
+          echo "version=$(awk -F'[:@ ]' '/^FROM /{print $3}' ci/versions/python/Dockerfile)" >> "$GITHUB_OUTPUT"
 
       - name: Set up Python
         uses: actions/setup-python@v7

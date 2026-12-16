@@ -1,7 +1,7 @@
 # Home Assistant Config — Claude Instructions
 
 ## Important constraints for this project:
-1. Feature work: ALWAYS create/maintain a plan file in `plans/`; read `.claude/rules/plans.md` first. Small ad-hoc changes the owner asks for directly need no plan.
+1. Feature work: ALWAYS create/maintain a plan file in `plans/`; create it with the `new-plan` skill. Small ad-hoc changes the owner asks for directly need no plan.
 2. NEVER start implementation without explicit approval
 3. ALWAYS await step-by-step instructions and explicit approval before coding
 4. ALWAYS update the plan file's status section after each step
@@ -10,6 +10,8 @@
 7. User will deploy via `git pull` on the HA host, NEVER do that yourself
 8. ALL files use LF (Linux) line endings — never CRLF. Before committing run `git ls-files --eol`
    (nothing may show `w/crlf` or `i/crlf`). Enforced by `.gitattributes` (`eol=lf`) and `.editorconfig`.
+9. Public repo: no IP, host, serial, token or coordinates in any file, commit message or PR body;
+   roles, placeholders, `!secret` (`.claude/rules/no-sensitive-data.md`).
 
 Deploy/migration docs come from `git diff origin/master...HEAD`, never the live system.
 
@@ -20,17 +22,17 @@ Before pushing / at the end of a task the full `.github/scripts/ci-local.sh` (no
 checks, knowledge-layout check and all of `tests/ha` (no Docker); it skips `tests/ha` when no path in
 `.github/test-paths` changed (`--all` forces). `--e2e` adds `tests/e2e` (Docker). A targeted run never counts. Usage: script header. CI runs both
 (`tests.yaml`, `e2e.yaml`). Prerequisites: python3.15 (tooling; yamllint goes into `.venv`), python3.14
-(what HA requires, pinned in `.github/ha-versions/ha-python.txt`) and mosquitto at the version pinned in
-`.github/ha-versions/mosquitto/Dockerfile` (the HA Mosquitto app's broker; Linux:
+(what HA requires, pinned in `ci/versions/ha-python.txt`) and mosquitto at the version pinned in
+`ci/versions/mosquitto/Dockerfile` (the HA Mosquitto app's broker; Linux:
 `.github/scripts/install-mosquitto.sh`).
 
 ## HA version gate — check before trusting any info
-The pinned HA version is the `FROM` line of `.github/ha-versions/ha/Dockerfile` (an image tag like
+The pinned HA version is the `FROM` line of `ci/versions/ha/Dockerfile` (an image tag like
 `ghcr.io/home-assistant/home-assistant:2026.11.1`; Dependabot bumps it; the e2e layer runs this image).
 Never read `.HA_VERSION` (removed in #116). Before applying ANY info from web search, HA docs, ha-mcp
 or even this repo's own code/comments, check it holds for that major version: HA renames/removes
 config keys and shifts YAML syntax. The pytest-homeassistant
-pin in `requirements_test.txt` (in-process tests; same release as the image), the Python and the mosquitto pins are guarded by
+pin in `requirements_test.txt` (in-process tests; same YYYY.M release line as the image, the patch may differ), the Python and the mosquitto pins are guarded by
 `tests/ha/test_versions.py`.
 
 - Read the `FROM` line first, at the start of any research into HA behavior/config/docs. The live
@@ -82,8 +84,8 @@ Kinds (`doc/KNOWLEDGE.md#K-1`): **always** = in every session; **rule** = a Clau
 |---|---|---|
 | `CLAUDE.md`, skill descriptions | always | this file; skill triggers |
 | `doc/<pkg>/notes.md` | rule (symlink) | what to know before editing one package (invariants, quirks, entity map) |
-| `.claude/rules/*.md` | rule | file-type rules (`ha-yaml.md`, `tests.md`, `plans.md`, `devices.md`, `knowledge.md`) |
-| `.claude/skills/<topic>/SKILL.md` | skill | cross-package topic knowledge and workflows (`record-learning`, `device-knowledge`) |
+| `.claude/rules/*.md` | rule | file-type rules (`ha-yaml.md`, `tests.md`, `devices.md`, `knowledge.md`) |
+| `.claude/skills/<topic>/SKILL.md` | skill | cross-package topic knowledge and workflows (`record-learning`, `device-knowledge`, `new-plan`) |
 | `doc/<pkg>/design.md` | reference | architecture, decisions, trade-offs, gaps; no implementation detail |
 | `doc/devices/<device>/` | reference | one physical unit, how it is reached, its registers; tagged facts (`device-knowledge` skill) |
 | skill `references/`, `doc/<pkg>/<topic>.md` | reference | detail split off a skill or note; listed in its index with a read-when condition |

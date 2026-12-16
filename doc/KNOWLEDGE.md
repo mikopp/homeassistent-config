@@ -23,14 +23,14 @@ Not loaded as knowledge: background and sources (guarded), manufacturer copies u
 | Home | Kind | What goes there |
 |---|---|---|
 | root `CLAUDE.md` | always | rules needed in every session (constraints, version gate, MCP, config layout, homes table) |
-| `.claude/rules/*.md` | rule | file-type rules: `ha-yaml.md`, `tests.md`, `plans.md` (plan format), `devices.md` (device-doc format), `knowledge.md` (sends here) |
+| `.claude/rules/*.md` | rule | file-type rules: `ha-yaml.md`, `tests.md`, `devices.md` (device-doc format), `knowledge.md` (sends here), `no-sensitive-data.md` (public repo: no local or secret values) |
 | `doc/<pkg>/notes.md`, `doc/<pkg>/tests.md` | rule (symlink) | what an agent must know before editing the package (K-1.1, K-3) |
-| `.claude/skills/<topic>/SKILL.md` | skill | cross-package topic knowledge and workflows (`record-learning`, `device-knowledge`) |
+| `.claude/skills/<topic>/SKILL.md` | skill | cross-package topic knowledge and workflows (`record-learning`, `device-knowledge`, `new-plan`: plan format and split) |
 | `.claude/skills/<topic>/references/*.md` | reference | a skill's detail, indexed in its `SKILL.md` (K-1.3) |
 | `doc/<pkg>/design.md` | reference | current architecture: components, decision tables, interfaces, decisions and trade-offs, known gaps, extension points (K-1.1, K-4) |
 | `doc/<pkg>/<topic>.md` | reference | lookup material the package owns (unit facts: K-9), indexed in the note header |
 | `doc/devices/<device>/` | reference | one physical unit and how it is reached, independent of the packages using it (K-9); `devices.md` loads when one is read |
-| `plans/` | reference | open work and hypotheses only; deleted when done; large ones split (`.claude/rules/plans.md`) |
+| `plans/` | reference | open work and hypotheses only; deleted when done; large ones split (`new-plan` skill) |
 | YAML comments | with the file | what a block does + one-line why + pointer (K-1.1, K-5) |
 | `doc/<pkg>/background.md`, `doc/<topic>/background.md`, `doc/sources/<pkg>/` | guarded | history, superseded designs, investigations; raw transcripts, spreadsheets. Never current behaviour; read only when the user asks for history |
 | GitHub issues | external | confirmed bug or flaky test not being fixed now; `#n` linked from the affected note; a plan only when work starts |
@@ -46,6 +46,8 @@ Rules:
   and `cat` of `doc/**/background*.md`, `doc/sources/**` (Grep passes, K-8); the layout check warns
   on any other mention.
 - No dated logs anywhere (`evidence.md` T rows are evidence, not logs: K-9). Git and PRs are the log.
+- **No local or secret values in any home** (IPs, hosts, serials, tokens, coordinates): roles and
+  placeholders only; the single home is `.claude/rules/no-sensitive-data.md`, enforced by K-8.
 
 ### K-1.1 Note, YAML comment or design doc?
 
@@ -113,7 +115,7 @@ At a cap, move or split; never raise it:
   never delete a row or reuse a T number.
 - any other reference: split per K-1.3. A plan first collapses finished steps and distils
   confirmed facts; still over the warn level → a master plan with sub-plans
-  (`.claude/rules/plans.md`).
+  (`new-plan` skill).
 
 ### K-1.3 Splitting a reference: progressive disclosure
 
@@ -310,7 +312,9 @@ headless in this repo 2026-11-07 (K-7 method), OBSERVED as in `record-learning` 
 - Rules are context, not enforcement: what must never happen (CRLF, YAML errors) needs a check
   (`.gitattributes`, `ci-local.sh`, CI).
 - `.github/scripts/check_knowledge_layout.py` (`ci-local.sh`, workflow `knowledge-layout.yml`)
-  enforces this layout; the full list is its docstring. Not yet checked: K-4 template sections.
+  enforces this layout and scans every tracked text file for local or secret values
+  (`.claude/rules/no-sensitive-data.md`; also run by `.githooks/pre-commit`); the full list is its
+  docstring. Not yet checked: K-4 template sections.
 - Word a findings trigger by the concrete case ("measured value, hardware quirk, user-supplied
   reason": 3/3), not the category ("bug or non-obvious fact": 1/3, haiku). (OBSERVED)
 
@@ -318,12 +322,12 @@ headless in this repo 2026-11-07 (K-7 method), OBSERVED as in `record-learning` 
 
 What a physical unit is, does and answers, independent of which package uses it: identity,
 references (manuals by document number and page, catalogs, software docs), behaviour, how it can
-and **cannot** be steered (first-class, never dropped silently), how it is reached (access path,
-registers) and the tests behind each fact. Any hardware (heat pump, ventilation, Somfy, Victron).
+and **cannot** be steered (first-class, never dropped silently), how it is reached by role (access
+path, registers; never an IP, host, port or serial) and the tests behind each fact. Any hardware (heat pump, ventilation, Somfy, Victron).
 
 - **One home per fact** (K-1.1 first row). True of the unit whatever package uses it = device
   doc, including how it is reached: access path (bus, gateway, the program or HA integration in
-  between and its config source), addressing, polling limits, write semantics and the wiring a
+  between and its config source), addressing (bus address, circuit, unit id), polling limits, write semantics and the wiring a
   write needs, register definitions, and quirks of the software in between as they affect this
   unit. How a package uses the unit (entity map, which register it reads and why, its decisions,
   workarounds) = the package note or design, which points to the device doc (`(device <ID>)`, or

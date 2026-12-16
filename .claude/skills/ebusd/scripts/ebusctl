@@ -4,7 +4,8 @@
 # Local changes, marked "LOCAL":
 #   - plain-bash option parsing and bash's /dev/tcp instead of getopt and nc, so it runs unchanged on
 #     Linux and macOS (BSD getopt has no long options, macOS nc has no -q); needs only bash >= 3.2;
-#   - the default host/port come from the git-ignored config file next to this skill;
+#   - the default host/port come from the git-ignored config file next to this skill; symlinks to
+#     this script are followed to find it, so it can be linked into PATH;
 #   - the host, its addresses and the port are masked in all output; connect errors are generic.
 # ebusctl - tool for accessing ebusd via TCP.
 # this can either pass excess arguments to ebusd and then quit,
@@ -34,7 +35,18 @@ server=localhost
 port=8888
 # LOCAL: override the defaults from the git-ignored .ebusctl.conf next to this skill (host=, port=
 # lines; parsed, never sourced, so the file cannot run code). -s / -p below still win.
-conf="$(dirname "${BASH_SOURCE[0]}")/../.ebusctl.conf"
+# LOCAL: follow symlinks (e.g. ~/.local/bin/ebusctl -> this file) so the config is found next to
+# the real script, not next to the link. Plain loop: works with bash 3.2 and BSD readlink, and with
+# relative link targets (resolved against the link's own folder).
+self="${BASH_SOURCE[0]}"
+while [ -L "$self" ]; do
+  target="$(readlink "$self")"
+  case "$target" in
+    /*) self="$target" ;;
+    *)  self="$(dirname "$self")/$target" ;;
+  esac
+done
+conf="$(cd "$(dirname "$self")" && pwd -P)/../.ebusctl.conf"
 if [ -r "$conf" ]; then
   while IFS='=' read -r key value || [ -n "$key" ]; do
     value="${value%%#*}"; value="${value//[[:space:]]/}"; key="${key//[[:space:]]/}"

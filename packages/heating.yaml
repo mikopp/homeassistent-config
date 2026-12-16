@@ -550,8 +550,7 @@ utility_meter:
     unique_id: heating_yield_daily
     source: sensor.geotherm_heating_yield_total
     cycle: daily
-  # Shelly Pro 3EM "Heizung Energy" (packages/energy.yaml). Entity id derived the same way as
-  # sensor.technikraum_heizung_heizung_power (area + device + name); verify it after deploy.
+  # Shelly Pro 3EM "Heizung Energy" (packages/energy.yaml); live id → doc/energy/notes.md (Entity map).
   heating_electricity_daily:
     name: "Heating Electricity Daily"
     unique_id: heating_electricity_daily

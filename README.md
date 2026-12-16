@@ -113,13 +113,13 @@ Dashboard element fragments live in `dashboards/elements/` and are included via 
 Runs on pull requests and on pushes to `master`. Home Assistant core runs inside pytest (pytest-homeassistant) with this repo's real packages loaded, and a real mosquitto per test for the MQTT inputs.
 
 1. Skips the test steps on a pull request that touches none of the paths in `.github/test-paths` (the job still reports green)
-2. Sets up the Python Home Assistant requires (`.github/ha-versions/ha-python.txt`) and installs `requirements_test.txt` (pip cache keyed on that file)
-3. Installs the pinned mosquitto (`.github/scripts/install-mosquitto.sh`): the broker of the official Home Assistant Mosquitto app, version pinned in `.github/ha-versions/mosquitto/Dockerfile` (bumped by Dependabot)
+2. Sets up the Python Home Assistant requires (`ci/versions/ha-python.txt`) and installs `requirements_test.txt` (pip cache keyed on that file)
+3. Installs the pinned mosquitto (`.github/scripts/install-mosquitto.sh`): the broker of the official Home Assistant Mosquitto app, version pinned in `ci/versions/mosquitto/Dockerfile` (bumped by Dependabot)
 4. Installs the custom components of `tests/custom_components.yaml` (`.github/scripts/install_custom_components.py`)
 5. Runs `pytest tests/ha`; `tests/ha/test_versions.py` fails when the Home Assistant, Python or mosquitto versions drift apart
 
 ### `e2e.yaml` — real Home Assistant in Docker (`tests/e2e`)
-Same triggers and change detection, plus a nightly run against the Home Assistant beta image (informational). Boots this repo's real `configuration.yaml` in the pinned image (`.github/ha-versions/ha/Dockerfile`) against the host mosquitto: full boot of every package, `check_config`, totals surviving a real restart, and a log free of errors and deprecations. Logs of a failed run are uploaded as an artifact.
+Same triggers and change detection, plus a nightly run against the Home Assistant beta image (informational). Boots this repo's real `configuration.yaml` in the pinned image (`ci/versions/ha/Dockerfile`) against the host mosquitto: full boot of every package, `check_config`, totals surviving a real restart, and a log free of errors and deprecations. Logs of a failed run are uploaded as an artifact.
 
 **Run the checks locally:** `.github/scripts/ci-local.sh` (needs `brew install yamllint python@3.15 python@3.14 mosquitto`; builds `.venv` and `.venv-test` itself) runs the YAML checks and the in-process suite; `--e2e` adds the Docker layer. While developing, `--package <name>` or `-- <pytest test id / args>` runs only the matching `tests/ha` tests (`--yaml`: only the YAML checks); the full run without arguments is the pre-push check. Like GitHub CI, it runs `tests/ha` only when the branch changes a path in `.github/test-paths`; a docs/rules/plans-only change runs the YAML and knowledge checks alone (`--all` forces the tests; usage: header of the script).
 
@@ -133,7 +133,7 @@ Runs on every push and on manual dispatch; checks only, it never commits.
 ### `knowledge-layout.yml` — knowledge layout
 Runs `.github/scripts/check_knowledge_layout.py` (stdlib only; also part of `ci-local.sh`). It checks the agent knowledge described in `doc/KNOWLEDGE.md`, where every file is one of four kinds: *always* (root `CLAUDE.md`, skill descriptions), *rule* (`.claude/rules/**`, including the symlinked package notes; loads when a matching file is touched), *skill* (`.claude/skills/<topic>/SKILL.md`; loads when invoked) or *reference* (design docs, device docs, package reference docs, skill `references/`, plans; read on demand through a read-when pointer).
 
-- **Errors:** plan Status and Close steps and sub-plan `Master:` links; package note symlinks; design-doc IDs and references to them; device-doc format and `(device <ID>)` anchors; size caps per kind (K-1.2); skill and rule frontmatter; reference indexes (every skill, device or package reference file is named by its index; device `access-*`/`registers-*` parts by `interface.md`, and each device part names its index in its opening lines).
+- **Errors:** plan Status and Close steps and sub-plan `Master:` links; package note symlinks; design-doc IDs and references to them; device-doc format and `(device <ID>)` anchors; size caps per kind (K-1.2); skill and rule frontmatter; reference indexes (every skill, device or package reference file is named by its index; device `access-*`/`registers-*` parts by `interface.md`, and each device part names its index in its opening lines); local or secret values (private IPs, LAN hosts, MACs, serials, tokens, coordinates …) in any tracked text file, printed masked (`.claude/rules/no-sensitive-data.md`).
 - **Warnings:** warn-level size caps, history markers in design docs, mentions of background or sources in agent knowledge.
 
 The full list is in the script's docstring.
@@ -145,6 +145,8 @@ The full list is in the script's docstring.
 Credentials and local IP addresses are stored in `secrets.yaml` (excluded from the repository via `.gitignore`). The file `fakesecrets.yaml` contains placeholder entries used by CI in place of the real secrets file.
 
 Copy `fakesecrets.yaml` to `secrets.yaml` and fill in your actual values before running Home Assistant locally.
+
+The repository is public: no IP, host name, serial, token or coordinates go into any file, commit message or PR body (`.claude/rules/no-sensitive-data.md`). Enable the local hooks once per clone, so a leak is refused before it is committed: `git config core.hooksPath .githooks` (`pre-commit` scans the staged files, `commit-msg` the message).
 
 ---
 

@@ -34,7 +34,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DOCKERFILE = ROOT / ".github" / "ha-versions" / "ha" / "Dockerfile"
+DOCKERFILE = ROOT / "ci" / "versions" / "ha" / "Dockerfile"
 
 
 def _load_installer():
@@ -69,7 +69,7 @@ CHECK_CONFIG_FAILURE = ("invalid config", "invalid slug", "setup of package", "e
 
 
 def image_from_dockerfile() -> str:
-    """The pinned HA image: the `FROM` line of .github/ha-versions/ha/Dockerfile.
+    """The pinned HA image: the `FROM` line of ci/versions/ha/Dockerfile.
 
     Read from the file every time (Dependabot bumps it); never `:stable`.
     """

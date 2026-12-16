@@ -3,7 +3,8 @@
 > **TEMPLATE.** Copy this folder to `doc/devices/<maker>-<model>/` (`device-knowledge` skill),
 > then delete this banner and every `<placeholder>` row. Never cite the template.
 
-Only the unit, independent of HA. Format and evidence tags: `.claude/rules/devices.md`.
+Only the unit, independent of HA. Format and evidence tags: `.claude/rules/devices.md`. By role,
+never this installation's IP, host, port, serial or MAC (`.claude/rules/no-sensitive-data.md`).
 
 ## Identity
 
@@ -11,9 +12,9 @@ Only the unit, independent of HA. Format and evidence tags: `.claude/rules/devic
 |---|---|
 | Prefix | <PFX> (fact IDs `<PFX>-<n>`, repo-unique) |
 | Maker, model | <maker> <model> [<REF> p.<n>] |
-| Article / part no. | <no.> [T<n>] (type plate) |
+| Article / part no. | <no.> [T<n>] (type plate; never the serial) |
 | Firmware / controller | <version> [T<n>] |
-| Interface | <bus or protocol, gateway, address> [T<n>] |
+| Interface | <bus or protocol, gateway by role, bus address> [T<n>] |
 | Installed | <where, what it serves> |
 
 ## References

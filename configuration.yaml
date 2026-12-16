@@ -21,8 +21,8 @@ automation: !include automations.yaml
 script: !include scripts.yaml
 scene: !include scenes.yaml
 
+# Main dashboard stays UI-editable: storage is the default (a top-level `mode:` is invalid since HA 2026.12).
 lovelace:
-  mode: storage # Keeps your main dashboard editable in the UI
   dashboards:
     pergola-management: # The URL will be /pergola-management
       mode: yaml
@@ -43,15 +43,12 @@ lovelace:
       filename: dashboards/heating-dashboard.yaml
       show_in_sidebar: true
 
+# Loxone Miniserver: sets virtual input `input_name` to `value`. The URL (with the Miniserver's LAN
+# address) is a templated `!secret`: the repo is public (.claude/rules/no-sensitive-data.md);
+# fakesecrets.yaml shows the shape.
 rest_command:
-  update_loxone:
-    url: "http://192.168.1.92/jdev/sps/io/{{ parameter }}"
-    username: !secret loxone_user
-    password: !secret loxone_pwd
-    method: GET
   send_to_loxone:
-    # Replace with your Miniserver IP, Username, and Password
-    url: "http://192.168.1.92/jdev/sps/io/{{ input_name }}/{{ value }}"
+    url: !secret loxone_send_url
     method: GET
     username: !secret loxone_user
     password: !secret loxone_pwd

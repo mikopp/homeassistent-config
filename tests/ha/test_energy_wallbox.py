@@ -8,8 +8,8 @@ The go-e entities come from
 MQTT discovery in production (not from this repo's YAML), so there is no real path for them in
 the test HA: they are seeded, and the test reads the REAL wrapper templates' results.
 
-ONE test on ONE fresh HA (stateless formulas, no clock, no automations):
-it loops over the cases, collects every failure and fails with one assert that lists them all.
+ONE test on ONE fresh HA (stateless formulas, no clock, no automations): it first checks the
+wrappers' own state_class / device_class / unit, then loops over the cases, collects every failure and fails with one assert that lists them all.
 """
 
 from __future__ import annotations
@@ -27,13 +27,14 @@ _ENERGY_SRC = "sensor.go_echarger_homekopp_total_energy_charged"
 
 
 def _power(value: str, unit: str = "W") -> tuple[str, dict]:
-    """A go-e total-power state with an explicit unit (as the discovery payload declares it)."""
-    return value, {"unit_of_measurement": unit, "device_class": "power", "state_class": "measurement"}
+    """A go-e total-power state with an explicit unit and no state_class, as the live discovery
+    entity declares it (tests/baseline.py)."""
+    return value, {"unit_of_measurement": unit, "device_class": "power"}
 
 
 def _energy(value: str, unit: str = "Wh") -> tuple[str, dict]:
-    """A go-e lifetime-energy state, seeded WITHOUT state_class: the wrapper must supply
-    total_increasing itself whatever the source declares."""
+    """A go-e lifetime-energy state, seeded WITHOUT state_class (live declares total_increasing,
+    tests/baseline.py): the wrapper must supply total_increasing itself (_WRAPPER_ATTRS)."""
     return value, {"unit_of_measurement": unit, "device_class": "energy"}
 
 
@@ -103,6 +104,26 @@ CASES = [
 ]
 
 
+# What the Energy Dashboard needs from each wrapper, declared by the wrapper itself: the seeded
+# sources carry no state_class, so these values cannot come from the source.
+_WRAPPER_ATTRS = {
+    "power": {"state_class": "measurement", "device_class": "power", "unit_of_measurement": "W"},
+    "energy": {"state_class": "total_increasing", "device_class": "energy", "unit_of_measurement": "kWh"},
+}
+
+
+def _check_attrs(hass: HomeAssistant, wrappers: dict[str, str]) -> list[str]:
+    """Compare each wrapper's dashboard attributes with _WRAPPER_ATTRS; one message per mismatch."""
+    failures = []
+    for key, want in _WRAPPER_ATTRS.items():
+        state = hass.states.get(wrappers[key])
+        for attr, value in want.items():
+            got = state.attributes.get(attr) if state else None
+            if got != value:
+                failures.append(f"attributes: {wrappers[key]} {attr} = {got!r}, want {value!r}")
+    return failures
+
+
 def _check(hass: HomeAssistant, wrappers: dict[str, str], expect: dict, where: str) -> list[str]:
     """Compare each wrapper's state with its predicate; return one message per mismatch."""
     failures = []
@@ -122,7 +143,9 @@ async def test_wallbox_wrappers(ha: HomeAssistant) -> None:
         "power": entity_id(ha, "sensor", "template", "wallbox_power"),
         "energy": entity_id(ha, "sensor", "template", "wallbox_energy"),
     }
-    failures: list[str] = []
+    # Sources without state_class (_RESET): the wrappers must still declare the dashboard attributes.
+    await seed(ha, _RESET)
+    failures: list[str] = _check_attrs(ha, wrappers)
     for case in CASES:
         # Reset both sources and prove the wrappers re-rendered from them.
         await seed(ha, _RESET)

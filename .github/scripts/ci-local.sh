@@ -6,8 +6,8 @@
 # Prerequisites (macOS): brew install python@3.15 python@3.14 mosquitto (yamllint is installed
 # into .venv)
 #   - python@3.14: the in-process suite runs on the Python Home Assistant requires
-#     (.github/ha-versions/ha-python.txt); without it that step is SKIPPED, loudly.
-#   - mosquitto: must be the version pinned in .github/ha-versions/mosquitto/Dockerfile (the Home
+#     (ci/versions/ha-python.txt); without it that step is SKIPPED, loudly.
+#   - mosquitto: must be the version pinned in ci/versions/mosquitto/Dockerfile (the Home
 #     Assistant Mosquitto app's). On Linux with Docker the script installs it by itself
 #     (.github/scripts/install-mosquitto.sh); elsewhere install that version yourself, or the
 #     step fails with the fix (tests/ha/test_versions.py is the check).
@@ -90,9 +90,9 @@ TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 FAILED=()
 
-# Pick the Python pinned for CI (.github/ha-versions/python/Dockerfile), falling
+# Pick the Python pinned for CI (ci/versions/python/Dockerfile), falling
 # back to plain python3 if that exact minor version is not installed.
-PYVER=$(awk -F'[:@ ]' '/^FROM /{print $3}' .github/ha-versions/python/Dockerfile)
+PYVER=$(awk -F'[:@ ]' '/^FROM /{print $3}' ci/versions/python/Dockerfile)
 PY=$(command -v "python$PYVER" || command -v python3) || { echo "No python3 found"; exit 1; }
 
 # sha256_of: sha256 of stdin (sha256sum on Linux, shasum on macOS, which has no sha256sum).
@@ -187,8 +187,8 @@ SKIPPED=()
 # setup_tests_ha: the one shared setup for every tests/ha call (venv, custom component, pinned
 # mosquitto on PATH). Returns 1 when the pinned Python is missing, so the caller records a skip.
 setup_tests_ha() {
-  local HAPY MQ_FILE MQ_APP MQ_WANT
-  HAPY=$(tr -d '[:space:]' < .github/ha-versions/ha-python.txt)
+  local HAPY MQ_FILE MQ_APP MQ_WANT INT_REQS
+  HAPY=$(tr -d '[:space:]' < ci/versions/ha-python.txt)
   PY_TEST=$(command -v "python$HAPY" || true)
   if [ -z "$PY_TEST" ]; then
     echo "── In-process tests (tests/ha)"
@@ -205,12 +205,23 @@ setup_tests_ha() {
     install_once .venv-test requirements requirements_test.txt -- \
       env VIRTUAL_ENV="$PWD/.venv-test" uv pip install --quiet -r requirements_test.txt || exit 1
   fi
+  # Integration requirements derived from the installed HA's manifests (CI does the same). The
+  # stamp is keyed on the derived pins, so a new HA release reinstalls them.
+  INT_REQS=.venv-test/ha-integration-requirements.txt
+  .venv-test/bin/python .github/scripts/ha_integration_requirements.py > "$INT_REQS" || exit 1
+  if [ -x .venv-test/bin/pip ]; then
+    install_once .venv-test integration-requirements "$INT_REQS" -- \
+      .venv-test/bin/pip install --quiet -r "$INT_REQS" || exit 1
+  else
+    install_once .venv-test integration-requirements "$INT_REQS" -- \
+      env VIRTUAL_ENV="$PWD/.venv-test" uv pip install --quiet -r "$INT_REQS" || exit 1
+  fi
   # climate_template into custom_components/ (the one shared installer; skips if present).
   "$VENV/bin/python" .github/scripts/install_custom_components.py || exit 1
 
   # The pinned mosquitto: a copy extracted by install-mosquitto.sh wins over the system one.
   export PATH="$PWD/.cache/mosquitto/bin:$PATH"
-  MQ_FILE=.github/ha-versions/mosquitto/Dockerfile
+  MQ_FILE=ci/versions/mosquitto/Dockerfile
   MQ_APP=$(awk -F: '/^FROM /{print $2}' "$MQ_FILE")
   MQ_WANT=$(sed -n "s/^# mosquitto-in-app: $MQ_APP = //p" "$MQ_FILE")
   mq_have() { mosquitto -h 2>&1 | sed -n 's/^mosquitto version //p' | head -1; }

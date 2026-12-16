@@ -1,5 +1,5 @@
 # The MQTT broker the tests run against, pinned like Home
-# Assistant itself (.github/ha-versions/ha/Dockerfile).
+# Assistant itself (ci/versions/ha/Dockerfile).
 #
 # What this pins: the latest release of the official Home Assistant "Mosquitto broker" app (add-on,
 # source github.com/home-assistant/addons, directory `mosquitto`; image ghcr.io/home-assistant/

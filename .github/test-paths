@@ -10,6 +10,7 @@
 ^tests/
 ^requirements_test\.txt$
 ^\.github/scripts/(extract_templates|install_custom_components|install-mosquitto)
-^\.github/ha-versions/
+^\.github/scripts/ha_integration_requirements
+^ci/versions/
 ^\.github/test-paths$
 ^\.github/workflows/(tests|e2e)\.yaml$
