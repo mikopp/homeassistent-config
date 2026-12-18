@@ -236,6 +236,41 @@ The day still follows ≈ 50 h of W 25 (slab lag), which would bias it low, not 
 the step works as intended (heat to the upper floor); the bedroom/Kilian gain may partly be
 occupancy. One day only: 3.1d judges 12-15…18.
 
+**12-17 Thu, second like-for-like day** (W 26 all day except hot water; HA 24 h, read 12-18
+17:20). Outdoor ws / geoTHERM +0.57 / +0.87, ≈ 0.8 K colder than 12-09; daytime sun low (peak 58
+W/m²). Bathroom without 06–07 h and 20–23 h (showers, humidity to 73). Starts 8, compressor hours
+5. Living dip 13–14 h (to 21.7, window or door) left in.
+
+| Room | 12-09 Wed (before) | 12-17 Thu (after) | Δ |
+|---|---|---|---|
+| Living / VR 90 | 22.39 / 22.19 | 22.34 / 22.06 | −0.05 / −0.13 |
+| Office | 22.03 | 22.12 | +0.09 |
+| Bathroom (cut) | 21.66 | 21.71 (21.80 morning → 21.50 at 19 h) | +0.05 |
+| Bedroom / Kilian (24 h) | 21.16 / 21.41 | 21.44 / 21.74 | +0.28 / +0.33 |
+| Bedroom / Kilian (08–20 h) | — | 21.31 / 21.62 | — |
+| Extract air 07–20 h | 21.36 (24 h) | 21.26 (24 h 21.22) | −0.1 |
+| h | −0.20 | −0.16 | +0.04 |
+| Living − bathroom | 0.73 | 0.63 | −0.10 |
+
+OBSERVED: the 12-16 picture holds at a slightly colder outdoor: ground floor −0.05…−0.13, upper
+rooms +0.05…+0.3, living − bathroom 0.63 (12-16: 0.65; before 0.73–0.79). Every room in band on
+the daily mean, but the upper rooms fall through the day at W 26 (bathroom 21.8 → 21.5, bedroom
+21.9 → 21.1 by 17–20 h, Kilian 22.0 → 21.4) and recover at night; 12-18 to 16 h repeats it
+(bedroom 21.14, bathroom 21.6 at 16 h; office 22.5 from 10 h, Friday, occupied). Extract air
+07–20 h 21.40 (12-16) → 21.26 → ≈ 21.19 (12-18 07–16 h), outdoor 1.6 → 0.6 → ≈ 0.9: about what
+the fit gives for ≈ 1 K colder at fixed W (−0.15…−0.2 K), HYPOTHESIS. h −0.16 stays inside ±0.3:
+no decision-table change. Leaning stays: accept the spread, no second ½ turn. 3.1d decides from
+12-19 with 12-16…18 (12-15 is W 25, confounded).
+
+**Step 0.5, machine outdoor value vs weatherstation** (data 11-21…12-03 at commit `787f8cb`;
+closed 12-18, informative only). OBSERVED: ≈ 0 K when overcast; the geoTHERM reads up to −2.5 K
+colder on clear nights and evenings after sun, up to +3.4 K warmer on bright days (12-03).
+12-16/17 (low sun, peaks 155 / 58 W/m²): geoTHERM − ws −0.2…+0.3 K on the daily mean, up to
++1.1…+1.4 K at 12–14 h.
+HYPOTHESIS (not tested further): the north-side sensor exaggerates both swings, so the curve runs
+higher on clear nights and lower on bright cold days. Not acted on: the rooms are the reference
+(owner), the outdoor offset is a tuning lever only.
+
 **Evening rise in the sleeping rooms** (5 min data, 11-26…12-04; table at commit
 `4865daf`): onset Kilian 21:00–21:50, bedroom 21:00–23:00, rise +0.4–0.8 K (bedroom to 21.9–22.1
 at night); W constant, compressor starts and hot water do not line up. Explained by occupancy

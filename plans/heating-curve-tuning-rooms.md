@@ -28,8 +28,7 @@ master's Judging rules and invariants apply.
   ≈ 60 m²; upper floor ≈ 75 m²: bedroom ≈ 24, Kilian ≈ 14, office ≈ 15, bathroom ≈ 15, plus
   corridor. An open staircase in the north joins both floors and also reaches the basement
   (walls and a door there, but the stair is noticeably cooler at the bottom). Whether the open
-  stair is a net heat gain for the upper floor (warm air rising from the ground floor) or a loss
-  (cool air from the basement stair) is OPEN (3.1a).
+  stair is a net gain or loss for the upper floor is not tested (3.1a dropped, owner 12-18).
 
 ## Knowledge homes
 
@@ -37,7 +36,7 @@ master's Judging rules and invariants apply.
 
 ## Status
 
-- [DONE] Reference only; open: staircase gain/loss (3.1a in the master).
+- [DONE] Reference only, nothing open here (3.1a dropped 12-18).
 - [TODO] Close
 
 ## Close

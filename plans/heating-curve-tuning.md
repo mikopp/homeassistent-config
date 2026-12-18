@@ -75,7 +75,7 @@ the runs sub-plan. Read back every write with `ebusctl read -f` and log it in th
 - `plans/heating-curve-tuning-decision-table.md`: read before proposing any change of
   `TempDesired`, the outdoor offset or the slope (which house result h calls for which change).
 - `plans/heating-curve-tuning-rooms.md`: read when judging the bedroom, Kilian or the living room,
-  or the open staircase question (3.1a).
+  or the house geometry.
 
 ## Design approach
 
@@ -141,11 +141,9 @@ the runs sub-plan. Read back every write with `ebusctl read -f` and log it in th
   degrees of `TempDesired` move the fine setpoint; hydraulic plan 6 (device VWS-2, -4, -7, -18);
   every hot-water charge ends with a 2–4 min heating tail (device VWS-13). [DROPPED] **0.10**
   (panels are manual inputs only, device VWS-24).
-- [TODO] **0.5** Machine outdoor value vs weatherstation (informative only; data to 12-03 at
-  `787f8cb`). OBSERVED: ≈ 0 when overcast, geoTHERM up to −2.5 K colder on clear nights and
-  evenings after sun, up to +3.4 K warmer on bright days (12-03). HYPOTHESIS: the north-side
-  sensor exaggerates both swings, so the curve runs higher on clear nights (step and sun add
-  up) and lower on bright cold days. Result → the history sub-plan, "Observations".
+- [DONE] **0.5** Machine outdoor value vs weatherstation (informative only; closed 12-18, result in
+  the history sub-plan "Observations"): ≈ 0 overcast, geoTHERM up to −2.5 K colder on clear
+  nights, up to +3.4 K warmer on bright days. Not acted on (rooms are the reference).
 - [DONE] **0.7** Setpoint steps mapped by ebus sweeps 12-02/03 → device VWS-30 (T65, T66).
 - [TODO] **0.8** Outdoor offset hypotheses (a) and (b). Tested when the Phase 2 table first calls
   for an offset change. Settles VWS-36 (format: device `registers-ehp.md`; no report of a
@@ -187,7 +185,7 @@ The decision table and its rules: the decision-table sub-plan. Done 2.1-2.4: his
   - The split does not depend on this: living − bathroom 0.7–1.2 K at every W and outdoor seen
     (P1 0.68, P2 1.00, 11-27…30 0.74–0.94, 12-04…07 0.78–1.16).
   - The "check the fit at the first spells" item moved to 2.7.
-- [IN_PROGRESS] **2.7** Fewest `TempDesired` changes: curve **0.11**, `TempDesired` **22.5** (owner,
+- [DONE] **2.7** Fewest `TempDesired` changes: curve **0.11**, `TempDesired` **22.5** (owner,
   2026-12-08 ≈ 14:57, change log). Owner goal (12-08): stable temperature over +10 … −10 °C; slightly
   out of band in one room is fine, but living constantly above 23 is too high and bathroom below 21
   too low. Owner rejected moving the curve into HA (flat curve, HA writes `TempDesired` every
@@ -213,9 +211,8 @@ The decision table and its rules: the decision-table sub-plan. Done 2.1-2.4: his
   - Settle check PASSED (12-14, days 12-09…13, outdoor +1.4…+4.3, W 26 mostly; history
     "Observations"): h −0.20…+0.12, extract air steady, bathroom 21.6–21.8 (weekdays 0.1 K under
     band, accepted), living means 22.3–22.8 (peaks 23.3), other rooms in band, starts ≤ 8/day.
-    Matches the forecast row −2.9…+3.4. No setting change. Still open: at the first spell of
-    ≥ 3 qualifying days near +7…+10 and −7…−10 compare with the table (daily means of all rooms,
-    extract air, h), correct the fit. Days after the ground-floor loop step (3.1c) reflect both.
+    Matches the forecast row −2.9…+3.4. No setting change. Confirmed again after the loop step
+    (12-16/17, h −0.07…−0.16). The forecast check at mild and cold spells moved to 2.8 (12-18).
   - Option (only if +7…+10 runs warm): one HA trigger, `TempDesired` 22.0 while the 24 h mean of
     geoTHERM outdoor > +7, back to 22.5 below +6.5 (0.11/22.0 gives W 24 from +2.9 to +9.3, 23
     above; forecast living 22.4–22.8 at +7…+10). Writes only in shoulder seasons. Needs owner
@@ -234,6 +231,11 @@ The decision table and its rules: the decision-table sub-plan. Done 2.1-2.4: his
     writes per cold spell. Needs owner approval and the same HPB-1 design change as the mild option.
   - Then 3.1 balancing adds margin (smaller split).
   Depends on: 2.6.
+- [TODO] **2.8** Check the 2.7 forecast table at the first spell of ≥ 3 qualifying days near
+  +7…+10 and near −7…−10 (daily means of all rooms, extract air, h); correct the fit. Compare
+  with the split after 3.1c (living − bathroom ≈ 0.65, not 1.1 as the table assumes): the
+  table's living column runs ≈ 0.4 K high (HYPOTHESIS). Decides the mild and cold options in 2.7.
+  Depends on: 2.7, weather.
 
 Success metrics, on qualifying days near the middle of an outdoor band (2.7): h within ±0.3 K,
 the bathroom in band, extract air (07–20 h) flat day to day and consistent with the room
@@ -249,16 +251,11 @@ together, the pump speed cannot be set (device VWS-23), no flow meters.
   living − bathroom 0.8–1.2 K, rooms at both band edges, at every outdoor value seen, 2.6). Owner:
   wait until 2.7 has settled. Candidates: the living-room loop(s) (3.1c) and/or the office loop, one small
   step at a time; the office then stops being a fully-open room.
-  - **3.1a** Rule out room causes: doors, furniture or rugs over the loops, the bathroom's towel
-    radiator or ventilation. Open staircase (owner facts): net gain or loss for the upper floor
-    is OPEN. HYPOTHESIS: warm air from the 60 m² ground floor feeds the upper floor, the cool
-    basement stair takes some back; then throttling the ground floor also cools the upper floor.
-    Possible test (owner's choice): a spare Ecowitt channel at the top of the stair (and one at
-    the basement landing), compared with the corridor and living, and with the basement door
-    closed vs open for a few days each.
-  - **3.1b** [IN_PROGRESS] Record every loop's valve setting. Owner 12-14: marks are coarse,
-    most loops ≈ 0.5 L; ground floor closed ½ turn each (3.1c). Still open: a per-loop list
-    (which loop, which room, mark) if the owner wants finer steps later.
+  - **3.1a** [DROPPED] Room causes and the open staircase's net gain or loss: owner 12-18, not
+    tested, not important (the loop step lifted the upper rooms either way). Test design and
+    hypothesis at commit `9ff2d97`.
+  - **3.1b** [DONE] Loop valve settings (owner 12-14): marks are coarse, most loops ≈ 0.5 L;
+    ground floor closed ½ turn each (3.1c). No per-loop list (closed 12-18).
   - **3.1c** [DONE] Owner closed **all ground-floor loops** ½ turn each (12-14 ≈ 07:10, change
     log). Expected (HYPOTHESIS): living and dining fall, the upper
     rooms (bathroom first) gain a little; lower total flow widens the flow-return spread (≈ 8 K
@@ -277,6 +274,10 @@ together, the pump speed cannot be set (device VWS-23), no flow meters.
     12-16 (first matched day, W 26, outdoor +1.4, vs 12-09): ground floor level, upper rooms
     +0.1…+0.4, living − bathroom 0.65, h −0.07, every room in band. Leaning (HYPOTHESIS): accept
     the spread rather than a second ½ turn; no `TempDesired` question at this h.
+    12-17 (W 26, outdoor +0.6, vs 12-09; history "Observations"): same picture, living − bathroom
+    0.63, h −0.16, every room in band on the daily mean; the upper rooms sag in the afternoon at
+    W 26 (bathroom to 21.5, bedroom to 21.1 at 17–20 h). Leaning unchanged. 3.1d uses 12-16…18
+    (12-15 ran at W 25).
   Depends on: 2.7 settled (owner).
 - [TODO] **3.2** After any manifold change: settle ≥ 4 qualifying days, log it, continue Phase 2.
   Depends on: 3.1.
@@ -331,17 +332,15 @@ References table of `doc/devices/vaillant-vws-83-2/README.md`.
 ## Status
 
 Done steps are in the step lists above; this lists the open state.
-- [TODO] 0.5 (informative), 0.8 (offset test at the first offset change); [DROPPED] 0.10, 0.11
-- [IN_PROGRESS] 2.7 curve 0.11 / `TempDesired` 22.5 / mode `on` since 2026-12-08 ≈ 14:57: settle
-  check passed 12-14 (h −0.20…+0.12, no change); still to check the forecast at the first spells
-  near +7…+10 and −7…−10 (HYPOTHESIS); option: HA trigger for 22.0 above +7 (owner approval,
-  design change)
-- [IN_PROGRESS] 3.1 balancing: 3.1c done (all ground-floor loops ½ turn, 12-14 ≈ 07:10); 3.1b
-  marks coarse, most ≈ 0.5 L; 3.1d evaluate from 12-19 (≥ 4 full qualifying days; early read
-  12-16 matched to 12-09: living − bathroom 0.73 → 0.65, h −0.07, all rooms in band);
-  staircase gain/loss open. [TODO] 3.2. 5.2 deferred, mode-writer review against 2.7 after
-  tuning (owner)
-- [DONE] 0.1–0.4, 0.6, 0.7, 0.9, 0.12, 1.x, 2.1–2.6, 3.3, 4.3, 4.5–4.10 (Phase 4 done), 5.1, 6.1; [DROPPED] 4.1, 4.2, 4.4
+- [TODO] 0.8 (offset test at the first offset change); [DROPPED] 0.10, 0.11
+- [TODO] 2.8 forecast check at the first spells near +7…+10 and −7…−10 (HYPOTHESIS); options in
+  2.7: HA trigger for 22.0 above +7 / 23.0 at −7…−9.5 (owner approval, design change)
+- [IN_PROGRESS] 3.1 balancing: 3.1c done (all ground-floor loops ½ turn, 12-14 ≈ 07:10); 3.1d
+  evaluate from 12-19 on 12-16…18 (early reads 12-16 / 12-17 matched to 12-09: living − bathroom
+  0.73 → 0.65 / 0.63, h −0.07 / −0.16, all rooms in band on the daily mean, upper rooms sag in
+  the afternoon). [TODO] 3.2. 5.2 deferred, mode-writer review against 2.7 after tuning (owner)
+- [DONE] 0.1–0.5, 0.6, 0.7, 0.9, 0.12, 1.x, 2.1–2.7, 3.1b, 3.1c, 3.3, 4.3, 4.5–4.10 (Phase 4 done), 5.1, 6.1;
+  [DROPPED] 3.1a, 4.1, 4.2, 4.4
 - [TODO] Close; sub-plans (history, runs, decision-table, rooms) close with it
 
 ## Close
