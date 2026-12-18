@@ -38,8 +38,8 @@ Only the unit, independent of HA. Format and evidence tags: `.claude/rules/devic
 |---|---|
 | `behaviour.md` | what the unit does (modes, cooling, outdoor value; index of `runs.md` and `protections.md`); its settings; what steers it (`## Control`) and what does not (`## Does not work`); open questions |
 | `interface.md` | how it is reached (ebusd over MQTT: config, polling, writes, bridge wiring, quirks); index of the register parts `registers-ehp.md`, `registers-mc-uih.md`; what this unit does not answer |
-| `evidence.md` | every test on this unit (T rows) |
-| `heating-curve.md` | read when reasoning about the flow setpoint: curve diagram, table, formula, how closely this unit follows it |
+| `evidence.md` | tests (T rows), index of `evidence-*.md` |
+| `heating-curve.md` | read to predict the flow setpoint W for (curve, `TempDesired`, outdoor): diagram, formula, staircase VWS-30 |
 
 ## Used by
 

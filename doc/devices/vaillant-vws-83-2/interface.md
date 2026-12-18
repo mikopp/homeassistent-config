@@ -48,6 +48,8 @@ One path: eBUS → ebusd → ebusd's MQTT broker → Mosquitto bridge → HA's b
   on `finished` here (never seen `OK`) [T43]; ebusd documents no resting value [EBD].
 - Registers whose value does not change are not re-published, so their poll rate cannot be read
   from MQTT; `ehp/HcReturnTemp` updates every 30–85 s [T45].
+- OBSERVED once: `mc/FlowTempDesired` as published over MQTT still showed the old value (27.0) ≈ 2 min
+  after a write whose forced read already answered 26.5 [T67]; use `read -f` after a write.
 - `ehp/Comp` reports a compressor start or stop ≈ 1–2 min after the supply draw shows it (one
   heating run, 5 min statistics) [T39].
 
