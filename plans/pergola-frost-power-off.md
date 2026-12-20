@@ -59,12 +59,12 @@ relies on is checked at that tag in step 3.
 ### Snow detection (owner D7; HYPOTHESIS for the proxy, no snow sensor exists)
 - No sensor sees snow: the rain gauge reads 0 in snow and registers it only once it melts
   (pergola-device-lock History H2). The drive's rain sensor locks on the first drop (SBP-24, T13).
-- Proxy: **snow suspected** = at any time while the drive's rain lock held (`sensor.pergola_lock`
-  = `rain`), the station's outdoor temperature was ≤ a snow threshold (helper
-  `input_number.pergola_snow_temperature`, recommended 1.0 °C, D10). Rain that turns to snow
-  inside one lock is covered by "at any time".
+- **snow suspected** = at any time while the drive's rain lock held (`sensor.pergola_lock` =
+  `rain`), the derived precipitation-type sensor read `snow` or `mixed` (D10, owner: build a
+  proper snow sensor). Built in the sub-plan `plans/pergola-frost-power-off-snow-sensor.md`
+  (rain plate + rain gauge + wet-bulb temperature).
 - Latch: new `input_boolean.pergola_snow_suspected`, set by an automation (lock = `rain` and
-  temperature ≤ threshold, both directions triggered + /5 tick). Cleared only by the owner-move
+  snow sensor `snow` / `mixed`, triggered on both + /5 tick). Cleared only by the owner-move
   detection below (or the owner by hand on the card, D11). Persists over HA restarts.
 - Only matters while the roof is powered: once parked and unpowered, the rain sensor cannot close
   the slats.
@@ -148,6 +148,7 @@ relies on is checked at that tag in step 3.
   - Power authority: only `switch.terrasse_shellyroof`; nothing sent unless `on` (power gate).
   - D8 (manual Shelly on during `off`): follows from the authority rule — any off → on runs the
     wake-up.
+  - D10: a proper snow sensor instead of a temperature proxy → sub-plan below.
 - Open:
   - D1 phase helper vs new states (recommend: phase helper).
   - D2 thresholds: entry 2.5 °C, hysteresis 1.5 K, 30 min hold (recommend), or other values.
@@ -156,12 +157,15 @@ relies on is checked at that tag in step 3.
   - D5 park retries: count and spacing (recommend 3, every 10 min).
   - D6 master switch off: skip park and power-off (recommend), or power handling ignores it.
   - D9 notification target.
-  - D10 snow temperature threshold (recommend 1.0 °C station air; wet snow can fall up to about
-    2 °C, so maybe higher) — is the proxy acceptable at all?
   - D11 may the owner clear the snow flag by hand on the card (recommend yes)?
   - D12 release threshold "clearly away from 0" (recommend tilt ≥ 20 on both drives).
   - D13 thaw during `snow_hold`: hold all moves until the owner moves the slats (recommend), or
     let the normal exit / drain run.
+
+## Sub-plans
+| Order | Sub-plan | Depends on | Status |
+|---|---|---|---|
+| before master step 5 | `plans/pergola-frost-power-off-snow-sensor.md` (snow sensor) | its own Phase 1 | TODO |
 
 ## Steps
 
@@ -190,9 +194,9 @@ relies on is checked at that tag in step 3.
 
 ### Phase 2: implement (after the open decisions and Phase 1)
 4. [TODO] Helpers: `input_select.pergola_frost_power_phase`, `input_boolean.pergola_snow_suspected`,
-   threshold / hysteresis / snow-temperature helpers (D2, D10), margin helper if D3; group + card
+   threshold / hysteresis helpers (D2), margin helper if D3; group + card
    (note invariant); frost rules switched to the helpers.
-5. [TODO] Power gate in `pergola_set_slat_angle`, watchdogs, responders; snow-flag automation;
+5. [TODO] (needs the snow-sensor sub-plan's step 4) Power gate in `pergola_set_slat_angle`, watchdogs, responders; snow-flag automation;
    scripts `pergola_frost_park`, `pergola_frost_wake`; snow-hold release automation; state
    manager: start park on frost entry, thaw power-on, frost exit gated on phase `normal` + power,
    HA-start resume; command budget recount in the note invariant.
@@ -200,7 +204,7 @@ relies on is checked at that tag in step 3.
    harness):
    - no cover command of any kind while the switch is `off` / `unavailable` (all paths);
    - frost entry unlocked → park → power off; entry during a rain lock waits, then parks;
-   - rain lock with temperature ≤ snow threshold → `snow_hold`, no move; owner move with stale
+   - rain lock with snow sensor `snow` / `mixed` → `snow_hold`, no move; owner move with stale
      report → no release; owner move after unlock + forced report ≥ threshold → release → park;
    - position off-target → retry, no power-off; master switch off → stays powered;
    - thaw shorter than the hold → nothing; thaw → power on, margin, nudge, calibration wait,
@@ -212,7 +216,7 @@ relies on is checked at that tag in step 3.
 
 ### Phase 3: knowledge
 7. [TODO] Design: new section for the frost power handling and snow hold; PG-1,
-   PG-2.1/2.2/2.3/2.4, PG-4.6, PG-6.2, PG-6.3, PG-7, PG-9 (snow proxy gap). `design.md` is
+   PG-2.1/2.2/2.3/2.4, PG-4.6, PG-6.2, PG-6.3, PG-7, PG-9 (snow sensor blind while unpowered). `design.md` is
    already over its warn cap (28,716 / 24,000 chars, K-1.2): split per K-1.3 (e.g. lock handling
    and frost power into `doc/pergola/locks.md`) in this step. Note: power-gate invariant, budget
    invariant, protected-state invariant (phase gates the frost exit), entity map. Device docs from
@@ -223,7 +227,8 @@ relies on is checked at that tag in step 3.
 ## Status
 2026-12-20: plan created, nothing implemented. Owner settled D7 (wait for unlock, snow check,
 owner-move release) and the power authority (only the Shelly switch; nothing sent unless `on`).
-Waiting for: decisions D1-D6, D9-D13 and approval of Phase 1 (steps 2 / 2a need the owner on
+D10: snow sensor sub-plan created (`plans/pergola-frost-power-off-snow-sensor.md`).
+Waiting for: decisions D1-D6, D9, D11-D13 (and the sub-plan's D-S1…D-S5) and approval of Phase 1 (steps 2 / 2a need the owner on
 site). Each step needs explicit approval (root CLAUDE rules 2-5).
 
 ## Knowledge homes touched
