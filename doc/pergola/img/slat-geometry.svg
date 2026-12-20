@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="600" viewBox="0 0 1240 600" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#191919">
+<title>Pergola slat geometry and the shared angle line</title>
+<desc>Slat cross-section w by t with the angle beta, the slat row with pivot spacing d, the input helpers and derived constants, and the 0 to 180 degree number line shared by the effective sun angle and the slat angle.</desc>
+<defs>
+  <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#666666"/></marker>
+  <marker id="sunarr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#f2a600"/></marker>
+  <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" stroke="#d9d9d9" stroke-width="3"/></pattern>
+</defs>
+<rect width="1240" height="600" fill="#ffffff"/>
+<text x="24" y="34" font-size="18" text-anchor="start" fill="#191919" font-weight="bold">Pergola slat geometry and the shared angle line</text>
+<text x="24" y="54" font-size="12" text-anchor="start" fill="#666666" font-weight="normal">doc/pergola/design.md PG-3.1, PG-3.2 · all angles in the plane perpendicular to the slat pivot axis</text>
+<text x="24" y="92" font-size="14" text-anchor="start" fill="#191919" font-weight="bold">A · One slat (cross-section)</text>
+<polygon points="70,150 356,150 356,189 70,189" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="70" y1="150" x2="356" y2="150" stroke="#257de0" stroke-width="3"/>
+<line x1="70" y1="189" x2="356" y2="189" stroke="#f47230" stroke-width="3"/>
+<circle cx="213" cy="169.5" r="2.6" fill="#191919"/>
+<text x="221" y="173.5" font-size="10" text-anchor="start" fill="#666666" font-weight="normal">pivot</text>
+<line x1="70" y1="189" x2="356" y2="150" stroke="#666666" stroke-width="1" stroke-dasharray="5 3"/>
+<path d="M160,189 A90,90 0 0 0 159.2,176.8" fill="none" stroke="#191919" stroke-width="1.6"/>
+<line x1="166" y1="183" x2="190" y2="211" stroke="#666666" stroke-width="0.8"/>
+<text x="194" y="216" font-size="12" text-anchor="start" fill="#191919" font-weight="bold">β = atan(t/w) = 7.77°  (between face and diagonal)</text>
+<line x1="298.8" y1="157.8" x2="308.8" y2="118" stroke="#666666" stroke-width="0.8"/>
+<text x="310.8" y="110" font-size="11" text-anchor="start" fill="#666666" font-weight="normal">diagonal √(w²+t²) = 22.2 cm</text>
+<line x1="70" y1="136" x2="356" y2="136" stroke="#666666" stroke-width="1" marker-end="url(#arr)" marker-start="url(#arr)"/>
+<text x="70" y="130" font-size="12" text-anchor="start" fill="#191919" font-weight="normal">w = 22 cm (…_slat_width)</text>
+<line x1="370" y1="150" x2="370" y2="189" stroke="#666666" stroke-width="1" marker-end="url(#arr)" marker-start="url(#arr)"/>
+<text x="378" y="173.5" font-size="12" text-anchor="start" fill="#191919" font-weight="normal">t = 3 cm</text>
+<text x="378" y="188.5" font-size="11" text-anchor="start" fill="#666666" font-weight="normal">(…_slat_thickness)</text>
+<line x1="70" y1="243" x2="96" y2="243" stroke="#257de0" stroke-width="3"/>
+<text x="102" y="247" font-size="12" text-anchor="start" fill="#191919" font-weight="normal">front face (top when flat)</text>
+<line x1="280" y1="243" x2="306" y2="243" stroke="#f47230" stroke-width="3"/>
+<text x="312" y="247" font-size="12" text-anchor="start" fill="#191919" font-weight="normal">back face</text>
+<text x="24" y="290" font-size="14" text-anchor="start" fill="#191919" font-weight="bold">B · Slat row (flat, θ = 0°): pivots d apart, d &lt; w so neighbours overlap</text>
+<polygon points="7.5,318.8 172.5,318.8 172.5,341.2 7.5,341.2" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="7.5" y1="318.8" x2="172.5" y2="318.8" stroke="#257de0" stroke-width="3"/>
+<line x1="172.5" y1="341.2" x2="7.5" y2="341.2" stroke="#f47230" stroke-width="3"/>
+<circle cx="90" cy="330" r="2.2" fill="#191919"/>
+<polygon points="157.5,345.2 322.5,345.2 322.5,367.8 157.5,367.8" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="157.5" y1="345.2" x2="322.5" y2="345.2" stroke="#257de0" stroke-width="3"/>
+<line x1="322.5" y1="367.8" x2="157.5" y2="367.8" stroke="#f47230" stroke-width="3"/>
+<circle cx="240" cy="356.5" r="2.2" fill="#191919"/>
+<polygon points="307.5,318.8 472.5,318.8 472.5,341.2 307.5,341.2" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="307.5" y1="318.8" x2="472.5" y2="318.8" stroke="#257de0" stroke-width="3"/>
+<line x1="472.5" y1="341.2" x2="307.5" y2="341.2" stroke="#f47230" stroke-width="3"/>
+<circle cx="390" cy="330" r="2.2" fill="#191919"/>
+<polygon points="457.5,345.2 622.5,345.2 622.5,367.8 457.5,367.8" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="457.5" y1="345.2" x2="622.5" y2="345.2" stroke="#257de0" stroke-width="3"/>
+<line x1="622.5" y1="367.8" x2="457.5" y2="367.8" stroke="#f47230" stroke-width="3"/>
+<circle cx="540" cy="356.5" r="2.2" fill="#191919"/>
+<line x1="240" y1="370" x2="390" y2="370" stroke="#666666" stroke-width="1" marker-end="url(#arr)" marker-start="url(#arr)"/>
+<line x1="240" y1="336" x2="240" y2="374" stroke="#d9d9d9" stroke-width="1"/>
+<line x1="390" y1="336" x2="390" y2="374" stroke="#d9d9d9" stroke-width="1"/>
+<text x="315" y="386" font-size="12" text-anchor="middle" fill="#191919" font-weight="normal">d = 20 cm (…_slat_pivot_spacing)</text>
+<text x="70" y="406" font-size="11" text-anchor="start" fill="#666666" font-weight="normal">Overlap w − d = 2 cm per neighbour pair (drawn staggered so the overlap is visible).</text>
+<text x="24" y="440" font-size="14" text-anchor="start" fill="#191919" font-weight="bold">C · Inputs and derived constants (baseline values)</text>
+<text x="36" y="466" font-size="12" text-anchor="start" fill="#191919" font-weight="bold">w, d, t</text>
+<text x="130" y="466" font-size="12" text-anchor="start" fill="#191919" font-weight="normal">input_number.pergola_slat_width, _pivot_spacing, _thickness</text>
+<text x="600" y="466" font-size="12" text-anchor="end" fill="#191919" font-weight="normal">22 / 20 / 3 cm</text>
+<text x="36" y="487" font-size="12" text-anchor="start" fill="#191919" font-weight="bold">max_tilt</text>
+<text x="130" y="487" font-size="12" text-anchor="start" fill="#191919" font-weight="normal">input_number.pergola_max_tilt_angle</text>
+<text x="600" y="487" font-size="12" text-anchor="end" fill="#191919" font-weight="normal">122°</text>
+<text x="36" y="508" font-size="12" text-anchor="start" fill="#191919" font-weight="bold">D_RATIO</text>
+<text x="130" y="508" font-size="12" text-anchor="start" fill="#191919" font-weight="normal">d / √(w² + t²)  (pivot spacing over slat diagonal)</text>
+<text x="600" y="508" font-size="12" text-anchor="end" fill="#191919" font-weight="normal">0.901</text>
+<text x="36" y="529" font-size="12" text-anchor="start" fill="#191919" font-weight="bold">β</text>
+<text x="130" y="529" font-size="12" text-anchor="start" fill="#191919" font-weight="normal">atan(t / w)  (angle between face and diagonal)</text>
+<text x="600" y="529" font-size="12" text-anchor="end" fill="#191919" font-weight="normal">7.77°</text>
+<text x="36" y="550" font-size="12" text-anchor="start" fill="#191919" font-weight="bold">SAFETY</text>
+<text x="130" y="550" font-size="12" text-anchor="start" fill="#191919" font-weight="normal">fixed: standard flip guard and lower-bound loop (moe ≤ max_tilt − 5)</text>
+<text x="600" y="550" font-size="12" text-anchor="end" fill="#191919" font-weight="normal">5°</text>
+<text x="36" y="571" font-size="12" text-anchor="start" fill="#191919" font-weight="bold">LB_BUFFER</text>
+<text x="130" y="571" font-size="12" text-anchor="start" fill="#191919" font-weight="normal">fixed: lower bound kept inside the shade limit</text>
+<text x="600" y="571" font-size="12" text-anchor="end" fill="#191919" font-weight="normal">2°</text>
+<text x="36" y="592" font-size="12" text-anchor="start" fill="#191919" font-weight="bold">DB</text>
+<text x="130" y="592" font-size="12" text-anchor="start" fill="#191919" font-weight="normal">input_number.pergola_deadband_angle (optimized buffer above moe)</text>
+<text x="600" y="592" font-size="12" text-anchor="end" fill="#191919" font-weight="normal">5°</text>
+<text x="680" y="92" font-size="14" text-anchor="start" fill="#191919" font-weight="bold">D · One number line for sun and slat</text>
+<path d="M1070,300 A170,170 0 0 0 730,300" fill="none" stroke="#d9d9d9" stroke-width="1.2"/>
+<path d="M809.9,155.8 A170,170 0 0 0 730,300 L900,300 z" fill="url(#hatch)" stroke="none"/>
+<line x1="710" y1="300" x2="1090" y2="300" stroke="#666666" stroke-width="1"/>
+<line x1="1070" y1="300" x2="1078" y2="300" stroke="#666666" stroke-width="1"/>
+<text x="1092" y="304" font-size="11" text-anchor="middle" fill="#666666" font-weight="normal">0°</text>
+<line x1="1047.2" y1="215" x2="1054.2" y2="211" stroke="#666666" stroke-width="1"/>
+<text x="1066.3" y="208" font-size="11" text-anchor="middle" fill="#666666" font-weight="normal">30°</text>
+<line x1="985" y1="152.8" x2="989" y2="145.8" stroke="#666666" stroke-width="1"/>
+<text x="996" y="137.7" font-size="11" text-anchor="middle" fill="#666666" font-weight="normal">60°</text>
+<line x1="900" y1="130" x2="900" y2="122" stroke="#666666" stroke-width="1"/>
+<text x="900" y="112" font-size="11" text-anchor="middle" fill="#666666" font-weight="normal">90°</text>
+<line x1="815" y1="152.8" x2="811" y2="145.8" stroke="#666666" stroke-width="1"/>
+<text x="804" y="137.7" font-size="11" text-anchor="middle" fill="#666666" font-weight="normal">120°</text>
+<line x1="752.8" y1="215" x2="745.8" y2="211" stroke="#666666" stroke-width="1"/>
+<text x="733.7" y="208" font-size="11" text-anchor="middle" fill="#666666" font-weight="normal">150°</text>
+<line x1="730" y1="300" x2="722" y2="300" stroke="#666666" stroke-width="1"/>
+<text x="708" y="304" font-size="11" text-anchor="middle" fill="#666666" font-weight="normal">180°</text>
+<text x="1094" y="322" font-size="11" text-anchor="end" fill="#666666" font-weight="normal">east horizon</text>
+<text x="706" y="322" font-size="11" text-anchor="start" fill="#666666" font-weight="normal">west horizon</text>
+<text x="930" y="112" font-size="11" text-anchor="start" fill="#666666" font-weight="normal">zenith</text>
+<polygon points="975.4,296.1 1032.6,296.1 1032.6,303.9 975.4,303.9" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="975.4" y1="296.1" x2="1032.6" y2="296.1" stroke="#257de0" stroke-width="3"/>
+<line x1="1032.6" y1="303.9" x2="975.4" y2="303.9" stroke="#f47230" stroke-width="3"/>
+<circle cx="1004" cy="300" r="2.2" fill="#191919"/>
+<text x="1004" y="286" font-size="11" text-anchor="middle" fill="#191919" font-weight="normal">θ 0°</text>
+<polygon points="950.6,243.9 991,203.5 996.5,209 956.1,249.4" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="950.6" y1="243.9" x2="991" y2="203.5" stroke="#257de0" stroke-width="3"/>
+<line x1="996.5" y1="209" x2="956.1" y2="249.4" stroke="#f47230" stroke-width="3"/>
+<circle cx="973.5" cy="226.5" r="2.2" fill="#191919"/>
+<text x="943.8" y="260.2" font-size="11" text-anchor="middle" fill="#191919" font-weight="normal">θ 45°</text>
+<polygon points="896.1,224.6 896.1,167.4 903.9,167.4 903.9,224.6" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="896.1" y1="224.6" x2="896.1" y2="167.4" stroke="#257de0" stroke-width="3"/>
+<line x1="903.9" y1="167.4" x2="903.9" y2="224.6" stroke="#f47230" stroke-width="3"/>
+<circle cx="900" cy="196" r="2.2" fill="#191919"/>
+<text x="900" y="242" font-size="11" text-anchor="middle" fill="#191919" font-weight="normal">θ 90°</text>
+<polygon points="856.7,238.1 826.4,189.6 833,185.5 863.4,234" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="856.7" y1="238.1" x2="826.4" y2="189.6" stroke="#257de0" stroke-width="3"/>
+<line x1="833" y1="185.5" x2="863.4" y2="234" stroke="#f47230" stroke-width="3"/>
+<circle cx="844.9" cy="211.8" r="2.2" fill="#191919"/>
+<text x="867.1" y="251.4" font-size="11" text-anchor="middle" fill="#191919" font-weight="normal">θ 122°</text>
+<text x="750" y="270" font-size="11" text-anchor="middle" fill="#666666" font-weight="normal">unreachable</text>
+<text x="750" y="284" font-size="11" text-anchor="middle" fill="#666666" font-weight="normal">122°–180°</text>
+<circle cx="982" cy="158" r="9" fill="#f2a600"/>
+<text x="996" y="152" font-size="11" text-anchor="start" fill="#191919" font-weight="normal">sun at A_eff</text>
+<text x="680" y="352" font-size="12" text-anchor="start" fill="#191919" font-weight="bold">A_eff</text>
+<text x="728" y="352" font-size="12" text-anchor="start" fill="#191919" font-weight="normal">sensor.pergola_effective_sun_angle: 0° east horizon, 90° zenith, 180° west (PG-4.1)</text>
+<text x="680" y="371" font-size="12" text-anchor="start" fill="#191919" font-weight="bold">θ</text>
+<text x="728" y="371" font-size="12" text-anchor="start" fill="#191919" font-weight="normal">slat angle, sensor.pergola_slat_angle: 0° flat, 90° vertical, max 122°</text>
+<text x="680" y="390" font-size="12" text-anchor="start" fill="#191919" font-weight="bold"></text>
+<text x="728" y="390" font-size="12" text-anchor="start" fill="#191919" font-weight="normal">the drive turns one way only; past 90° the back face looks east</text>
+<text x="680" y="409" font-size="12" text-anchor="start" fill="#191919" font-weight="bold"></text>
+<text x="728" y="409" font-size="12" text-anchor="start" fill="#191919" font-weight="normal">heating: θ = A_eff (parallel to the rays); cooling: θ near A_eff ± 90°</text>
+<text x="680" y="444" font-size="11" text-anchor="start" fill="#666666" font-weight="normal">View along the pivot axis (toward azimuth wall_azimuth − 180°): east side on the right.</text>
+</svg>

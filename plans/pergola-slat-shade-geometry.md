@@ -104,8 +104,8 @@ Before / after at the `PG-4.8` points (baseline geometry, DB 5°, LB 15 → 17):
 
 ### Phase 4: close
 7. [TODO] Close: per `doc/KNOWLEDGE.md#K-6`:
-   - design `PG-3.2` (constants), `PG-4.2` (formulas), `PG-4.3` (flip at 68°, LB 17° with 2°
-     buffer, morning dead-zone range), `PG-4.8` (table);
+   - design `PG-3.2` and `PG-4.2` done with the diagrams (`doc/pergola/img/*.svg`); still
+     `PG-4.3` (flip at 68°, LB 17° with 2° buffer, morning dead-zone range), `PG-4.8` (table);
    - the derivation story → `doc/pergola/background.md`;
    - delete this plan.
 

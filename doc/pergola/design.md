@@ -180,6 +180,8 @@ Slat angle (hardware):         0° Flat ──► 90° Vertical ──► 122° 
 - Dead zone: slat 122.1°–180° is unreachable (device SBP-27); such results fall back to
   `max_tilt`.
 
+![Slat geometry, inputs and the shared angle line](img/slat-geometry.svg)
+
 ### PG-3.2 Geometry inputs and derived constants
 
 Baselines are the helper values; the physical slat is in the device README Identity.
@@ -190,14 +192,15 @@ Baselines are the helper values; the physical slat is in the device README Ident
 | `d` pivot spacing | `input_number.pergola_slat_pivot_spacing` | 20 cm (centre to centre) |
 | `t` slat thickness | `input_number.pergola_slat_thickness` | 3 cm |
 | `max_tilt` | `input_number.pergola_max_tilt_angle` | 122° |
-| `R` overlap ratio | `sqrt(d² + t²) / w` | 0.91926 |
-| `PHI` thickness offset | `degrees(atan(t / d))` | 8.53° |
+| `D_RATIO` | `d / sqrt(w² + t²)` (pivot spacing over slat diagonal) | 0.90075 |
+| `BETA` (β) thickness offset | `degrees(atan(t / w))` (angle between face and diagonal) | 7.77° |
 | `SAFETY_BUFFER` | fixed 5° (standard flip guard, flip-range buffer, `COOLING_LOWER_BOUND` loop) | 5° |
+| `LB_BUFFER` | fixed 2° (`COOLING_LOWER_BOUND` kept inside the shade limit) | 2° |
 | `DB` | `input_number.pergola_deadband_angle` (PG-5) | 5° |
 | `AZIMUTH_MIN/MAX` | `wall_azimuth ∓ 90` | 114° / 294° |
 
-R and PHI are computed inline in each template from the three geometry helpers; no formula
-hardcodes them.
+D_RATIO and BETA are computed inline in each template from the three geometry helpers; no
+formula hardcodes them.
 
 ## PG-4 Tilt formulas & dispatch
 
@@ -220,22 +223,33 @@ A_eff = sun_height        if azimuth <  wall_azimuth   # morning, sun east of th
 Rounded to 0.1°. At `delta_phi = ±90°` A_eff = elevation (or 180 − elevation); at `delta_phi = 0`
 both branches give 90°.
 
+![Effective sun angle: top view and side view in the slat plane](img/effective-sun-angle.svg)
+
 ### PG-4.2 Shade-limit angles (raw sensors, no buffer)
 
 ```
-MaxOpenEast (moe) = A_eff + PHI + degrees(asin(R × sin(radians(A_eff))))
+MaxOpenEast (moe) = A_eff − BETA + degrees(asin(D_RATIO × sin(radians(A_eff))))
     # sensor.pergola_max_open_east_morning_cooling_angle
     # MINIMUM back-face slat angle that still gives 100 % shade from eastern sun
-MaxOpenWest (mow) = A_eff + PHI − degrees(asin(R × sin(radians(A_eff))))
-    # sensor.pergola_max_open_west_cooling_angle; sign is +PHI (−PHI is wrong)
+MaxOpenWest (mow) = A_eff + BETA − degrees(asin(D_RATIO × sin(radians(A_eff))))
+    # sensor.pergola_max_open_west_cooling_angle
     # MAXIMUM front-face slat angle that still gives 100 % shade; valid for all A_eff,
-    # continuous at A_eff = 90° (31.7°); exceeds 90° for A_eff > ~128°
+    # continuous at A_eff = 90° (33.5°, = the heating floor PG-4.4); exceeds 90° for A_eff > ~128°
 ```
 
+Full shade iff a slat's shadow seen from the sun, `w·|sin(θ − A)| + t·|cos(θ − A)|`, is at least
+the projected pivot spacing `d·sin A`; the light gap lies between mow and moe, centred on θ = A.
+Rests on: rectangular slat profile (bounding rectangle; a thinner edge shades less, plan
+`plans/pergola-slat-shade-geometry.md` field check).
+
+![Full-shade condition and the limits moe and mow](img/shade-condition.svg)
+
 `sensor.pergola_cooling_lower_bound` (`COOLING_LOWER_BOUND`, LB): the flip point `a_flip` is the
-largest integer A_eff in 1…90 with `moe(a) ≤ max_tilt − 5`; `LB = round(mow(a_flip), 0)`.
-Baseline: `a_flip = 57` (moe 116.0°; at 58° moe is 117.8°), `mow(57) = 15.1°` → **LB = 15°**.
-Re-derives when any geometry input or max_tilt changes; no formula hardcodes 15°.
+largest integer A_eff in 1…90 with `moe(a) ≤ max_tilt − 5`; `LB = floor(mow(a_flip) − 2)`.
+Baseline: `a_flip = 68` (moe 116.9°; at 69° moe is 118.5°), `mow(68) = 19.1°` → **LB = 17°**.
+Re-derives when any geometry input or max_tilt changes; no formula hardcodes 17°.
+
+![Shade limits, flip, lower bound and cooling targets versus A_eff](img/shade-limits-chart.svg)
 
 ### PG-4.3 Cooling (`sun_automatik_cooling`)
 
