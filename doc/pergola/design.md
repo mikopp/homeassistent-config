@@ -265,13 +265,14 @@ else:                                             # afternoon, or morning past t
     slat = max(A_eff − 90, LB)
 slat = clamp(slat, LB, max_tilt)
 ```
-- Morning dead zone (A_eff ≈ 32°–57°): A_eff + 90 > 122°, so 122° is used. Safe: moe stays
+- Morning dead zone (A_eff ≈ 32°–68°): A_eff + 90 > 122°, so 122° is used. Safe: moe stays
   ≤ 117° in this range, so 122° is inside the shade safe zone.
-- Flip: once moe > max_tilt − 5 (A_eff ≥ 58°) back-face blocking can no longer guarantee full
+- Flip: once moe > max_tilt − 5 (A_eff > ≈ 68.1°) back-face blocking can no longer guarantee full
   shade and the formula flips to front-face/closing. The 5° buffer makes the flip happen about two
   update cycles before shade loss would start.
-- LB = mow at the flip point: the most open front-face angle that still fully shades overhead /
-  high-east sun at the flip. At 15° summer noon (≈ 65° elevation) is still fully shaded.
+- LB = floor(mow(a_flip) − 2) = 17° (PG-4.2): the most open front-face angle that still fully
+  shades at the flip, 2° inside the limit. mow grows with A_eff, so LB stays inside the shade
+  zone for every A_eff after the flip.
 
 **Optimized (on)**: safe-zone max-open. Slat overlap makes a range of angles give 100 % shade;
 target the edge closest to vertical for more airflow.
@@ -354,19 +355,20 @@ real move.
 
 | Az | Elev | A_eff | moe | mow | Std slat (tilt) | Opt slat (tilt) | Heat slat (tilt) |
 |---|---|---|---|---|---|---|---|
-| 115° | 20° | 20.0 | 46.9 | 10.2 | 110.0 (90) | 90.0 (74) | 33.5 (32) |
-| 150° | 30° | 35.5 | 76.3 | 11.8 | 122 DZ (100) | 90.0 (74) | 35.5 (34) |
-| 140° | 40° | 43.0 | 90.4 | 12.7 | 122 DZ (100) | 95.4 (78) | 43.0 (40) |
-| 165° | 50° | 62.2 | 125.1 | 16.3 | 15 LB (18) | 11.3 (15) | 62.2 (56) |
-| 180° | 40° | 64.1 | 128.4 | 16.8 | 15 LB (18) | 11.8 (15) | 64.1 (58) |
-| 180° | 55° | 74.1 | 144.8 | 20.5 | 15 LB (18) | 15.5 (18) | 74.1 (61) |
-| 204° | 57° | 90.0 | 165.3 | 31.7 | 15 LB (18) | 26.7 (27) | 90.0 (74) |
-| 220° | 45° | 105.4 | 176.3 | 51.5 | 15.4 (18) | 46.5 (43) | 105.4 (86) |
-| 240° | 40° | 125.0 | 182.4 | 84.7 | 35.0 (34) | 79.7 (65) | 122 DZ (100) |
-| 260° | 30° | 145.1 | 185.4 | 121.9 | 55.1 (50) | 90.0 (74) | 122 DZ (100) |
+| 115° | 20° | 20.0 | 30.2 | 9.8 | 110.0 (90) | 90.0 (74) | 33.5 (32) |
+| 150° | 30° | 35.5 | 59.3 | 11.7 | 122 DZ (100) | 90.0 (74) | 35.5 (34) |
+| 140° | 40° | 43.0 | 73.1 | 12.9 | 122 DZ (100) | 90.0 (74) | 43.0 (40) |
+| 165° | 50° | 62.2 | 107.3 | 17.1 | 122 DZ (100) | 112.3 (92) | 62.2 (56) |
+| 180° | 40° | 64.1 | 110.5 | 17.7 | 122 DZ (100) | 115.5 (95) | 64.1 (58) |
+| 180° | 55° | 74.1 | 126.4 | 21.8 | 17 LB (19) | 16.8 (19) | 74.1 (61) |
+| 204° | 57° | 90.0 | 146.5 | 33.5 | 17 LB (19) | 28.5 (28) | 90.0 (74) |
+| 220° | 45° | 105.4 | 157.9 | 52.9 | 17 LB (19) | 47.9 (44) | 105.4 (86) |
+| 240° | 40° | 125.0 | 164.8 | 85.2 | 35.0 (34) | 80.2 (66) | 122 DZ (100) |
+| 260° | 30° | 145.1 | 168.4 | 121.8 | 55.1 (50) | 90.0 (74) | 122 DZ (100) |
 
 All rows are inside the azimuth window; outside it the state is `no_sun_behind_house`. The test
-anchor `A_eff = 67.9` gives optimized `mow − 5 = 13.0°`, standard 15.0°, heating 67.9°.
+anchor `A_eff = 67.9` (just before the flip) gives optimized `moe + DB = 121.7°`, standard 122°,
+heating 67.9°.
 
 ## PG-5 Deadband
 
