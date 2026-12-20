@@ -1,133 +1,581 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="670" viewBox="0 0 1200 670" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#191919">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1070" viewBox="0 0 1200 1070" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#191919">
 <title>Full-shade condition and the shade-limit angles moe and mow</title>
-<desc>Three side views of a slat row under the same sun: at mow and at moe the slat shadows just touch, in between light passes. Below: the shadow condition, the derived formulas and the zones on the slat-angle axis.</desc>
+<desc>Row 1: a slat row under the same sun; at mow and at moe the slat shadows just touch, in between light passes. Row 2: the optimized cooling targets in the morning, at midday and in the afternoon, every ray stopped by a slat. Below: the shadow condition, the derived formulas and the zones on the slat-angle axis.</desc>
 <defs>
   <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#666666"/></marker>
   <marker id="sunarr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#f2a600"/></marker>
   <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" stroke="#d9d9d9" stroke-width="3"/></pattern>
 </defs>
-<rect width="1200" height="670" fill="#ffffff"/>
+<rect width="1200" height="1070" fill="#ffffff"/>
 <text x="24" y="34" font-size="18" text-anchor="start" fill="#191919" font-weight="bold">When do the slats give full shade? Shade-limit angles moe and mow</text>
 <text x="24" y="54" font-size="12" text-anchor="start" fill="#666666" font-weight="normal">doc/pergola/design.md PG-4.2 · rectangular slats w 22 × t 3 cm on d 20 cm pivots · example sun A_eff = 60°</text>
 <text x="24" y="72" font-size="11" text-anchor="start" fill="#666666" font-weight="normal">View: standing under the roof looking south (along the pivot axis, toward wall_azimuth 204°): east on the left, west on the right.</text>
-<line x1="228.7" y1="180.5" x2="243.1" y2="205.4" stroke="#f2a600" stroke-width="0.8" stroke-dasharray="3 3"/>
-<line x1="161.2" y1="160.5" x2="175.6" y2="185.4" stroke="#f2a600" stroke-width="0.8" stroke-dasharray="3 3"/>
-<line x1="158.5" y1="169.7" x2="172.9" y2="194.6" stroke="#f2a600" stroke-width="0.8" stroke-dasharray="3 3"/>
-<line x1="226" y1="189.7" x2="240.4" y2="214.6" stroke="#f2a600" stroke-width="0.8" stroke-dasharray="3 3"/>
-<polygon points="371.1,205.4 303.6,185.4 300.9,194.6 368.4,214.6" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
-<line x1="371.1" y1="205.4" x2="303.6" y2="185.4" stroke="#257de0" stroke-width="3"/>
-<line x1="300.9" y1="194.6" x2="368.4" y2="214.6" stroke="#f47230" stroke-width="3"/>
-<circle cx="336" cy="200" r="2.2" fill="#191919"/>
-<polygon points="307.1,205.4 239.6,185.4 236.9,194.6 304.4,214.6" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
-<line x1="307.1" y1="205.4" x2="239.6" y2="185.4" stroke="#257de0" stroke-width="3"/>
-<line x1="236.9" y1="194.6" x2="304.4" y2="214.6" stroke="#f47230" stroke-width="3"/>
-<circle cx="272" cy="200" r="2.2" fill="#191919"/>
-<polygon points="243.1,205.4 175.6,185.4 172.9,194.6 240.4,214.6" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
-<line x1="243.1" y1="205.4" x2="175.6" y2="185.4" stroke="#257de0" stroke-width="3"/>
-<line x1="172.9" y1="194.6" x2="240.4" y2="214.6" stroke="#f47230" stroke-width="3"/>
-<circle cx="208" cy="200" r="2.2" fill="#191919"/>
-<polygon points="179.1,205.4 111.6,185.4 108.9,194.6 176.4,214.6" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
-<line x1="179.1" y1="205.4" x2="111.6" y2="185.4" stroke="#257de0" stroke-width="3"/>
-<line x1="108.9" y1="194.6" x2="176.4" y2="214.6" stroke="#f47230" stroke-width="3"/>
-<circle cx="144" cy="200" r="2.2" fill="#191919"/>
-<polygon points="115.1,205.4 47.6,185.4 44.9,194.6 112.4,214.6" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
-<line x1="115.1" y1="205.4" x2="47.6" y2="185.4" stroke="#257de0" stroke-width="3"/>
-<line x1="44.9" y1="194.6" x2="112.4" y2="214.6" stroke="#f47230" stroke-width="3"/>
-<circle cx="80" cy="200" r="2.2" fill="#191919"/>
-<line x1="40" y1="320" x2="376" y2="320" stroke="#666666" stroke-width="1"/>
-<line x1="343" y1="90.2" x2="366" y2="130" stroke="#f2a600" stroke-width="2.2" marker-end="url(#sunarr)"/>
-<text x="40" y="88" font-size="13" text-anchor="start" fill="#191919" font-weight="bold">θ = mow = 16.5° (front face blocks)</text>
-<text x="40" y="340" font-size="12" text-anchor="start" fill="#257de0" font-weight="bold">full shade: shadows just touch</text>
-<polygon points="434.3,105 558.4,320 584.2,320 460,105" fill="#fff4cc" stroke="#f2a600" stroke-width="0.8" stroke-linejoin="round"/>
-<polygon points="498.3,105 622.4,320 648.2,320 524,105" fill="#fff4cc" stroke="#f2a600" stroke-width="0.8" stroke-linejoin="round"/>
-<polygon points="562.3,105 686.4,320 712.2,320 588,105" fill="#fff4cc" stroke="#f2a600" stroke-width="0.8" stroke-linejoin="round"/>
-<polygon points="626.3,105 750.4,320 776.2,320 652,105" fill="#fff4cc" stroke="#f2a600" stroke-width="0.8" stroke-linejoin="round"/>
-<line x1="613.7" y1="194" x2="628.1" y2="218.9" stroke="#f2a600" stroke-width="0.8" stroke-dasharray="3 3"/>
-<line x1="559.7" y1="148.8" x2="574.1" y2="173.7" stroke="#f2a600" stroke-width="0.8" stroke-dasharray="3 3"/>
-<line x1="553.5" y1="156.1" x2="567.9" y2="181.1" stroke="#f2a600" stroke-width="0.8" stroke-dasharray="3 3"/>
-<line x1="607.5" y1="201.4" x2="621.9" y2="226.3" stroke="#f2a600" stroke-width="0.8" stroke-dasharray="3 3"/>
-<polygon points="756.1,218.9 702.1,173.7 695.9,181.1 749.9,226.3" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
-<line x1="756.1" y1="218.9" x2="702.1" y2="173.7" stroke="#257de0" stroke-width="3"/>
-<line x1="695.9" y1="181.1" x2="749.9" y2="226.3" stroke="#f47230" stroke-width="3"/>
-<circle cx="726" cy="200" r="2.2" fill="#191919"/>
-<polygon points="692.1,218.9 638.1,173.7 631.9,181.1 685.9,226.3" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
-<line x1="692.1" y1="218.9" x2="638.1" y2="173.7" stroke="#257de0" stroke-width="3"/>
-<line x1="631.9" y1="181.1" x2="685.9" y2="226.3" stroke="#f47230" stroke-width="3"/>
-<circle cx="662" cy="200" r="2.2" fill="#191919"/>
-<polygon points="628.1,218.9 574.1,173.7 567.9,181.1 621.9,226.3" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
-<line x1="628.1" y1="218.9" x2="574.1" y2="173.7" stroke="#257de0" stroke-width="3"/>
-<line x1="567.9" y1="181.1" x2="621.9" y2="226.3" stroke="#f47230" stroke-width="3"/>
-<circle cx="598" cy="200" r="2.2" fill="#191919"/>
-<polygon points="564.1,218.9 510.1,173.7 503.9,181.1 557.9,226.3" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
-<line x1="564.1" y1="218.9" x2="510.1" y2="173.7" stroke="#257de0" stroke-width="3"/>
-<line x1="503.9" y1="181.1" x2="557.9" y2="226.3" stroke="#f47230" stroke-width="3"/>
-<circle cx="534" cy="200" r="2.2" fill="#191919"/>
-<polygon points="500.1,218.9 446.1,173.7 439.9,181.1 493.9,226.3" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
-<line x1="500.1" y1="218.9" x2="446.1" y2="173.7" stroke="#257de0" stroke-width="3"/>
-<line x1="439.9" y1="181.1" x2="493.9" y2="226.3" stroke="#f47230" stroke-width="3"/>
-<circle cx="470" cy="200" r="2.2" fill="#191919"/>
-<line x1="430" y1="320" x2="766" y2="320" stroke="#666666" stroke-width="1"/>
-<line x1="733" y1="90.2" x2="756" y2="130" stroke="#f2a600" stroke-width="2.2" marker-end="url(#sunarr)"/>
-<text x="430" y="88" font-size="13" text-anchor="start" fill="#191919" font-weight="bold">θ = 40° (inside the gap zone)</text>
-<text x="430" y="340" font-size="12" text-anchor="start" fill="#b35c00" font-weight="bold">light gets through</text>
-<line x1="970" y1="210.4" x2="984.4" y2="235.3" stroke="#f2a600" stroke-width="0.8" stroke-dasharray="3 3"/>
-<line x1="986.5" y1="142" x2="1000.9" y2="166.9" stroke="#f2a600" stroke-width="0.8" stroke-dasharray="3 3"/>
-<line x1="977.2" y1="139.7" x2="991.6" y2="164.7" stroke="#f2a600" stroke-width="0.8" stroke-dasharray="3 3"/>
-<line x1="960.7" y1="208.2" x2="975.1" y2="233.1" stroke="#f2a600" stroke-width="0.8" stroke-dasharray="3 3"/>
-<polygon points="1112.4,235.3 1128.9,166.9 1119.6,164.7 1103.1,233.1" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
-<line x1="1112.4" y1="235.3" x2="1128.9" y2="166.9" stroke="#257de0" stroke-width="3"/>
-<line x1="1119.6" y1="164.7" x2="1103.1" y2="233.1" stroke="#f47230" stroke-width="3"/>
-<circle cx="1116" cy="200" r="2.2" fill="#191919"/>
-<polygon points="1048.4,235.3 1064.9,166.9 1055.6,164.7 1039.1,233.1" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
-<line x1="1048.4" y1="235.3" x2="1064.9" y2="166.9" stroke="#257de0" stroke-width="3"/>
-<line x1="1055.6" y1="164.7" x2="1039.1" y2="233.1" stroke="#f47230" stroke-width="3"/>
-<circle cx="1052" cy="200" r="2.2" fill="#191919"/>
-<polygon points="984.4,235.3 1000.9,166.9 991.6,164.7 975.1,233.1" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
-<line x1="984.4" y1="235.3" x2="1000.9" y2="166.9" stroke="#257de0" stroke-width="3"/>
-<line x1="991.6" y1="164.7" x2="975.1" y2="233.1" stroke="#f47230" stroke-width="3"/>
-<circle cx="988" cy="200" r="2.2" fill="#191919"/>
-<polygon points="920.4,235.3 936.9,166.9 927.6,164.7 911.1,233.1" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
-<line x1="920.4" y1="235.3" x2="936.9" y2="166.9" stroke="#257de0" stroke-width="3"/>
-<line x1="927.6" y1="164.7" x2="911.1" y2="233.1" stroke="#f47230" stroke-width="3"/>
-<circle cx="924" cy="200" r="2.2" fill="#191919"/>
-<polygon points="856.4,235.3 872.9,166.9 863.6,164.7 847.1,233.1" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
-<line x1="856.4" y1="235.3" x2="872.9" y2="166.9" stroke="#257de0" stroke-width="3"/>
-<line x1="863.6" y1="164.7" x2="847.1" y2="233.1" stroke="#f47230" stroke-width="3"/>
-<circle cx="860" cy="200" r="2.2" fill="#191919"/>
-<line x1="820" y1="320" x2="1156" y2="320" stroke="#666666" stroke-width="1"/>
-<line x1="1123" y1="90.2" x2="1146" y2="130" stroke="#f2a600" stroke-width="2.2" marker-end="url(#sunarr)"/>
-<text x="820" y="88" font-size="13" text-anchor="start" fill="#191919" font-weight="bold">θ = moe = 103.5° (back face blocks)</text>
-<text x="820" y="340" font-size="12" text-anchor="start" fill="#f47230" font-weight="bold">full shade: shadows just touch</text>
-<text x="24" y="362" font-size="11" text-anchor="start" fill="#666666" font-weight="normal">Slats drawn as their bounding rectangle w × t (the formulas use the rectangle, not the interlocking profile).</text>
-<text x="24" y="390" font-size="14" text-anchor="start" fill="#191919" font-weight="bold">Condition (seen from the sun, all slats are copies shifted by d):</text>
-<text x="40" y="414" font-size="13" text-anchor="start" fill="#191919" font-weight="normal">shadow of one slat   S(θ) = w·|sin(θ − A)| + t·|cos(θ − A)|</text>
-<text x="40" y="434" font-size="13" text-anchor="start" fill="#191919" font-weight="normal">pivot spacing seen from the sun   = d·sin A</text>
-<text x="40" y="454" font-size="13" text-anchor="start" fill="#191919" font-weight="bold">full shade  ⇔  S(θ) ≥ d·sin A      (necessary and sufficient; only neighbours matter)</text>
-<text x="40" y="478" font-size="13" text-anchor="start" fill="#191919" font-weight="normal">with  w·sin x + t·cos x = √(w² + t²)·sin(x + β)  the boundary is  |θ − A| = asin(D_RATIO·sin A) − β</text>
-<text x="40" y="502" font-size="13" text-anchor="start" fill="#191919" font-weight="bold">moe = A − β + asin(D_RATIO·sin A)</text>
-<text x="330" y="502" font-size="12" text-anchor="start" fill="#666666" font-weight="normal">sensor.pergola_max_open_east_morning_cooling_angle: smallest back-face angle that shades</text>
-<text x="40" y="522" font-size="13" text-anchor="start" fill="#191919" font-weight="bold">mow = A + β − asin(D_RATIO·sin A)</text>
-<text x="330" y="522" font-size="12" text-anchor="start" fill="#666666" font-weight="normal">sensor.pergola_max_open_west_cooling_angle: largest front-face angle that shades</text>
-<text x="40" y="542" font-size="12" text-anchor="start" fill="#666666" font-weight="normal">Thickness widens every shadow, so β narrows the light gap on both sides of θ = A (slats parallel to the rays).</text>
-<text x="24" y="564" font-size="14" text-anchor="start" fill="#191919" font-weight="bold">Slat angle θ at A_eff = 60° (value axis, 0° → 180° left to right, not a view):</text>
-<rect x="80" y="590" width="93.5" height="22" fill="#257de0" opacity="0.85"/>
-<rect x="175.5" y="590" width="489" height="22" fill="#fff4cc" stroke="#f2a600"/>
-<rect x="666.5" y="590" width="104.8" height="22" fill="#f47230" opacity="0.85"/>
-<rect x="773.3" y="590" width="326.7" height="22" fill="url(#hatch)" stroke="#d9d9d9"/>
-<text x="126.7" y="605" font-size="11" text-anchor="middle" fill="#ffffff" font-weight="bold">shade</text>
-<text x="420" y="605" font-size="12" text-anchor="middle" fill="#191919" font-weight="normal">light gap (centred on θ = A)</text>
-<text x="718.9" y="605" font-size="11" text-anchor="middle" fill="#ffffff" font-weight="bold">shade</text>
-<text x="935.7" y="605" font-size="11" text-anchor="middle" fill="#666666" font-weight="normal">unreachable</text>
-<line x1="80" y1="612" x2="80" y2="620" stroke="#666666" stroke-width="1"/>
-<text x="80" y="634" font-size="11" text-anchor="middle" fill="#666666" font-weight="normal">0°</text>
-<line x1="173.5" y1="612" x2="173.5" y2="620" stroke="#666666" stroke-width="1"/>
-<text x="173.5" y="634" font-size="11" text-anchor="middle" fill="#666666" font-weight="normal">mow 16.5°</text>
-<line x1="420" y1="612" x2="420" y2="620" stroke="#666666" stroke-width="1"/>
-<text x="420" y="634" font-size="11" text-anchor="middle" fill="#666666" font-weight="normal">A 60°</text>
-<line x1="666.5" y1="612" x2="666.5" y2="620" stroke="#666666" stroke-width="1"/>
-<text x="666.5" y="634" font-size="11" text-anchor="middle" fill="#666666" font-weight="normal">moe 103.5°</text>
-<line x1="771.3" y1="612" x2="771.3" y2="620" stroke="#666666" stroke-width="1"/>
-<text x="771.3" y="634" font-size="11" text-anchor="middle" fill="#666666" font-weight="normal">max_tilt 122°</text>
-<line x1="1100" y1="612" x2="1100" y2="620" stroke="#666666" stroke-width="1"/>
-<text x="1100" y="634" font-size="11" text-anchor="middle" fill="#666666" font-weight="normal">180°</text>
+<text x="24" y="96" font-size="14" text-anchor="start" fill="#191919" font-weight="bold">1 · At the limits (A_eff = 60°): shadows just touch at mow and moe, light passes in between</text>
+<clipPath id="pc1"><rect x="40" y="155" width="336" height="215"/></clipPath>
+<g clip-path="url(#pc1)">
+<line x1="251.9" y1="155" x2="301.8" y2="241.5" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="241.9" y1="155" x2="298.3" y2="252.8" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="231.9" y1="155" x2="286.3" y2="249.2" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="221.9" y1="155" x2="274.2" y2="245.6" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="211.9" y1="155" x2="262.1" y2="242.1" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="201.9" y1="155" x2="250.1" y2="238.5" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="191.9" y1="155" x2="239.2" y2="236.9" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="181.9" y1="155" x2="239.2" y2="254.2" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="171.9" y1="155" x2="227.1" y2="250.6" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="161.9" y1="155" x2="215" y2="247.1" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="151.9" y1="155" x2="203" y2="243.5" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="141.9" y1="155" x2="190.9" y2="239.9" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="131.9" y1="155" x2="178.8" y2="236.4" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="121.9" y1="155" x2="173.1" y2="243.8" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="111.9" y1="155" x2="167.9" y2="252.1" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="101.9" y1="155" x2="155.9" y2="248.5" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="91.9" y1="155" x2="143.8" y2="244.9" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="81.9" y1="155" x2="131.7" y2="241.4" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="71.9" y1="155" x2="119.7" y2="237.8" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="61.9" y1="155" x2="110.5" y2="239.2" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="51.9" y1="155" x2="108.7" y2="253.5" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="41.9" y1="155" x2="96.7" y2="249.9" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="31.9" y1="155" x2="84.6" y2="246.4" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="21.9" y1="155" x2="72.6" y2="242.8" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="11.9" y1="155" x2="60.5" y2="239.2" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="1.9" y1="155" x2="48.4" y2="235.6" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="-8.1" y1="155" x2="49.6" y2="254.9" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="-18.1" y1="155" x2="37.5" y2="251.4" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="-28.1" y1="155" x2="25.4" y2="247.8" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="-38.1" y1="155" x2="13.4" y2="244.2" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="-48.1" y1="155" x2="1.3" y2="240.6" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="-58.1" y1="155" x2="-10.7" y2="237.1" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="-68.1" y1="155" x2="-18.2" y2="241.5" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="-78.1" y1="155" x2="-21.7" y2="252.8" stroke="#f2a600" stroke-width="0.9"/>
+<polygon points="563.1,255.4 495.6,235.4 492.9,244.6 560.4,264.6" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="563.1" y1="255.4" x2="495.6" y2="235.4" stroke="#257de0" stroke-width="3"/>
+<line x1="492.9" y1="244.6" x2="560.4" y2="264.6" stroke="#f47230" stroke-width="3"/>
+<circle cx="528" cy="250" r="2.2" fill="#191919"/>
+<polygon points="499.1,255.4 431.6,235.4 428.9,244.6 496.4,264.6" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="499.1" y1="255.4" x2="431.6" y2="235.4" stroke="#257de0" stroke-width="3"/>
+<line x1="428.9" y1="244.6" x2="496.4" y2="264.6" stroke="#f47230" stroke-width="3"/>
+<circle cx="464" cy="250" r="2.2" fill="#191919"/>
+<polygon points="435.1,255.4 367.6,235.4 364.9,244.6 432.4,264.6" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="435.1" y1="255.4" x2="367.6" y2="235.4" stroke="#257de0" stroke-width="3"/>
+<line x1="364.9" y1="244.6" x2="432.4" y2="264.6" stroke="#f47230" stroke-width="3"/>
+<circle cx="400" cy="250" r="2.2" fill="#191919"/>
+<polygon points="371.1,255.4 303.6,235.4 300.9,244.6 368.4,264.6" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="371.1" y1="255.4" x2="303.6" y2="235.4" stroke="#257de0" stroke-width="3"/>
+<line x1="300.9" y1="244.6" x2="368.4" y2="264.6" stroke="#f47230" stroke-width="3"/>
+<circle cx="336" cy="250" r="2.2" fill="#191919"/>
+<polygon points="307.1,255.4 239.6,235.4 236.9,244.6 304.4,264.6" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="307.1" y1="255.4" x2="239.6" y2="235.4" stroke="#257de0" stroke-width="3"/>
+<line x1="236.9" y1="244.6" x2="304.4" y2="264.6" stroke="#f47230" stroke-width="3"/>
+<circle cx="272" cy="250" r="2.2" fill="#191919"/>
+<polygon points="243.1,255.4 175.6,235.4 172.9,244.6 240.4,264.6" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="243.1" y1="255.4" x2="175.6" y2="235.4" stroke="#257de0" stroke-width="3"/>
+<line x1="172.9" y1="244.6" x2="240.4" y2="264.6" stroke="#f47230" stroke-width="3"/>
+<circle cx="208" cy="250" r="2.2" fill="#191919"/>
+<polygon points="179.1,255.4 111.6,235.4 108.9,244.6 176.4,264.6" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="179.1" y1="255.4" x2="111.6" y2="235.4" stroke="#257de0" stroke-width="3"/>
+<line x1="108.9" y1="244.6" x2="176.4" y2="264.6" stroke="#f47230" stroke-width="3"/>
+<circle cx="144" cy="250" r="2.2" fill="#191919"/>
+<polygon points="115.1,255.4 47.6,235.4 44.9,244.6 112.4,264.6" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="115.1" y1="255.4" x2="47.6" y2="235.4" stroke="#257de0" stroke-width="3"/>
+<line x1="44.9" y1="244.6" x2="112.4" y2="264.6" stroke="#f47230" stroke-width="3"/>
+<circle cx="80" cy="250" r="2.2" fill="#191919"/>
+<polygon points="51.1,255.4 -16.4,235.4 -19.1,244.6 48.4,264.6" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="51.1" y1="255.4" x2="-16.4" y2="235.4" stroke="#257de0" stroke-width="3"/>
+<line x1="-19.1" y1="244.6" x2="48.4" y2="264.6" stroke="#f47230" stroke-width="3"/>
+<circle cx="16" cy="250" r="2.2" fill="#191919"/>
+<polygon points="-12.9,255.4 -80.4,235.4 -83.1,244.6 -15.6,264.6" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="-12.9" y1="255.4" x2="-80.4" y2="235.4" stroke="#257de0" stroke-width="3"/>
+<line x1="-83.1" y1="244.6" x2="-15.6" y2="264.6" stroke="#f47230" stroke-width="3"/>
+<circle cx="-48" cy="250" r="2.2" fill="#191919"/>
+<polygon points="-76.9,255.4 -144.4,235.4 -147.1,244.6 -79.6,264.6" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="-76.9" y1="255.4" x2="-144.4" y2="235.4" stroke="#257de0" stroke-width="3"/>
+<line x1="-147.1" y1="244.6" x2="-79.6" y2="264.6" stroke="#f47230" stroke-width="3"/>
+<circle cx="-112" cy="250" r="2.2" fill="#191919"/>
+</g>
+<rect x="40" y="370" width="336" height="7" fill="#666666" opacity="0.55"/>
+<line x1="40" y1="370" x2="376" y2="370" stroke="#666666" stroke-width="1"/>
+<line x1="150" y1="165.2" x2="173" y2="205" stroke="#f2a600" stroke-width="2.2" marker-end="url(#sunarr)"/>
+<text x="40" y="138" font-size="13" text-anchor="start" fill="#191919" font-weight="bold">θ = mow = 16.5° (front face blocks)</text>
+<text x="40" y="394" font-size="12" text-anchor="start" fill="#257de0" font-weight="bold">full shade: shadows just touch</text>
+<clipPath id="pc2"><rect x="430" y="155" width="336" height="215"/></clipPath>
+<g clip-path="url(#pc2)">
+<polygon points="434.3,155 558.4,370 584.2,370 460,155" fill="#fff4cc" stroke="none" stroke-width="1.5" stroke-linejoin="round"/>
+<polygon points="498.3,155 622.4,370 648.2,370 524,155" fill="#fff4cc" stroke="none" stroke-width="1.5" stroke-linejoin="round"/>
+<polygon points="562.3,155 686.4,370 712.2,370 588,155" fill="#fff4cc" stroke="none" stroke-width="1.5" stroke-linejoin="round"/>
+<polygon points="626.3,155 750.4,370 776.2,370 652,155" fill="#fff4cc" stroke="none" stroke-width="1.5" stroke-linejoin="round"/>
+<line x1="641.9" y1="155" x2="766" y2="370" stroke="#f2a600" stroke-width="1.1"/>
+<line x1="631.9" y1="155" x2="756" y2="370" stroke="#f2a600" stroke-width="1.1"/>
+<line x1="621.9" y1="155" x2="683.5" y2="261.8" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="611.9" y1="155" x2="664.1" y2="245.5" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="601.9" y1="155" x2="644.7" y2="229.2" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="591.9" y1="155" x2="634.2" y2="228.3" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="581.9" y1="155" x2="706" y2="370" stroke="#f2a600" stroke-width="1.1"/>
+<line x1="571.9" y1="155" x2="696" y2="370" stroke="#f2a600" stroke-width="1.1"/>
+<line x1="561.9" y1="155" x2="627.3" y2="268.3" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="551.9" y1="155" x2="607.9" y2="252" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="541.9" y1="155" x2="588.5" y2="235.8" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="531.9" y1="155" x2="572.6" y2="225.5" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="521.9" y1="155" x2="646" y2="370" stroke="#f2a600" stroke-width="1.1"/>
+<line x1="511.9" y1="155" x2="636" y2="370" stroke="#f2a600" stroke-width="1.1"/>
+<line x1="501.9" y1="155" x2="626" y2="370" stroke="#f2a600" stroke-width="1.1"/>
+<line x1="491.9" y1="155" x2="551.7" y2="258.5" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="481.9" y1="155" x2="532.3" y2="242.3" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="471.9" y1="155" x2="512.9" y2="226" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="461.9" y1="155" x2="505" y2="229.8" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="451.9" y1="155" x2="576" y2="370" stroke="#f2a600" stroke-width="1.1"/>
+<line x1="441.9" y1="155" x2="566" y2="370" stroke="#f2a600" stroke-width="1.1"/>
+<line x1="431.9" y1="155" x2="495.4" y2="265.1" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="421.9" y1="155" x2="476" y2="248.8" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="411.9" y1="155" x2="456.6" y2="232.5" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="401.9" y1="155" x2="443.4" y2="226.9" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="391.9" y1="155" x2="516" y2="370" stroke="#f2a600" stroke-width="1.1"/>
+<line x1="381.9" y1="155" x2="506" y2="370" stroke="#f2a600" stroke-width="1.1"/>
+<line x1="371.9" y1="155" x2="496" y2="370" stroke="#f2a600" stroke-width="1.1"/>
+<line x1="361.9" y1="155" x2="419.8" y2="255.3" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="351.9" y1="155" x2="400.4" y2="239" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="341.9" y1="155" x2="381.8" y2="224.1" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="331.9" y1="155" x2="456" y2="370" stroke="#f2a600" stroke-width="1.1"/>
+<line x1="321.9" y1="155" x2="446" y2="370" stroke="#f2a600" stroke-width="1.1"/>
+<line x1="311.9" y1="155" x2="436" y2="370" stroke="#f2a600" stroke-width="1.1"/>
+<polygon points="948.1,268.9 894.1,223.7 887.9,231.1 941.9,276.3" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="948.1" y1="268.9" x2="894.1" y2="223.7" stroke="#257de0" stroke-width="3"/>
+<line x1="887.9" y1="231.1" x2="941.9" y2="276.3" stroke="#f47230" stroke-width="3"/>
+<circle cx="918" cy="250" r="2.2" fill="#191919"/>
+<polygon points="884.1,268.9 830.1,223.7 823.9,231.1 877.9,276.3" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="884.1" y1="268.9" x2="830.1" y2="223.7" stroke="#257de0" stroke-width="3"/>
+<line x1="823.9" y1="231.1" x2="877.9" y2="276.3" stroke="#f47230" stroke-width="3"/>
+<circle cx="854" cy="250" r="2.2" fill="#191919"/>
+<polygon points="820.1,268.9 766.1,223.7 759.9,231.1 813.9,276.3" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="820.1" y1="268.9" x2="766.1" y2="223.7" stroke="#257de0" stroke-width="3"/>
+<line x1="759.9" y1="231.1" x2="813.9" y2="276.3" stroke="#f47230" stroke-width="3"/>
+<circle cx="790" cy="250" r="2.2" fill="#191919"/>
+<polygon points="756.1,268.9 702.1,223.7 695.9,231.1 749.9,276.3" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="756.1" y1="268.9" x2="702.1" y2="223.7" stroke="#257de0" stroke-width="3"/>
+<line x1="695.9" y1="231.1" x2="749.9" y2="276.3" stroke="#f47230" stroke-width="3"/>
+<circle cx="726" cy="250" r="2.2" fill="#191919"/>
+<polygon points="692.1,268.9 638.1,223.7 631.9,231.1 685.9,276.3" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="692.1" y1="268.9" x2="638.1" y2="223.7" stroke="#257de0" stroke-width="3"/>
+<line x1="631.9" y1="231.1" x2="685.9" y2="276.3" stroke="#f47230" stroke-width="3"/>
+<circle cx="662" cy="250" r="2.2" fill="#191919"/>
+<polygon points="628.1,268.9 574.1,223.7 567.9,231.1 621.9,276.3" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="628.1" y1="268.9" x2="574.1" y2="223.7" stroke="#257de0" stroke-width="3"/>
+<line x1="567.9" y1="231.1" x2="621.9" y2="276.3" stroke="#f47230" stroke-width="3"/>
+<circle cx="598" cy="250" r="2.2" fill="#191919"/>
+<polygon points="564.1,268.9 510.1,223.7 503.9,231.1 557.9,276.3" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="564.1" y1="268.9" x2="510.1" y2="223.7" stroke="#257de0" stroke-width="3"/>
+<line x1="503.9" y1="231.1" x2="557.9" y2="276.3" stroke="#f47230" stroke-width="3"/>
+<circle cx="534" cy="250" r="2.2" fill="#191919"/>
+<polygon points="500.1,268.9 446.1,223.7 439.9,231.1 493.9,276.3" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="500.1" y1="268.9" x2="446.1" y2="223.7" stroke="#257de0" stroke-width="3"/>
+<line x1="439.9" y1="231.1" x2="493.9" y2="276.3" stroke="#f47230" stroke-width="3"/>
+<circle cx="470" cy="250" r="2.2" fill="#191919"/>
+<polygon points="436.1,268.9 382.1,223.7 375.9,231.1 429.9,276.3" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="436.1" y1="268.9" x2="382.1" y2="223.7" stroke="#257de0" stroke-width="3"/>
+<line x1="375.9" y1="231.1" x2="429.9" y2="276.3" stroke="#f47230" stroke-width="3"/>
+<circle cx="406" cy="250" r="2.2" fill="#191919"/>
+<polygon points="372.1,268.9 318.1,223.7 311.9,231.1 365.9,276.3" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="372.1" y1="268.9" x2="318.1" y2="223.7" stroke="#257de0" stroke-width="3"/>
+<line x1="311.9" y1="231.1" x2="365.9" y2="276.3" stroke="#f47230" stroke-width="3"/>
+<circle cx="342" cy="250" r="2.2" fill="#191919"/>
+<polygon points="308.1,268.9 254.1,223.7 247.9,231.1 301.9,276.3" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="308.1" y1="268.9" x2="254.1" y2="223.7" stroke="#257de0" stroke-width="3"/>
+<line x1="247.9" y1="231.1" x2="301.9" y2="276.3" stroke="#f47230" stroke-width="3"/>
+<circle cx="278" cy="250" r="2.2" fill="#191919"/>
+</g>
+<rect x="430" y="370" width="1" height="7" fill="#666666" opacity="0.55"/>
+<rect x="431" y="370" width="26" height="7" fill="#f2a600" opacity="0.9"/>
+<rect x="457" y="370" width="38" height="7" fill="#666666" opacity="0.55"/>
+<rect x="495" y="370" width="26" height="7" fill="#f2a600" opacity="0.9"/>
+<rect x="521" y="370" width="38" height="7" fill="#666666" opacity="0.55"/>
+<rect x="559" y="370" width="26" height="7" fill="#f2a600" opacity="0.9"/>
+<rect x="585" y="370" width="38" height="7" fill="#666666" opacity="0.55"/>
+<rect x="623" y="370" width="26" height="7" fill="#f2a600" opacity="0.9"/>
+<rect x="649" y="370" width="38" height="7" fill="#666666" opacity="0.55"/>
+<rect x="687" y="370" width="26" height="7" fill="#f2a600" opacity="0.9"/>
+<rect x="713" y="370" width="38" height="7" fill="#666666" opacity="0.55"/>
+<rect x="751" y="370" width="15" height="7" fill="#f2a600" opacity="0.9"/>
+<line x1="430" y1="370" x2="766" y2="370" stroke="#666666" stroke-width="1"/>
+<line x1="540" y1="165.2" x2="563" y2="205" stroke="#f2a600" stroke-width="2.2" marker-end="url(#sunarr)"/>
+<text x="430" y="138" font-size="13" text-anchor="start" fill="#191919" font-weight="bold">θ = 40° (inside the gap zone)</text>
+<text x="430" y="394" font-size="12" text-anchor="start" fill="#b35c00" font-weight="bold">light gets through</text>
+<clipPath id="pc3"><rect x="820" y="155" width="336" height="215"/></clipPath>
+<g clip-path="url(#pc3)">
+<line x1="1031.9" y1="155" x2="1103.9" y2="279.8" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="1021.9" y1="155" x2="1056.4" y2="214.9" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="1011.9" y1="155" x2="1052.8" y2="226" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="1001.9" y1="155" x2="1049.9" y2="238.2" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="991.9" y1="155" x2="1047" y2="250.4" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="981.9" y1="155" x2="1044" y2="262.7" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="971.9" y1="155" x2="1041.1" y2="274.9" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="961.9" y1="155" x2="997.1" y2="216" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="951.9" y1="155" x2="990" y2="221.1" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="941.9" y1="155" x2="987.1" y2="233.3" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="931.9" y1="155" x2="984.1" y2="245.5" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="921.9" y1="155" x2="981.2" y2="257.8" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="911.9" y1="155" x2="978.3" y2="270" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="901.9" y1="155" x2="975.3" y2="282.2" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="891.9" y1="155" x2="927.2" y2="216.2" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="881.9" y1="155" x2="924.2" y2="228.4" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="871.9" y1="155" x2="921.3" y2="240.6" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="861.9" y1="155" x2="918.4" y2="252.9" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="851.9" y1="155" x2="915.4" y2="265.1" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="841.9" y1="155" x2="912.5" y2="277.3" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="831.9" y1="155" x2="866.8" y2="215.4" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="821.9" y1="155" x2="861.4" y2="223.5" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="811.9" y1="155" x2="858.5" y2="235.7" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="801.9" y1="155" x2="855.5" y2="248" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="791.9" y1="155" x2="852.6" y2="260.2" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="781.9" y1="155" x2="849.7" y2="272.4" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="771.9" y1="155" x2="807.4" y2="216.5" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="761.9" y1="155" x2="798.6" y2="218.6" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="751.9" y1="155" x2="795.7" y2="230.9" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="741.9" y1="155" x2="792.7" y2="243.1" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="731.9" y1="155" x2="789.8" y2="255.3" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="721.9" y1="155" x2="786.8" y2="267.5" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="711.9" y1="155" x2="783.9" y2="279.8" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="701.9" y1="155" x2="736.4" y2="214.9" stroke="#f2a600" stroke-width="0.9"/>
+<polygon points="1304.4,285.3 1320.9,216.9 1311.6,214.7 1295.1,283.1" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="1304.4" y1="285.3" x2="1320.9" y2="216.9" stroke="#257de0" stroke-width="3"/>
+<line x1="1311.6" y1="214.7" x2="1295.1" y2="283.1" stroke="#f47230" stroke-width="3"/>
+<circle cx="1308" cy="250" r="2.2" fill="#191919"/>
+<polygon points="1240.4,285.3 1256.9,216.9 1247.6,214.7 1231.1,283.1" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="1240.4" y1="285.3" x2="1256.9" y2="216.9" stroke="#257de0" stroke-width="3"/>
+<line x1="1247.6" y1="214.7" x2="1231.1" y2="283.1" stroke="#f47230" stroke-width="3"/>
+<circle cx="1244" cy="250" r="2.2" fill="#191919"/>
+<polygon points="1176.4,285.3 1192.9,216.9 1183.6,214.7 1167.1,283.1" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="1176.4" y1="285.3" x2="1192.9" y2="216.9" stroke="#257de0" stroke-width="3"/>
+<line x1="1183.6" y1="214.7" x2="1167.1" y2="283.1" stroke="#f47230" stroke-width="3"/>
+<circle cx="1180" cy="250" r="2.2" fill="#191919"/>
+<polygon points="1112.4,285.3 1128.9,216.9 1119.6,214.7 1103.1,283.1" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="1112.4" y1="285.3" x2="1128.9" y2="216.9" stroke="#257de0" stroke-width="3"/>
+<line x1="1119.6" y1="214.7" x2="1103.1" y2="283.1" stroke="#f47230" stroke-width="3"/>
+<circle cx="1116" cy="250" r="2.2" fill="#191919"/>
+<polygon points="1048.4,285.3 1064.9,216.9 1055.6,214.7 1039.1,283.1" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="1048.4" y1="285.3" x2="1064.9" y2="216.9" stroke="#257de0" stroke-width="3"/>
+<line x1="1055.6" y1="214.7" x2="1039.1" y2="283.1" stroke="#f47230" stroke-width="3"/>
+<circle cx="1052" cy="250" r="2.2" fill="#191919"/>
+<polygon points="984.4,285.3 1000.9,216.9 991.6,214.7 975.1,283.1" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="984.4" y1="285.3" x2="1000.9" y2="216.9" stroke="#257de0" stroke-width="3"/>
+<line x1="991.6" y1="214.7" x2="975.1" y2="283.1" stroke="#f47230" stroke-width="3"/>
+<circle cx="988" cy="250" r="2.2" fill="#191919"/>
+<polygon points="920.4,285.3 936.9,216.9 927.6,214.7 911.1,283.1" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="920.4" y1="285.3" x2="936.9" y2="216.9" stroke="#257de0" stroke-width="3"/>
+<line x1="927.6" y1="214.7" x2="911.1" y2="283.1" stroke="#f47230" stroke-width="3"/>
+<circle cx="924" cy="250" r="2.2" fill="#191919"/>
+<polygon points="856.4,285.3 872.9,216.9 863.6,214.7 847.1,283.1" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="856.4" y1="285.3" x2="872.9" y2="216.9" stroke="#257de0" stroke-width="3"/>
+<line x1="863.6" y1="214.7" x2="847.1" y2="283.1" stroke="#f47230" stroke-width="3"/>
+<circle cx="860" cy="250" r="2.2" fill="#191919"/>
+<polygon points="792.4,285.3 808.9,216.9 799.6,214.7 783.1,283.1" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="792.4" y1="285.3" x2="808.9" y2="216.9" stroke="#257de0" stroke-width="3"/>
+<line x1="799.6" y1="214.7" x2="783.1" y2="283.1" stroke="#f47230" stroke-width="3"/>
+<circle cx="796" cy="250" r="2.2" fill="#191919"/>
+<polygon points="728.4,285.3 744.9,216.9 735.6,214.7 719.1,283.1" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="728.4" y1="285.3" x2="744.9" y2="216.9" stroke="#257de0" stroke-width="3"/>
+<line x1="735.6" y1="214.7" x2="719.1" y2="283.1" stroke="#f47230" stroke-width="3"/>
+<circle cx="732" cy="250" r="2.2" fill="#191919"/>
+<polygon points="664.4,285.3 680.9,216.9 671.6,214.7 655.1,283.1" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="664.4" y1="285.3" x2="680.9" y2="216.9" stroke="#257de0" stroke-width="3"/>
+<line x1="671.6" y1="214.7" x2="655.1" y2="283.1" stroke="#f47230" stroke-width="3"/>
+<circle cx="668" cy="250" r="2.2" fill="#191919"/>
+</g>
+<rect x="820" y="370" width="336" height="7" fill="#666666" opacity="0.55"/>
+<line x1="820" y1="370" x2="1156" y2="370" stroke="#666666" stroke-width="1"/>
+<line x1="930" y1="165.2" x2="953" y2="205" stroke="#f2a600" stroke-width="2.2" marker-end="url(#sunarr)"/>
+<text x="820" y="138" font-size="13" text-anchor="start" fill="#191919" font-weight="bold">θ = moe = 103.5° (back face blocks)</text>
+<text x="820" y="394" font-size="12" text-anchor="start" fill="#f47230" font-weight="bold">full shade: shadows just touch</text>
+<text x="24" y="436" font-size="14" text-anchor="start" fill="#191919" font-weight="bold">2 · In use (optimized cooling): every ray stops on a slat, the floor is in full shade</text>
+<clipPath id="pc4"><rect x="40" y="495" width="336" height="215"/></clipPath>
+<g clip-path="url(#pc4)">
+<line x1="236.4" y1="495" x2="275.3" y2="555" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="226.4" y1="495" x2="272.7" y2="566.3" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="216.4" y1="495" x2="270" y2="577.6" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="206.4" y1="495" x2="267.3" y2="588.9" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="196.4" y1="495" x2="264.7" y2="600.2" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="186.4" y1="495" x2="262" y2="611.4" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="176.4" y1="495" x2="215.8" y2="555.7" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="166.4" y1="495" x2="209.7" y2="561.8" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="156.4" y1="495" x2="207.1" y2="573.1" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="146.4" y1="495" x2="204.4" y2="584.4" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="136.4" y1="495" x2="201.7" y2="595.6" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="126.4" y1="495" x2="199.1" y2="606.9" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="116.4" y1="495" x2="156.5" y2="556.8" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="106.4" y1="495" x2="146.8" y2="557.3" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="96.4" y1="495" x2="144.1" y2="568.5" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="86.4" y1="495" x2="141.5" y2="579.8" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="76.4" y1="495" x2="138.8" y2="591.1" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="66.4" y1="495" x2="136.1" y2="602.4" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="56.4" y1="495" x2="133.5" y2="613.7" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="46.4" y1="495" x2="85.4" y2="555.1" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="36.4" y1="495" x2="81.2" y2="564" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="26.4" y1="495" x2="78.5" y2="575.3" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="16.4" y1="495" x2="75.9" y2="586.6" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="6.4" y1="495" x2="73.2" y2="597.9" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="-3.6" y1="495" x2="70.5" y2="609.2" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="-13.6" y1="495" x2="26.1" y2="556.2" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="-23.6" y1="495" x2="18.3" y2="559.5" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="-33.6" y1="495" x2="15.6" y2="570.8" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="-43.6" y1="495" x2="12.9" y2="582.1" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="-53.6" y1="495" x2="10.3" y2="593.4" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="-63.6" y1="495" x2="7.6" y2="604.7" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="-73.6" y1="495" x2="4.9" y2="616" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="-83.6" y1="495" x2="-44.7" y2="555" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="-93.6" y1="495" x2="-47.3" y2="566.3" stroke="#f2a600" stroke-width="0.9"/>
+<polygon points="524.6,625.4 540.8,556.8 531.4,554.6 515.2,623.2" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="524.6" y1="625.4" x2="540.8" y2="556.8" stroke="#257de0" stroke-width="3"/>
+<line x1="531.4" y1="554.6" x2="515.2" y2="623.2" stroke="#f47230" stroke-width="3"/>
+<circle cx="528" cy="590" r="2.2" fill="#191919"/>
+<polygon points="460.6,625.4 476.8,556.8 467.4,554.6 451.2,623.2" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="460.6" y1="625.4" x2="476.8" y2="556.8" stroke="#257de0" stroke-width="3"/>
+<line x1="467.4" y1="554.6" x2="451.2" y2="623.2" stroke="#f47230" stroke-width="3"/>
+<circle cx="464" cy="590" r="2.2" fill="#191919"/>
+<polygon points="396.6,625.4 412.8,556.8 403.4,554.6 387.2,623.2" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="396.6" y1="625.4" x2="412.8" y2="556.8" stroke="#257de0" stroke-width="3"/>
+<line x1="403.4" y1="554.6" x2="387.2" y2="623.2" stroke="#f47230" stroke-width="3"/>
+<circle cx="400" cy="590" r="2.2" fill="#191919"/>
+<polygon points="332.6,625.4 348.8,556.8 339.4,554.6 323.2,623.2" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="332.6" y1="625.4" x2="348.8" y2="556.8" stroke="#257de0" stroke-width="3"/>
+<line x1="339.4" y1="554.6" x2="323.2" y2="623.2" stroke="#f47230" stroke-width="3"/>
+<circle cx="336" cy="590" r="2.2" fill="#191919"/>
+<polygon points="268.6,625.4 284.8,556.8 275.4,554.6 259.2,623.2" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="268.6" y1="625.4" x2="284.8" y2="556.8" stroke="#257de0" stroke-width="3"/>
+<line x1="275.4" y1="554.6" x2="259.2" y2="623.2" stroke="#f47230" stroke-width="3"/>
+<circle cx="272" cy="590" r="2.2" fill="#191919"/>
+<polygon points="204.6,625.4 220.8,556.8 211.4,554.6 195.2,623.2" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="204.6" y1="625.4" x2="220.8" y2="556.8" stroke="#257de0" stroke-width="3"/>
+<line x1="211.4" y1="554.6" x2="195.2" y2="623.2" stroke="#f47230" stroke-width="3"/>
+<circle cx="208" cy="590" r="2.2" fill="#191919"/>
+<polygon points="140.6,625.4 156.8,556.8 147.4,554.6 131.2,623.2" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="140.6" y1="625.4" x2="156.8" y2="556.8" stroke="#257de0" stroke-width="3"/>
+<line x1="147.4" y1="554.6" x2="131.2" y2="623.2" stroke="#f47230" stroke-width="3"/>
+<circle cx="144" cy="590" r="2.2" fill="#191919"/>
+<polygon points="76.6,625.4 92.8,556.8 83.4,554.6 67.2,623.2" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="76.6" y1="625.4" x2="92.8" y2="556.8" stroke="#257de0" stroke-width="3"/>
+<line x1="83.4" y1="554.6" x2="67.2" y2="623.2" stroke="#f47230" stroke-width="3"/>
+<circle cx="80" cy="590" r="2.2" fill="#191919"/>
+<polygon points="12.6,625.4 28.8,556.8 19.4,554.6 3.2,623.2" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="12.6" y1="625.4" x2="28.8" y2="556.8" stroke="#257de0" stroke-width="3"/>
+<line x1="19.4" y1="554.6" x2="3.2" y2="623.2" stroke="#f47230" stroke-width="3"/>
+<circle cx="16" cy="590" r="2.2" fill="#191919"/>
+<polygon points="-51.4,625.4 -35.2,556.8 -44.6,554.6 -60.8,623.2" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="-51.4" y1="625.4" x2="-35.2" y2="556.8" stroke="#257de0" stroke-width="3"/>
+<line x1="-44.6" y1="554.6" x2="-60.8" y2="623.2" stroke="#f47230" stroke-width="3"/>
+<circle cx="-48" cy="590" r="2.2" fill="#191919"/>
+<polygon points="-115.4,625.4 -99.2,556.8 -108.6,554.6 -124.8,623.2" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="-115.4" y1="625.4" x2="-99.2" y2="556.8" stroke="#257de0" stroke-width="3"/>
+<line x1="-108.6" y1="554.6" x2="-124.8" y2="623.2" stroke="#f47230" stroke-width="3"/>
+<circle cx="-112" cy="590" r="2.2" fill="#191919"/>
+</g>
+<rect x="40" y="710" width="336" height="7" fill="#666666" opacity="0.55"/>
+<line x1="40" y1="710" x2="376" y2="710" stroke="#666666" stroke-width="1"/>
+<line x1="144.8" y1="506.4" x2="169.9" y2="545" stroke="#f2a600" stroke-width="2.2" marker-end="url(#sunarr)"/>
+<text x="40" y="478" font-size="13" text-anchor="start" fill="#191919" font-weight="bold">Morning, A_eff 57°: θ = moe + DB = 103.3°</text>
+<text x="40" y="493" font-size="11" text-anchor="start" fill="#666666" font-weight="normal">sun from the east, back face blocks</text>
+<text x="40" y="734" font-size="12" text-anchor="start" fill="#f47230" font-weight="bold">full shade</text>
+<clipPath id="pc5"><rect x="430" y="495" width="336" height="215"/></clipPath>
+<g clip-path="url(#pc5)">
+<line x1="704.8" y1="495" x2="730.8" y2="586.4" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="694.8" y1="495" x2="719.9" y2="583.1" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="684.8" y1="495" x2="708.9" y2="579.8" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="674.8" y1="495" x2="698" y2="576.5" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="664.8" y1="495" x2="693.1" y2="594.4" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="654.8" y1="495" x2="682.1" y2="591.1" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="644.8" y1="495" x2="671.2" y2="587.8" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="634.8" y1="495" x2="660.2" y2="584.5" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="624.8" y1="495" x2="649.3" y2="581.1" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="614.8" y1="495" x2="638.4" y2="577.8" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="604.8" y1="495" x2="628.6" y2="578.8" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="594.8" y1="495" x2="622.5" y2="592.4" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="584.8" y1="495" x2="611.6" y2="589.1" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="574.8" y1="495" x2="600.6" y2="585.8" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="564.8" y1="495" x2="589.7" y2="582.5" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="554.8" y1="495" x2="578.7" y2="579.2" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="544.8" y1="495" x2="567.8" y2="575.8" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="534.8" y1="495" x2="562.9" y2="593.7" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="524.8" y1="495" x2="551.9" y2="590.4" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="514.8" y1="495" x2="541" y2="587.1" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="504.8" y1="495" x2="530" y2="583.8" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="494.8" y1="495" x2="519.1" y2="580.5" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="484.8" y1="495" x2="508.2" y2="577.2" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="474.8" y1="495" x2="499.6" y2="582.2" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="464.8" y1="495" x2="492.3" y2="591.7" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="454.8" y1="495" x2="481.4" y2="588.4" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="444.8" y1="495" x2="470.4" y2="585.1" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="434.8" y1="495" x2="459.5" y2="581.8" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="424.8" y1="495" x2="448.5" y2="578.5" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="414.8" y1="495" x2="437.7" y2="575.4" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="404.8" y1="495" x2="432.7" y2="593.1" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="394.8" y1="495" x2="421.7" y2="589.7" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="384.8" y1="495" x2="410.8" y2="586.4" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="374.8" y1="495" x2="399.9" y2="583.1" stroke="#f2a600" stroke-width="0.9"/>
+<polygon points="953.1,595.6 885.7,575.2 882.9,584.4 950.3,604.8" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="953.1" y1="595.6" x2="885.7" y2="575.2" stroke="#257de0" stroke-width="3"/>
+<line x1="882.9" y1="584.4" x2="950.3" y2="604.8" stroke="#f47230" stroke-width="3"/>
+<circle cx="918" cy="590" r="2.2" fill="#191919"/>
+<polygon points="889.1,595.6 821.7,575.2 818.9,584.4 886.3,604.8" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="889.1" y1="595.6" x2="821.7" y2="575.2" stroke="#257de0" stroke-width="3"/>
+<line x1="818.9" y1="584.4" x2="886.3" y2="604.8" stroke="#f47230" stroke-width="3"/>
+<circle cx="854" cy="590" r="2.2" fill="#191919"/>
+<polygon points="825.1,595.6 757.7,575.2 754.9,584.4 822.3,604.8" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="825.1" y1="595.6" x2="757.7" y2="575.2" stroke="#257de0" stroke-width="3"/>
+<line x1="754.9" y1="584.4" x2="822.3" y2="604.8" stroke="#f47230" stroke-width="3"/>
+<circle cx="790" cy="590" r="2.2" fill="#191919"/>
+<polygon points="761.1,595.6 693.7,575.2 690.9,584.4 758.3,604.8" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="761.1" y1="595.6" x2="693.7" y2="575.2" stroke="#257de0" stroke-width="3"/>
+<line x1="690.9" y1="584.4" x2="758.3" y2="604.8" stroke="#f47230" stroke-width="3"/>
+<circle cx="726" cy="590" r="2.2" fill="#191919"/>
+<polygon points="697.1,595.6 629.7,575.2 626.9,584.4 694.3,604.8" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="697.1" y1="595.6" x2="629.7" y2="575.2" stroke="#257de0" stroke-width="3"/>
+<line x1="626.9" y1="584.4" x2="694.3" y2="604.8" stroke="#f47230" stroke-width="3"/>
+<circle cx="662" cy="590" r="2.2" fill="#191919"/>
+<polygon points="633.1,595.6 565.7,575.2 562.9,584.4 630.3,604.8" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="633.1" y1="595.6" x2="565.7" y2="575.2" stroke="#257de0" stroke-width="3"/>
+<line x1="562.9" y1="584.4" x2="630.3" y2="604.8" stroke="#f47230" stroke-width="3"/>
+<circle cx="598" cy="590" r="2.2" fill="#191919"/>
+<polygon points="569.1,595.6 501.7,575.2 498.9,584.4 566.3,604.8" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="569.1" y1="595.6" x2="501.7" y2="575.2" stroke="#257de0" stroke-width="3"/>
+<line x1="498.9" y1="584.4" x2="566.3" y2="604.8" stroke="#f47230" stroke-width="3"/>
+<circle cx="534" cy="590" r="2.2" fill="#191919"/>
+<polygon points="505.1,595.6 437.7,575.2 434.9,584.4 502.3,604.8" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="505.1" y1="595.6" x2="437.7" y2="575.2" stroke="#257de0" stroke-width="3"/>
+<line x1="434.9" y1="584.4" x2="502.3" y2="604.8" stroke="#f47230" stroke-width="3"/>
+<circle cx="470" cy="590" r="2.2" fill="#191919"/>
+<polygon points="441.1,595.6 373.7,575.2 370.9,584.4 438.3,604.8" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="441.1" y1="595.6" x2="373.7" y2="575.2" stroke="#257de0" stroke-width="3"/>
+<line x1="370.9" y1="584.4" x2="438.3" y2="604.8" stroke="#f47230" stroke-width="3"/>
+<circle cx="406" cy="590" r="2.2" fill="#191919"/>
+<polygon points="377.1,595.6 309.7,575.2 306.9,584.4 374.3,604.8" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="377.1" y1="595.6" x2="309.7" y2="575.2" stroke="#257de0" stroke-width="3"/>
+<line x1="306.9" y1="584.4" x2="374.3" y2="604.8" stroke="#f47230" stroke-width="3"/>
+<circle cx="342" cy="590" r="2.2" fill="#191919"/>
+<polygon points="313.1,595.6 245.7,575.2 242.9,584.4 310.3,604.8" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="313.1" y1="595.6" x2="245.7" y2="575.2" stroke="#257de0" stroke-width="3"/>
+<line x1="242.9" y1="584.4" x2="310.3" y2="604.8" stroke="#f47230" stroke-width="3"/>
+<circle cx="278" cy="590" r="2.2" fill="#191919"/>
+</g>
+<rect x="430" y="710" width="336" height="7" fill="#666666" opacity="0.55"/>
+<line x1="430" y1="710" x2="766" y2="710" stroke="#666666" stroke-width="1"/>
+<line x1="566.2" y1="500.8" x2="578.8" y2="545" stroke="#f2a600" stroke-width="2.2" marker-end="url(#sunarr)"/>
+<text x="430" y="478" font-size="13" text-anchor="start" fill="#191919" font-weight="bold">Midday, A_eff 74.1°: θ = mow − 5 = 16.8°</text>
+<text x="430" y="493" font-size="11" text-anchor="start" fill="#666666" font-weight="normal">sun still east, front face blocks, slats slant away from it</text>
+<text x="430" y="734" font-size="12" text-anchor="start" fill="#257de0" font-weight="bold">full shade</text>
+<clipPath id="pc6"><rect x="820" y="495" width="336" height="215"/></clipPath>
+<g clip-path="url(#pc6)">
+<line x1="1306.5" y1="495" x2="1247.1" y2="579.9" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="1296.5" y1="495" x2="1245.1" y2="568.4" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="1286.5" y1="495" x2="1243.2" y2="556.9" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="1276.5" y1="495" x2="1233.8" y2="556" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="1266.5" y1="495" x2="1187.9" y2="607.4" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="1256.5" y1="495" x2="1185.9" y2="595.9" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="1246.5" y1="495" x2="1183.9" y2="584.4" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="1236.5" y1="495" x2="1181.9" y2="573" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="1226.5" y1="495" x2="1180" y2="561.5" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="1216.5" y1="495" x2="1174.4" y2="555.3" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="1206.5" y1="495" x2="1124.7" y2="611.9" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="1196.5" y1="495" x2="1122.7" y2="600.5" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="1186.5" y1="495" x2="1120.7" y2="589" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="1176.5" y1="495" x2="1118.7" y2="577.6" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="1166.5" y1="495" x2="1116.8" y2="566.1" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="1156.5" y1="495" x2="1114.8" y2="554.7" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="1146.5" y1="495" x2="1061.4" y2="616.5" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="1136.5" y1="495" x2="1059.5" y2="605.1" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="1126.5" y1="495" x2="1057.5" y2="593.6" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="1116.5" y1="495" x2="1055.5" y2="582.2" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="1106.5" y1="495" x2="1053.5" y2="570.7" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="1096.5" y1="495" x2="1051.6" y2="559.2" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="1086.5" y1="495" x2="1044.1" y2="555.6" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="1076.5" y1="495" x2="996.3" y2="609.7" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="1066.5" y1="495" x2="994.3" y2="598.2" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="1056.5" y1="495" x2="992.3" y2="586.7" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="1046.5" y1="495" x2="990.3" y2="575.3" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="1036.5" y1="495" x2="988.4" y2="563.8" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="1026.5" y1="495" x2="984.6" y2="554.9" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="1016.5" y1="495" x2="933.1" y2="614.2" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="1006.5" y1="495" x2="931.1" y2="602.8" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="996.5" y1="495" x2="929.1" y2="591.3" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="986.5" y1="495" x2="927.1" y2="579.9" stroke="#f2a600" stroke-width="0.9"/>
+<line x1="976.5" y1="495" x2="925.1" y2="568.4" stroke="#f2a600" stroke-width="0.9"/>
+<polygon points="1318.7,623.9 1306.7,554.5 1297.3,556.1 1309.3,625.5" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="1318.7" y1="623.9" x2="1306.7" y2="554.5" stroke="#257de0" stroke-width="3"/>
+<line x1="1297.3" y1="556.1" x2="1309.3" y2="625.5" stroke="#f47230" stroke-width="3"/>
+<circle cx="1308" cy="590" r="2.2" fill="#191919"/>
+<polygon points="1254.7,623.9 1242.7,554.5 1233.3,556.1 1245.3,625.5" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="1254.7" y1="623.9" x2="1242.7" y2="554.5" stroke="#257de0" stroke-width="3"/>
+<line x1="1233.3" y1="556.1" x2="1245.3" y2="625.5" stroke="#f47230" stroke-width="3"/>
+<circle cx="1244" cy="590" r="2.2" fill="#191919"/>
+<polygon points="1190.7,623.9 1178.7,554.5 1169.3,556.1 1181.3,625.5" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="1190.7" y1="623.9" x2="1178.7" y2="554.5" stroke="#257de0" stroke-width="3"/>
+<line x1="1169.3" y1="556.1" x2="1181.3" y2="625.5" stroke="#f47230" stroke-width="3"/>
+<circle cx="1180" cy="590" r="2.2" fill="#191919"/>
+<polygon points="1126.7,623.9 1114.7,554.5 1105.3,556.1 1117.3,625.5" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="1126.7" y1="623.9" x2="1114.7" y2="554.5" stroke="#257de0" stroke-width="3"/>
+<line x1="1105.3" y1="556.1" x2="1117.3" y2="625.5" stroke="#f47230" stroke-width="3"/>
+<circle cx="1116" cy="590" r="2.2" fill="#191919"/>
+<polygon points="1062.7,623.9 1050.7,554.5 1041.3,556.1 1053.3,625.5" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="1062.7" y1="623.9" x2="1050.7" y2="554.5" stroke="#257de0" stroke-width="3"/>
+<line x1="1041.3" y1="556.1" x2="1053.3" y2="625.5" stroke="#f47230" stroke-width="3"/>
+<circle cx="1052" cy="590" r="2.2" fill="#191919"/>
+<polygon points="998.7,623.9 986.7,554.5 977.3,556.1 989.3,625.5" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="998.7" y1="623.9" x2="986.7" y2="554.5" stroke="#257de0" stroke-width="3"/>
+<line x1="977.3" y1="556.1" x2="989.3" y2="625.5" stroke="#f47230" stroke-width="3"/>
+<circle cx="988" cy="590" r="2.2" fill="#191919"/>
+<polygon points="934.7,623.9 922.7,554.5 913.3,556.1 925.3,625.5" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="934.7" y1="623.9" x2="922.7" y2="554.5" stroke="#257de0" stroke-width="3"/>
+<line x1="913.3" y1="556.1" x2="925.3" y2="625.5" stroke="#f47230" stroke-width="3"/>
+<circle cx="924" cy="590" r="2.2" fill="#191919"/>
+<polygon points="870.7,623.9 858.7,554.5 849.3,556.1 861.3,625.5" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="870.7" y1="623.9" x2="858.7" y2="554.5" stroke="#257de0" stroke-width="3"/>
+<line x1="849.3" y1="556.1" x2="861.3" y2="625.5" stroke="#f47230" stroke-width="3"/>
+<circle cx="860" cy="590" r="2.2" fill="#191919"/>
+<polygon points="806.7,623.9 794.7,554.5 785.3,556.1 797.3,625.5" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="806.7" y1="623.9" x2="794.7" y2="554.5" stroke="#257de0" stroke-width="3"/>
+<line x1="785.3" y1="556.1" x2="797.3" y2="625.5" stroke="#f47230" stroke-width="3"/>
+<circle cx="796" cy="590" r="2.2" fill="#191919"/>
+<polygon points="742.7,623.9 730.7,554.5 721.3,556.1 733.3,625.5" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="742.7" y1="623.9" x2="730.7" y2="554.5" stroke="#257de0" stroke-width="3"/>
+<line x1="721.3" y1="556.1" x2="733.3" y2="625.5" stroke="#f47230" stroke-width="3"/>
+<circle cx="732" cy="590" r="2.2" fill="#191919"/>
+<polygon points="678.7,623.9 666.7,554.5 657.3,556.1 669.3,625.5" fill="#eef3fa" stroke="#666666" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="678.7" y1="623.9" x2="666.7" y2="554.5" stroke="#257de0" stroke-width="3"/>
+<line x1="657.3" y1="556.1" x2="669.3" y2="625.5" stroke="#f47230" stroke-width="3"/>
+<circle cx="668" cy="590" r="2.2" fill="#191919"/>
+</g>
+<rect x="820" y="710" width="336" height="7" fill="#666666" opacity="0.55"/>
+<line x1="820" y1="710" x2="1156" y2="710" stroke="#666666" stroke-width="1"/>
+<line x1="1054.5" y1="507.3" x2="1028.2" y2="545" stroke="#f2a600" stroke-width="2.2" marker-end="url(#sunarr)"/>
+<text x="820" y="478" font-size="13" text-anchor="start" fill="#191919" font-weight="bold">Afternoon, A_eff 125°: θ = mow − 5 = 80.2°</text>
+<text x="820" y="493" font-size="11" text-anchor="start" fill="#666666" font-weight="normal">sun from the west, front face blocks</text>
+<text x="820" y="734" font-size="12" text-anchor="start" fill="#257de0" font-weight="bold">full shade</text>
+<text x="24" y="752" font-size="11" text-anchor="start" fill="#666666" font-weight="normal">Slats drawn as their bounding rectangle w × t (the formulas use it; device SBP-30 profile: slat-geometry.svg). The row continues past the panel edges. Floor strip: grey = shade, yellow = sun.</text>
+<text x="24" y="790" font-size="14" text-anchor="start" fill="#191919" font-weight="bold">Condition (seen from the sun, all slats are copies shifted by d):</text>
+<text x="40" y="814" font-size="13" text-anchor="start" fill="#191919" font-weight="normal">shadow of one slat   S(θ) = w·|sin(θ − A)| + t·|cos(θ − A)|</text>
+<text x="40" y="834" font-size="13" text-anchor="start" fill="#191919" font-weight="normal">pivot spacing seen from the sun   = d·sin A</text>
+<text x="40" y="854" font-size="13" text-anchor="start" fill="#191919" font-weight="bold">full shade  ⇔  S(θ) ≥ d·sin A      (necessary and sufficient; only neighbours matter)</text>
+<text x="40" y="878" font-size="13" text-anchor="start" fill="#191919" font-weight="normal">with  w·sin x + t·cos x = √(w² + t²)·sin(x + β)  the boundary is  |θ − A| = asin(D_RATIO·sin A) − β</text>
+<text x="40" y="902" font-size="13" text-anchor="start" fill="#191919" font-weight="bold">moe = A − β + asin(D_RATIO·sin A)</text>
+<text x="330" y="902" font-size="12" text-anchor="start" fill="#666666" font-weight="normal">sensor.pergola_max_open_east_morning_cooling_angle: smallest back-face angle that shades</text>
+<text x="40" y="922" font-size="13" text-anchor="start" fill="#191919" font-weight="bold">mow = A + β − asin(D_RATIO·sin A)</text>
+<text x="330" y="922" font-size="12" text-anchor="start" fill="#666666" font-weight="normal">sensor.pergola_max_open_west_cooling_angle: largest front-face angle that shades</text>
+<text x="40" y="942" font-size="12" text-anchor="start" fill="#666666" font-weight="normal">Thickness widens every shadow, so β narrows the light gap on both sides of θ = A (slats parallel to the rays).</text>
+<text x="24" y="964" font-size="14" text-anchor="start" fill="#191919" font-weight="bold">Slat angle θ at A_eff = 60° (value axis, 0° → 180° left to right, not a view):</text>
+<rect x="80" y="990" width="93.5" height="22" fill="#257de0" opacity="0.85"/>
+<rect x="175.5" y="990" width="489" height="22" fill="#fff4cc" stroke="#f2a600"/>
+<rect x="666.5" y="990" width="104.8" height="22" fill="#f47230" opacity="0.85"/>
+<rect x="773.3" y="990" width="326.7" height="22" fill="url(#hatch)" stroke="#d9d9d9"/>
+<text x="126.7" y="1005" font-size="11" text-anchor="middle" fill="#ffffff" font-weight="bold">shade</text>
+<text x="420" y="1005" font-size="12" text-anchor="middle" fill="#191919" font-weight="normal">light gap (centred on θ = A)</text>
+<text x="718.9" y="1005" font-size="11" text-anchor="middle" fill="#ffffff" font-weight="bold">shade</text>
+<text x="935.7" y="1005" font-size="11" text-anchor="middle" fill="#666666" font-weight="normal">unreachable</text>
+<line x1="80" y1="1012" x2="80" y2="1020" stroke="#666666" stroke-width="1"/>
+<text x="80" y="1034" font-size="11" text-anchor="middle" fill="#666666" font-weight="normal">0°</text>
+<line x1="173.5" y1="1012" x2="173.5" y2="1020" stroke="#666666" stroke-width="1"/>
+<text x="173.5" y="1034" font-size="11" text-anchor="middle" fill="#666666" font-weight="normal">mow 16.5°</text>
+<line x1="420" y1="1012" x2="420" y2="1020" stroke="#666666" stroke-width="1"/>
+<text x="420" y="1034" font-size="11" text-anchor="middle" fill="#666666" font-weight="normal">A 60°</text>
+<line x1="666.5" y1="1012" x2="666.5" y2="1020" stroke="#666666" stroke-width="1"/>
+<text x="666.5" y="1034" font-size="11" text-anchor="middle" fill="#666666" font-weight="normal">moe 103.5°</text>
+<line x1="771.3" y1="1012" x2="771.3" y2="1020" stroke="#666666" stroke-width="1"/>
+<text x="771.3" y="1034" font-size="11" text-anchor="middle" fill="#666666" font-weight="normal">max_tilt 122°</text>
+<line x1="1100" y1="1012" x2="1100" y2="1020" stroke="#666666" stroke-width="1"/>
+<text x="1100" y="1034" font-size="11" text-anchor="middle" fill="#666666" font-weight="normal">180°</text>
 </svg>

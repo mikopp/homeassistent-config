@@ -401,40 +401,104 @@ def gap_beams(theta, a, n=5):
     return gaps
 
 
-def shade_panel(ox, oy, a, theta, s, label, verdict, color):
-    """One side-view panel: 5 slats, rays at A, light beams through gaps; (ox, oy) = first pivot."""
+def _seg_hit(p0, p1, q0, q1):
+    """Parameter t on p0→p1 where it crosses segment q0→q1, or None."""
+    rx, ry = p1[0] - p0[0], p1[1] - p0[1]
+    sx, sy = q1[0] - q0[0], q1[1] - q0[1]
+    den = rx * sy - ry * sx
+    if abs(den) < 1e-12:
+        return None
+    qpx, qpy = q0[0] - p0[0], q0[1] - p0[1]
+    t = (qpx * sy - qpy * sx) / den
+    u = (qpx * ry - qpy * rx) / den
+    return t if 0 < t <= 1 and 0 <= u <= 1 else None
+
+
+def _first_hit(p0, p1, polys):
+    """Smallest crossing parameter of p0→p1 with any polygon edge (None = clear)."""
+    best = None
+    for pg in polys:
+        for i in range(len(pg)):
+            t = _seg_hit(p0, p1, pg[i], pg[(i + 1) % len(pg)])
+            if t is not None and (best is None or t < best):
+                best = t
+    return best
+
+
+_PANEL = [0]
+
+
+def shade_panel(ox, oy, a, theta, s, label, verdict, color, sub=None):
+    """One side-view panel: 5 slats, sun rays at A stopped by the slats or reaching the floor.
+
+    (ox, oy) = screen position of the east-most pivot; the floor strip shows shade (grey) and sun
+    (yellow) under the row."""
+    _PANEL[0] += 1
+    cid = f"pc{_PANEL[0]}"
     ar = math.radians(a)
     ux, uy = math.cos(ar), math.sin(ar)  # toward the sun (cm, y up)
     nx, ny = -uy, ux
     out = ""
     ground = 120  # px below pivots
+    top = -95  # px above pivots where rays start
     left, right = ox - 40, ox + 4 * D * s + 40
+    polys = [slat_corners(i * D, theta) for i in range(-3, 8)]  # row continues past the panel edges
 
     def scr(x, y):
         return ox + 4 * D * s - x * s, oy - y * s  # east on the left: world x flipped
-    # Light beams through gaps, from top of the panel to the ground.
+
+    def wx(px):
+        return (ox + 4 * D * s - px) / s
+    y_top, y_gnd = -top / s, -ground / s
+    out += f'<clipPath id="{cid}"><rect x="{f(left)}" y="{f(oy + top)}" width="{f(right - left)}" height="{f(ground - top)}"/></clipPath>\n<g clip-path="url(#{cid})">\n'
+    # Light beams through gaps (filled), from the top of the panel to the floor.
     for g0, g1 in gap_beams(theta, a):
         pts = []
         for c in (g0, g1):
-            for ypx in (-95, ground):
-                y_cm = -ypx / s
+            for y_cm in (y_top, y_gnd):
                 tpar = (y_cm - c * ny) / uy
-                x_cm = c * nx + tpar * ux
-                pts.append(scr(x_cm, y_cm))
-        out += poly([pts[0], pts[1], pts[3], pts[2]], fill=LIGHT, stroke=SUN, w=0.8)
-    # Rays through the outer corners of the middle slat (thin).
-    for x_c, y_c in slat_corners(2 * D, theta):
-        p0 = scr(x_c + 9 * ux, y_c + 9 * uy)
-        p1 = scr(x_c, y_c)
-        out += line(*p0, *p1, SUN, 0.8, dash="3 3")
-    for i in range(5):
+                pts.append(scr(c * nx + tpar * ux, y_cm))
+        out += poly([pts[0], pts[1], pts[3], pts[2]], fill=LIGHT, stroke="none")
+    # Individual rays: each stops at the first slat it meets, or reaches the floor.
+    x_lo, x_hi = wx(right), wx(left)
+    step = 10 / s  # one ray every 10 px along the floor
+    xg = x_lo
+    while xg <= x_hi:
+        g = (xg, y_gnd)
+        tpar = (y_top - y_gnd) / uy
+        p0 = (g[0] + tpar * ux, y_top)  # where this ray enters the panel
+        hit = _first_hit(p0, g, polys)
+        end = g if hit is None else (p0[0] + hit * (g[0] - p0[0]), p0[1] + hit * (g[1] - p0[1]))
+        out += line(*scr(*p0), *scr(*end), SUN, 1.1 if hit is None else 0.9)
+        xg += step
+    for i in range(-3, 8):
         out += slat(*scr(i * D, 0), theta, s)
+    out += '</g>\n'
+    # Floor strip: grey where the sun is blocked, yellow where it reaches the floor.
+    runs, prev, x0 = [], None, left
+    px = left
+    while px <= right:
+        g = (wx(px), y_gnd)
+        p0 = (g[0] + (y_top - y_gnd) / uy * ux, y_top)
+        lit = _first_hit(p0, g, polys) is None
+        if prev is None:
+            prev, x0 = lit, px
+        elif lit != prev:
+            runs.append((x0, px, prev))
+            prev, x0 = lit, px
+        px += 1
+    runs.append((x0, right, prev))
+    for r0, r1, lit in runs:
+        out += f'<rect x="{f(r0)}" y="{f(oy + ground)}" width="{f(r1 - r0)}" height="7" fill="{SUN if lit else INK2}" opacity="{0.9 if lit else 0.55}"/>\n'
     out += line(left, oy + ground, right, oy + ground, INK2, 1)
-    # Sun direction arrow.
-    sx0, sy0 = right - 10, oy - 70  # sun in the east (left): light travels down-right
+    # Sun direction arrow, placed on the sun's side of the panel.
+    sx0 = (left + right) / 2 - 70 * math.cos(ar)
+    sy0 = oy - 45
     out += line(sx0 - 46 * math.cos(ar), sy0 - 46 * math.sin(ar), sx0, sy0, SUN, 2.2, marker="sunarr")
     out += text(left, oy - 112, label, 13, weight="bold")
-    out += text(left, oy + ground + 20, verdict, 12, color=color, weight="bold")
+    if sub:
+        out += text(left, oy - 97, sub, 11, color=INK2)
+    out += text(left, oy + ground + 24, verdict, 12, color=color, weight="bold")
     return out
 
 
@@ -450,11 +514,25 @@ def shade_condition():
         (430, 40.0, "θ = 40° (inside the gap zone)", "light gets through", "#b35c00"),
         (820, m_e, f"θ = moe = {m_e:.1f}° (back face blocks)", "full shade: shadows just touch", ORANGE),
     ]
+    b += text(24, 96, f"1 · At the limits (A_eff = {f(a)}°): shadows just touch at mow and moe, light passes in between", 14, weight="bold")
     for ox, th, lab, ver, col in panels:
-        b += shade_panel(ox + 40, 200, a, th, s, lab, ver, col)
-    b += text(24, 362, "Slats drawn as their bounding rectangle w × t (the formulas use the rectangle, not the interlocking profile).", 11, color=INK2)
+        b += shade_panel(ox + 40, 250, a, th, s, lab, ver, col)
+    # Row 2: the targets in use (optimized cooling, DB 5°), sun blocked.
+    b += text(24, 436, "2 · In use (optimized cooling): every ray stops on a slat, the floor is in full shade", 14, weight="bold")
+    a1, a2, a3 = 57.0, 74.1, 125.0
+    use = [
+        (40, a1, moe(a1) + DB, f"Morning, A_eff {f(a1)}°: θ = moe + DB = {moe(a1) + DB:.1f}°",
+         "sun from the east, back face blocks", "full shade", ORANGE),
+        (430, a2, mow(a2) - 5, f"Midday, A_eff {f(a2)}°: θ = mow − 5 = {mow(a2) - 5:.1f}°",
+         "sun still east, front face blocks, slats slant away from it", "full shade", BLUE),
+        (820, a3, min(mow(a3) - 5, 90), f"Afternoon, A_eff {f(a3)}°: θ = mow − 5 = {min(mow(a3) - 5, 90):.1f}°",
+         "sun from the west, front face blocks", "full shade", BLUE),
+    ]
+    for ox, aa, th, lab, sub, ver, col in use:
+        b += shade_panel(ox + 40, 590, aa, th, s, lab, ver, col, sub)
+    b += text(24, 752, "Slats drawn as their bounding rectangle w × t (the formulas use it; device SBP-30 profile: slat-geometry.svg). The row continues past the panel edges. Floor strip: grey = shade, yellow = sun.", 11, color=INK2)
     # Derivation.
-    y = 390
+    y = 790
     b += text(24, y, "Condition (seen from the sun, all slats are copies shifted by d):", 14, weight="bold")
     b += text(40, y + 24, "shadow of one slat   S(θ) = w·|sin(θ − A)| + t·|cos(θ − A)|", 13)
     b += text(40, y + 44, "pivot spacing seen from the sun   = d·sin A", 13)
@@ -466,7 +544,7 @@ def shade_condition():
     b += text(330, y + 132, "sensor.pergola_max_open_west_cooling_angle: largest front-face angle that shades", 12, color=INK2)
     b += text(40, y + 152, "Thickness widens every shadow, so β narrows the light gap on both sides of θ = A (slats parallel to the rays).", 12, color=INK2)
     # Zone strip on the θ axis.
-    ys, x0, x1 = 590, 80, 1100
+    ys, x0, x1 = 990, 80, 1100
 
     def X(th):
         return x0 + (x1 - x0) * th / 180
@@ -481,10 +559,11 @@ def shade_condition():
     b += text((X(MT) + X(180)) / 2, ys + 15, "unreachable", 11, "middle", INK2)
     for th, lab in ((0, "0°"), (m_w, f"mow {m_w:.1f}°"), (a, f"A {f(a)}°"), (m_e, f"moe {m_e:.1f}°"), (MT, f"max_tilt {f(MT)}°"), (180, "180°")):
         b += line(X(th), ys + 22, X(th), ys + 30, INK2, 1) + text(X(th), ys + 44, lab, 11, "middle", INK2)
-    return svg(1200, 670, "Full-shade condition and the shade-limit angles moe and mow",
-               "Three side views of a slat row under the same sun: at mow and at moe the slat shadows just touch, "
-               "in between light passes. Below: the shadow condition, the derived formulas and the zones on the "
-               "slat-angle axis.", b)
+    return svg(1200, 1070, "Full-shade condition and the shade-limit angles moe and mow",
+               "Row 1: a slat row under the same sun; at mow and at moe the slat shadows just touch, in between "
+               "light passes. Row 2: the optimized cooling targets in the morning, at midday and in the afternoon, "
+               "every ray stopped by a slat. Below: the shadow condition, the derived formulas and the zones on "
+               "the slat-angle axis.", b)
 
 
 # ── 4. Shade limits over the day (PG-4.2, PG-4.3) ────────────────────────────────────────
