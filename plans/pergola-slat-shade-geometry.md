@@ -63,9 +63,13 @@ Before / after at the `PG-4.8` points (baseline geometry, DB 5°, LB 15 → 17):
   number of moves per tick does not.
 - Rests on: slat geometry as input helpers (device README Identity, T11), one-way travel to
   122° (device SBP-27).
-- Slat profile (owner): symmetric, both edges alike; no measurement. The exact formulas are those
-  of the bounding rectangle, the most open case: a profile thinner at the edges shades less. The
-  thickness helper is the knob: if the field check (step 6) shows light slits, lower it.
+- Slat profile (owner measured, device SBP-30): east end hook open down (leg 2.7–2.8 cm) resting
+  on the neighbour's U floor, west end U open up (leg 3.2–3.3 cm). The slat's shadow is that of
+  its outline: moe uses the solid top-east / bottom-west corners (exact or slightly conservative
+  with t = 3); mow, LB and mow − 5 use the leg tips, i.e. t_eff = vertical leg overlap in the
+  closed joint ≈ 2.5–2.9 cm (computed: hull and thin-wall ray cast). LB 17
+  fully shades for t_eff ≥ 2.3 (margin +0.6° to +2°), mow − 5 for t_eff ≥ 1.4: t = 3 stays.
+  If the field check (step 6) shows light slits, lower the thickness helper.
 - Out of scope: the asin/acos domain error if the pivot-spacing helper exceeds √(w²+t²) (same
   today, also in the heating floor; unrealistic values).
 
@@ -100,7 +104,8 @@ Before / after at the `PG-4.8` points (baseline geometry, DB 5°, LB 15 → 17):
    - A_eff 66–68°: standard at 122°, optimized at moe + DB;
    - A_eff 68–71°, standard just after the flip, slat at LB 17°;
    - optimized flip range (A_eff 68–90°) at mow − 5.
-   Slits → lower the thickness helper (bounding-rectangle assumption too open).
+   Slits → lower the thickness helper (leg overlap smaller than estimated). Most likely spot:
+   A_eff 68–71° at LB 17°.
 
 ### Phase 4: close
 7. [TODO] Close: per `doc/KNOWLEDGE.md#K-6`:

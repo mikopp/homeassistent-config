@@ -239,8 +239,10 @@ MaxOpenWest (mow) = A_eff + BETA − degrees(asin(D_RATIO × sin(radians(A_eff))
 
 Full shade iff a slat's shadow seen from the sun, `w·|sin(θ − A)| + t·|cos(θ − A)|`, is at least
 the projected pivot spacing `d·sin A`; the light gap lies between mow and moe, centred on θ = A.
-Rests on: rectangular slat profile (bounding rectangle; a thinner edge shades less, plan
-`plans/pergola-slat-shade-geometry.md` field check).
+Rests on: the slat outline (device SBP-30). moe uses its solid top-east / bottom-west corners
+(exact with t); mow and LB use the leg tips, whose vertical overlap in the closed joint
+(≈ 2.5–2.9 cm, computed from the measured legs) keeps LB inside the shade zone with t = 3 cm.
+Unverified on the roof: plan `plans/pergola-slat-shade-geometry.md` field check.
 
 ![Full-shade condition and the limits moe and mow](img/shade-condition.svg)
 

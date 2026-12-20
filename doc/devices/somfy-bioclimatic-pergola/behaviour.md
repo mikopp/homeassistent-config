@@ -25,6 +25,10 @@ What the drives do, independent of HA. Lock and slat states as delivered: `inter
   When the lock lifts, the slats stay closed: the drive does not reopen them [T17].
 - **SBP-27** **Slat travel:** one direction only, flat 0° (closed) → vertical 90° → 122° (32°
   past vertical, the back face then points the other way); 122°–180° is unreachable [T9].
+- **SBP-30** **Slat profile and opening direction:** the slat ends interlock. East end: a hook
+  open downward (leg 2.7–2.8 cm) that rests, with a rubber seal, on the floor of the neighbour's
+  U when closed; west end: a U open upward (leg 3.2–3.3 cm), partly uncovered on top as a rain
+  channel. Opening raises the east edge; the top face turns to look west [T21].
 
 ## Control
 
