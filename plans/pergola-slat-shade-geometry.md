@@ -88,10 +88,11 @@ Before / after at the `PG-4.8` points (baseline geometry, DB 5°, LB 15 → 17):
      (`sensor.pergola_min_heating_slat_angle`; same physics, not independent: catches a wrong β
      sign only);
    - they fail against the current YAML.
-4. [IN PROGRESS] YAML: moe, mow and LB sensors in `packages/pergola.yaml`; update their
+4. [DONE] YAML: moe, mow and LB sensors in `packages/pergola.yaml`; update their
    comments and the geometry-helper comment (R / PHI).
-5. [TODO] Run `.github/scripts/ci-local.sh --package pergola`, then the full run; mutation-check
-   the sign of β in moe and mow and the LB buffer.
+5. [DONE] Run `.github/scripts/ci-local.sh --package pergola`, then the full run; mutation-check
+   the sign of β in moe and mow and the LB buffer. All caught; full run green. Open: floor → round
+   is not caught (baseline 17.13 gives 17 either way); needs a test with other geometry.
 
 ### Phase 3: field check
 6. [TODO] On sunny cooling days the owner checks the worst points for thin light slits on the
@@ -110,8 +111,8 @@ Before / after at the `PG-4.8` points (baseline geometry, DB 5°, LB 15 → 17):
 
 ## Status
 Formulas re-derived and ray-cast verified by an independent review. Steps 1–2 approved
-(owner). Step 3 done: 11 HA tests fail against the current YAML, green with the new formulas.
-Step 4 (YAML) in progress. Each step needs explicit approval (root CLAUDE rules 2-5).
+(owner). Steps 3–5 done: tests, YAML, mutation checks, full local CI green. Next: decide on the
+floor-vs-round test gap, then step 6 (field check after deploy). Each step needs explicit approval (root CLAUDE rules 2-5).
 Independent of `plans/pergola-heating-floor.md`.
 
 ## Knowledge homes touched
