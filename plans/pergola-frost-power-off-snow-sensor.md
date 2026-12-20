@@ -17,9 +17,20 @@ sensor here sees snow. Build a derived precipitation-type sensor from what exist
   give the **wet-bulb temperature** Tw, the usual best single predictor of rain vs snow
   (HYPOTHESIS until step 2 cites sources).
 
-The owner supplied a third-party analysis (Google AI Mode share); it could not be fetched
-(the link returns an empty page). Not used; nothing here relies on it. If the owner pastes its
-text, step 2 checks its claims like any other unverified source.
+The owner supplied a third-party analysis (Google AI Mode answer, pasted 2026-12-20; "read but
+don't trust"). Graded UNVERIFIED, no sources given. Its claims and our reading:
+
+| Claim (AI answer) | Our reading | Check |
+|---|---|---|
+| Plate on + gauge 0 for 10–15 min = snow (snow sits frozen in the unheated funnel) | Holds only while the funnel is ≤ 0 °C; at air +1–2 °C wet snow melts in it and registers late. Light drizzle also gives plate on + gauge 0 (T13), so it only corroborates | step 2, step 3 |
+| Plate on + gauge > 0 = cold rain | Also wet snow / sleet melting in the funnel; needs Tw | step 2 |
+| Plate off + gauge > 0 after a storm = snow melting out of the funnel; ignore the gauge when the plate is off | Plausible; our "plate off" = lock gone or in its 900 s countdown, seen ≤ 5 min late (SBP-13, SBP-25). Use as a post-hoc attribute only | step 3 |
+| Stull (2011) wet bulb, "accurate within ~0.3 °C" | Stull's paper gives the error range about −1 … +0.65 K (0.3 is closer to a mean); validity RH 5–99 %, T −20 … 50 °C. Check the number in the paper | step 2 |
+| Tw ≤ 0.5 °C snow, 0.5–1.5 °C mix, > 1.5 °C rain | Plausible order of magnitude, no source; make them helpers, take values from the literature | step 2 |
+| Plate on, Tw ≤ 0.5 °C, gauge > 0 = freezing rain | Wrong: freezing rain needs a warm layer aloft and supercooled drops; the ground sensors cannot see that. Classify as `mixed` (fail-safe for the snow hold) | — |
+| Snow can fall at air +3–4 °C in dry air (Tw well below T) | Physically sound (evaporative cooling); the reason to use Tw, not T | step 2 |
+| Plate false-triggers on fog / freezing fog / melting frost; require RH < 98 % or plate on ≥ 3 min | An RH < 98 % gate would also suppress real snow (often near saturation at 0 °C): not used. The drive's lock already debounces; a false "snow" only means "don't move" (safe side) | step 3 |
+| Tipping gauge needs about 0.2 mm per tip | Ours is a drip / volume gauge; its minimum is unknown | step 1 |
 
 ## Design approach
 ### Outputs
@@ -50,7 +61,9 @@ text, step 2 checks its claims like any other unverified source.
   - plate wet, gauge 0 for ≥ X min, Tw < `rain_above` → snow more likely (an unheated gauge does
     not count snow); but light drizzle also misses the gauge (T13), so this only tips `mixed`
     toward `snow`, never decides alone;
-  - gauge > 0 with Tw ≤ `snow_below` → `mixed` (wet snow / sleet melting in the funnel).
+  - gauge > 0 with Tw ≤ `snow_below` → `mixed` (wet snow / sleet melting in the funnel; not
+    "freezing rain", see the claim table).
+  - The corroboration window (candidate 10–15 min, AI answer) is a helper.
 - Plate missing (roof unpowered, lock `unavailable`): gauge + Tw only; snow then cannot be seen
   until it melts, so the sensor reports `none` with a "degraded" attribute. Acceptable: the snow
   hold matters only while powered (master).
@@ -82,13 +95,13 @@ text, step 2 checks its claims like any other unverified source.
 1. [TODO] Look up live (ha-mcp, read-only): the outdoor humidity entity (only
    `sensor.wheatherstation_humidity_5` appears in the repo; which channel is outdoors?), units
    and update rate of temperature, humidity, pressure (absolute vs relative), rain rate; the
-   station's model and sensor accuracies (owner). Never derive IDs (`.claude/rules/ha-yaml.md`).
+   station's model, sensor accuracies and the gauge's minimum registering amount (owner). Never derive IDs (`.claude/rules/ha-yaml.md`).
 2. [TODO] Research, sources graded and version-pinned where they are software: wet-bulb formulas
    (Stull 2011, psychrometric equation with pressure, Magnus over water / ice) and their errors
    near 0 °C; rain/snow partitioning by wet bulb and humidity (e.g. Jennings et al. 2018, Ding et
    al. 2014, Sims & Liu 2015: to read, none verified yet); behaviour of heated plate sensors in
-   snow; unheated tipping / drip gauges in snow. Output: thresholds with sources, D-S3
-   recommendation confirmed or changed.
+   snow; unheated tipping / drip gauges in snow. Check every row of the claim table above.
+   Output: thresholds with sources, D-S3 recommendation confirmed or changed.
 3. [TODO] Backtest on history (ha-mcp statistics, read-only; 5-min rows ~10 days, so only recent
    events): recompute Tw for the rain locks of 2026-12-12/13 (T17) and any newer cold event, and
    compare with the owner's observations. Lock values have no statistics: event times come from
@@ -113,7 +126,8 @@ text, step 2 checks its claims like any other unverified source.
 
 ## Status
 2026-12-20: sub-plan created on the owner's D10 answer; nothing implemented. Waiting for
-D-S1…D-S5 and approval of Phase 1. Each step needs explicit approval (root CLAUDE rules 2-5).
+D-S1…D-S5 and approval of Phase 1. Owner's pasted AI analysis added as an unverified source
+(claim table in the Overview); step 2 checks each claim. Each step needs explicit approval (root CLAUDE rules 2-5).
 
 ## Knowledge homes touched
 New `packages/weather.yaml` + `doc/weather/notes.md` + rule symlink (if D-S1), pergola card /
