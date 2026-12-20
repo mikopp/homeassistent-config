@@ -22,21 +22,21 @@ reach the ground at air +3–4 °C while Tw stays near 0 °C (physics; values to
 
 ## Design approach
 ### Outputs
-- `sensor.precipitation_type` (enum, name D-S2): `none` / `rain` / `mixed` / `snow`;
+- `sensor.weather_precipitation_type` (enum, D-S2): `none` / `rain` / `mixed` / `snow`;
   `unavailable` when temperature or humidity is unavailable. Attributes: `wet_bulb`, which
   inputs saw precipitation (plate / gauge), and why the class was chosen.
-- `sensor.wet_bulb_temperature` (°C, `state_class: measurement`, so it has statistics for later
+- `sensor.weather_wet_bulb_temperature` (°C, `state_class: measurement`, so it has statistics for later
   calibration).
 - The master's latch `input_boolean.pergola_snow_suspected` is set when, during a rain lock, the
-  sensor is `snow` or `mixed` (fail-safe: mixed counts, D-S5).
+  sensor is `snow` or `mixed` (fail-safe: mixed counts, D-S5 owner).
 
-### Wet bulb (choose in step 2, D-S3)
+### Wet bulb (D-S3 owner: psychrometric)
 - Option A, Stull (2011) closed form from T and RH, no pressure. Stated validity RH 5–99 %,
   T −20…50 °C, error about −1…+0.65 K, worst at low RH / low T (to verify in step 2).
 - Option B, psychrometric: solve `e_s(Tw) − γ·p·(T − Tw) = RH/100 · e_s(T)` for Tw (Magnus for
   `e_s`, over ice below 0 °C, psychrometer constant γ, station pressure) by a fixed-count
   bisection in Jinja (`namespace` loop). Exact up to the Magnus fit; uses the pressure we have.
-- Recommendation: B, with A as a test oracle (both must agree within ~0.5 K in the test grid).
+- Chosen: B, with A as a test oracle (both must agree within ~0.5 K in the test grid).
 - Sensitivity: near 0 °C and saturation, 5 % RH error moves Tw by roughly 0.5 K (to compute in
   step 2); the station's RH accuracy near 100 % decides how much margin the thresholds need.
 
@@ -68,18 +68,16 @@ reach the ground at air +3–4 °C while Tw stays near 0 °C (physics; values to
 - Weather-station facts (gauge type, heated plate vs gauge) that end up as device facts go
   through the `device-knowledge` skill (weather station: no device doc yet).
 
-### Calibration aid (D-S4)
-- Optional `input_select` / buttons on the card for the owner to log what they see ("snow",
+### Calibration aid (D-S4 owner: yes)
+- `input_select.weather_observed_precipitation` (name proposal) on the pergola card for the owner to log what they see ("snow",
   "rain", "sleet") so later rows compare the sensor with reality. Without it, calibration needs
   the owner's notes per event.
 
 ## Owner decisions
-- Settled 2026-12-20: D-S1 new `weather` package.
-- Open:
-  - D-S2 entity names.
-  - D-S3 wet-bulb method: B psychrometric (recommend) or A Stull.
-  - D-S4 observation logger on the card: yes / no.
-  - D-S5 `mixed` counts as snow for the snow hold (recommend yes, fail-safe).
+- Settled 2026-12-20: D-S1 new `weather` package; D-S2 `weather_` prefix; D-S3 psychrometric
+  (Stull as test oracle); D-S4 observation logger on the pergola card; D-S5 `mixed` counts as
+  snow.
+- Open: none.
 
 ## Steps
 ### Phase 1: facts
@@ -92,22 +90,22 @@ reach the ground at air +3–4 °C while Tw stays near 0 °C (physics; values to
    near 0 °C; rain/snow partitioning by wet bulb and humidity (e.g. Jennings et al. 2018, Ding et
    al. 2014, Sims & Liu 2015: to read, none verified yet); behaviour of heated plate sensors in
    snow; unheated tipping / drip gauges in snow (funnel temperature, delayed melt-out).
-   Output: thresholds with sources, D-S3 recommendation confirmed or changed.
+   Output: thresholds with sources.
 3. [TODO] Backtest on history (ha-mcp statistics, read-only; 5-min rows ~10 days, so only recent
    events): recompute Tw for the rain locks of 2026-12-12/13 (T17) and any newer cold event, and
    compare with the owner's observations. Lock values have no statistics: event times come from
    the lock responders' traces (note quirk).
 
-### Phase 2: implement (after D-S2…D-S5 and Phase 1)
+### Phase 2: implement (after Phase 1)
 4. [TODO] Helpers `snow_below` / `rain_above` (and corroboration minutes) with recommended values
-   in comments; `sensor.wet_bulb_temperature` (availability guard on T / RH / p);
-   `sensor.precipitation_type`; package note `doc/weather/notes.md` + symlink rule (no
+   in comments; `sensor.weather_wet_bulb_temperature` (availability guard on T / RH / p);
+   `sensor.weather_precipitation_type`, observation logger; package note `doc/weather/notes.md` + symlink rule (no
    dashboard exists for weather, none created; the pergola card may show the type).
 5. [TODO] Tests (`ha-test-harness` skill first): Tw against a reference grid (Stull and a
    psychrometric table, T −10…+10 °C, RH 50–100 %); each class boundary; plate-only, gauge-only,
    both; plate `unavailable` (degraded); any input `unavailable` → `unavailable`. Mutation-check;
    targeted run, then the full `.github/scripts/ci-local.sh`.
-6. [TODO] Wire into the master: the snow-flag automation reads `sensor.precipitation_type`
+6. [TODO] Wire into the master: the snow-flag automation reads `sensor.weather_precipitation_type`
    (master step 5). Done in the master's implementation, listed here for order.
 
 ### Phase 3: knowledge
@@ -116,8 +114,8 @@ reach the ground at air +3–4 °C while Tw stays near 0 °C (physics; values to
 8. [TODO] Close: done per doc/KNOWLEDGE.md#K-6, then tick this sub-plan off in the master.
 
 ## Status
-2026-12-20: sub-plan created on the owner's D10 answer; nothing implemented. D-S1 settled (weather package). Waiting for
-D-S2…D-S5 and approval of Phase 1.
+2026-12-20: sub-plan created on the owner's D10 answer; nothing implemented. D-S1…D-S5 settled. Waiting for
+approval of Phase 1.
 Owner's input folded in (plate vs gauge, melt-out, fog); thresholds stay candidates until step 2. Each step needs explicit approval (root CLAUDE rules 2-5).
 
 ## Knowledge homes touched
