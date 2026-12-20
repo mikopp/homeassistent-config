@@ -117,24 +117,29 @@ def slat_corners(px, theta):
 VIEWNOTE = "View: standing under the roof looking south (along the pivot axis, toward wall_azimuth 204°): east on the left, west on the right."
 
 
-# Illustrative slat profile (cm; x grows toward WEST = screen right, y up, pivot at (0, T/2)).
-# Point-symmetric about the pivot: west end = gutter (U open up), east end = hook (U open down).
-WALLT, LEG, GW = 0.4, 2.0, 4.0
+# Slat profile (cm; x grows toward WEST = screen right, y up, pivot at (0, PT/2)), device SBP-30.
+# Measured: hook leg (east end, U open down) 2.75 cm, resting on the neighbour's U floor;
+# U leg (west end, U open up, rain drain) 3.25 cm. Not measured, drawn: wall, U width, and the
+# overall thickness PT (the U leg tip just meets the hook flange underside).
+HOOK_LEG, U_LEG, WALLT, GW = 2.75, 3.25, 0.2, 4.0
+PT = U_LEG + WALLT
+FLOOR = PT - HOOK_LEG  # top of the U floor = where the hook leg rests
+OVERLAP = U_LEG - FLOOR  # vertical leg overlap in the closed joint (t_eff for mow, PG-4.2)
 HE = W / 2
 GB = HE - GW
-PROFILE = [(-GB, 0), (-GB, T - WALLT), (-HE + WALLT, T - WALLT), (-HE + WALLT, T - LEG), (-HE, T - LEG),
-           (-HE, T), (GB, T), (GB, WALLT), (HE - WALLT, WALLT), (HE - WALLT, LEG), (HE, LEG), (HE, 0)]
+PROFILE = [(-GB, 0), (-GB, PT - WALLT), (-HE + WALLT, PT - WALLT), (-HE + WALLT, FLOOR), (-HE, FLOOR),
+           (-HE, PT), (GB, PT), (GB, FLOOR), (HE - WALLT, FLOOR), (HE - WALLT, U_LEG), (HE, U_LEG), (HE, 0)]
 BODY, BODY2 = "#dce8f8", "#fde3d3"
 
 
 def prof_pts(px, py, sc, off=0.0, ymap=None):
     """Screen polygon of the profile with pivot at screen (px, py); off = pivot shift in cm."""
-    return [(px + (x + off) * sc, py - (y - T / 2) * sc) for x, y in PROFILE]
+    return [(px + (x + off) * sc, py - (y - PT / 2) * sc) for x, y in PROFILE]
 
 
 def profile(px, py, sc, fill=BODY, off=0.0):
     out = poly(prof_pts(px, py, sc, off), fill=fill, stroke=INK2, w=1)
-    ty, by = py - T / 2 * sc, py + T / 2 * sc
+    ty, by = py - PT / 2 * sc, py + PT / 2 * sc
     out += line(px + (-HE + off) * sc, ty, px + (GB + off) * sc, ty, BLUE, 3)
     out += line(px + (-GB + off) * sc, by, px + (HE + off) * sc, by, ORANGE, 3)
     return out
@@ -172,7 +177,7 @@ def geometry():
     b += line(x0 + wpx, y0, x0 + wpx + 16, y0 - 8, INK2, 0.8)
     b += text(x0 + wpx + 20, y0 - 5, f"diagonal √(w²+t²) = {f(math.hypot(W, T))} cm", 11, "start", INK2)
     # bounding rectangle label, t dimension
-    b += text(x0 + wpx + 22, y0 + tpx + 22, "dashed: bounding rectangle", 11, color=INK2)
+    b += text(x0 + wpx + 22, y0 + tpx + 22, "dashed: w × t rectangle", 11, color=INK2)
     b += text(x0 + wpx + 22, y0 + tpx + 36, "(used by the formulas)", 11, color=INK2)
     b += line(x0 + wpx + 12, y0, x0 + wpx + 12, y0 + tpx, INK2, 1, marker="arr", start_marker="arr")
     b += text(x0 + wpx + 22, y0 + tpx / 2 + 4, f"t = {f(T)} cm", 12)
@@ -183,7 +188,8 @@ def geometry():
     b += text(x0 + wpx / 2, yw + 17, f"w = {f(W)} cm end to end (…_slat_width)", 12, "middle")
     b += line(x0, yw + 38, x0 + 26, yw + 38, BLUE, 3) + text(x0 + 32, yw + 42, "front face (top when flat)", 12)
     b += line(x0 + 210, yw + 38, x0 + 236, yw + 38, ORANGE, 3) + text(x0 + 242, yw + 42, "back face", 12)
-    b += text(x0, yw + 62, f"Illustrative profile, not to scale: wall {f(WALLT)} cm, legs {f(LEG)} cm, U {f(GW)} cm wide.", 11, color=INK2)
+    b += text(x0, yw + 62, f"Measured legs (device SBP-30): hook {HOOK_LEG:.2f} cm, U {U_LEG:.2f} cm. Drawn, not measured: wall {WALLT:.1f} cm,", 11, color=INK2)
+    b += text(x0, yw + 77, f"U {f(GW)} cm wide, overall ≈ {PT:.2f} cm. The dashed w × t rectangle is the thickness helper (t = {f(T)} cm).", 11, color=INK2)
     # Panel B: closed row of three interlocked slats.
     pyb = 470
     b += text(24, 392, "B · Slat row closed (θ = 0°): pivots in one plane, ends interlock", 14, weight="bold")
@@ -206,7 +212,7 @@ def geometry():
     b += line(xp[1] - HE * s2, pyb + 18, xp[1] - HE * s2, pyb + 90, GRID, 1) + line(xp[1] + HE * s2, pyb + 18, xp[1] + HE * s2, pyb + 90, GRID, 1)
     b += line(xp[1] - HE * s2, pyb + 86, xp[1] + HE * s2, pyb + 86, INK2, 1, marker="arr", start_marker="arr")
     b += text(xp[1] + HE * s2 + 8, pyb + 90, f"w = {f(W)} cm", 12)
-    b += text(24, pyb + 118, f"Flat, level top and bottom; overlap per joint w − d = {f(W - D)} cm. Illustrative profile, not to scale.", 11, color=INK2)
+    b += text(24, pyb + 118, f"Flat, level top and bottom; overlap per joint w − d = {f(W - D)} cm. Leg lengths measured, other sizes drawn.", 11, color=INK2)
     # Panel C: derived constants and inputs table.
     yc = 620
     b += text(24, yc, "C · Inputs and derived constants (baseline values)", 14, weight="bold")
@@ -275,8 +281,13 @@ def geometry():
     def Y2(y):
         return wy0 + (3.9 - y) * Z
     for i, off in enumerate((0.0, D)):
-        b += profile(X2(off), Y2(T / 2), Z, BODY if i == 0 else BODY2)
+        b += profile(X2(off), Y2(PT / 2), Z, BODY if i == 0 else BODY2)
+    b += poly([(X2(9), Y2(FLOOR + 0.12)), (X2(9 + WALLT), Y2(FLOOR + 0.12)), (X2(9 + WALLT), Y2(FLOOR)), (X2(9), Y2(FLOOR))], fill=INK)
     b += '</g>\n'
+    b += line(X2(14.3), Y2(FLOOR), X2(14.3), Y2(U_LEG), INK, 1.2, marker="arr", start_marker="arr")
+    b += line(X2(9), Y2(FLOOR), X2(14.6), Y2(FLOOR), INK2, 0.8, dash="2 2") + line(X2(11), Y2(U_LEG), X2(14.6), Y2(U_LEG), INK2, 0.8, dash="2 2")
+    b += text(X2(14.4), Y2((FLOOR + U_LEG) / 2) - 6, "leg overlap", 11, "end", INK, "bold")
+    b += text(X2(14.4), Y2((FLOOR + U_LEG) / 2) + 9, f"≈ {OVERLAP:.2f} cm", 11, "end", INK, "bold")
     b += f'<rect x="{wx}" y="{wy0}" width="{ww}" height="{wh}" fill="none" stroke="{GRID}"/>\n'
     b += line(X2(9), Y2(3.1), X2(9), Y2(3.8), GRID, 1) + line(X2(11), Y2(3.1), X2(11), Y2(3.8), GRID, 1)
     b += line(X2(9), Y2(3.65), X2(11), Y2(3.65), INK2, 1, marker="arr", start_marker="arr")
@@ -285,8 +296,8 @@ def geometry():
     b += text(wx + 6, Y2(-0.4), "left slat: gutter end", 11, "start", INK2)
     b += text(wx + ww - 6, Y2(-0.4), "right slat: hook end", 11, "end", INK2)
     for i, s_ in enumerate(["open drain channel: stays uncovered, rain runs along the slat",
-                            "hook leg (east end of the right slat) hangs into the gutter",
-                            "gutter leg (west end of the left slat) stands inside the hook",
+                            f"hook leg (east end of the right slat, {HOOK_LEG:.2f} cm) rests on the gutter floor (rubber seal)",
+                            f"gutter leg (west end of the left slat, {U_LEG:.2f} cm) stands inside the hook",
                             "hook flange covers the rest of the gutter: legs overlap, no light path"]):
         yy = wy0 + wh + 24 + i * 20
         b += num(wx + 8, yy - 4, i + 1) + text(wx + 24, yy, s_, 12)
