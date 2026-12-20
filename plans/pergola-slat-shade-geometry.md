@@ -72,13 +72,13 @@ Before / after at the `PG-4.8` points (baseline geometry, DB 5°, LB 15 → 17):
 ## Steps
 
 ### Phase 1: decide (owner)
-1. [TODO] Approve the exact formulas and the resulting moves (table above), in particular: in
+1. [DONE] Approve the exact formulas and the resulting moves (table above), in particular: in
    the morning window A_eff 57.6°–68.1° the roof stays open (100–122°) instead of nearly flat.
    Decided (owner): no slat measurement, geometry stays input helpers.
 2. [DONE] LB: exact formula, 2° buffer, `floor` (owner: 5° too much, 2° fine).
 
 ### Phase 2: implement (after approval)
-3. [TODO] Tests first (`tests/ha/test_pergola.py`, `ha-test-harness` skill):
+3. [DONE] Tests first (`tests/ha/test_pergola.py`, `ha-test-harness` skill):
    - `_Ref.moe` / `mow` / `lower_bound` to the exact formulas (LB with buffer and floor); new
      `_PG48` values;
    - independent anchor: a pure-Python ray cast through a row of rectangular slats confirming
@@ -88,8 +88,8 @@ Before / after at the `PG-4.8` points (baseline geometry, DB 5°, LB 15 → 17):
      (`sensor.pergola_min_heating_slat_angle`; same physics, not independent: catches a wrong β
      sign only);
    - they fail against the current YAML.
-4. [TODO] YAML: moe, mow and LB sensors in `packages/pergola.yaml`; update their comments and
-   the geometry-helper comment (R / PHI).
+4. [IN PROGRESS] YAML: moe, mow and LB sensors in `packages/pergola.yaml`; update their
+   comments and the geometry-helper comment (R / PHI).
 5. [TODO] Run `.github/scripts/ci-local.sh --package pergola`, then the full run; mutation-check
    the sign of β in moe and mow and the LB buffer.
 
@@ -109,9 +109,10 @@ Before / after at the `PG-4.8` points (baseline geometry, DB 5°, LB 15 → 17):
    - delete this plan.
 
 ## Status
-Formulas re-derived and ray-cast verified by an independent review. Step 2 decided (owner);
-step 1 awaits owner approval of the moves. Each step needs explicit approval (root CLAUDE
-rules 2-5). Independent of `plans/pergola-heating-floor.md`.
+Formulas re-derived and ray-cast verified by an independent review. Steps 1–2 approved
+(owner). Step 3 done: 11 HA tests fail against the current YAML, green with the new formulas.
+Step 4 (YAML) in progress. Each step needs explicit approval (root CLAUDE rules 2-5).
+Independent of `plans/pergola-heating-floor.md`.
 
 ## Knowledge homes touched
 `doc/pergola/design.md` (`PG-3.2`, `PG-4.2`, `PG-4.3`, `PG-4.8`), `packages/pergola.yaml`
