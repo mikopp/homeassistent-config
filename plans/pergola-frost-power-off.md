@@ -23,6 +23,9 @@ Goal (owner, 2026-12-20):
 - **No power, no commands (owner).** `switch.terrasse_shellyroof` is the only authority on
   whether the drives have power. Unless it is `on`, nothing is sent to the Somfy (it would only
   produce failed executions): no moves, no watchdog stops, no responder stops.
+- **Decoupling switch (owner, 2026-12-20).** An owner switch on the pergola card decouples the
+  automation from the Shelly: for a Shelly that does not report in (`unavailable` / `unknown`)
+  while the roof is fine, which the power gate would otherwise block forever.
 
 The pinned HA version is `2026.12.2` (`ci/versions/ha/Dockerfile`); every HA behaviour this plan
 relies on is checked at that tag in step 3.
@@ -30,9 +33,10 @@ relies on is checked at that tag in step 3.
 ## Design approach (changes `PG-1`, `PG-2.1`, `PG-2.2` rule 1, `PG-2.3`, `PG-2.4`, `PG-4.6`, `PG-6.2`, `PG-6.3`, `PG-7`, `PG-9`; adds a new section)
 
 ### Power gate (binding, owner)
-- **Powered** = `states('switch.terrasse_shellyroof') == 'on'`. `off`, `unavailable`, `unknown`
-  all count as unpowered (fail-safe: send nothing). No other entity (phase helper, cover
-  availability) decides power.
+- **Powered** = `is_state('input_boolean.pergola_power_switch_decoupled', 'on')` **or**
+  `states('switch.terrasse_shellyroof') == 'on'`. With the override off, `off`, `unavailable`,
+  `unknown` all count as unpowered (fail-safe: send nothing). No other entity (phase helper,
+  cover availability) decides power. The override is the owner's word, never set automatically.
 - Every Somfy command path checks it:
   - `script.pergola_set_slat_angle` (the only mover; covers sun tracking, drain, park, nudge):
     new first condition next to the master switch (`PG-4.6`, `PG-6.3`);
@@ -43,18 +47,47 @@ relies on is checked at that tag in step 3.
 - The state machine and all sensors keep running while unpowered; `sensor.pergola_lock` will go
   `unavailable` or stale, and lock rules already hold the state then (`PG-2.2`).
 
+### Decoupling switch (owner request 2026-12-20)
+- New `input_boolean.pergola_power_switch_decoupled` (name proposed; owner-operated → group +
+  card (note invariant) and dashboard (`.claude/rules/ha-yaml.md`); no `initial:`, persists).
+- While on:
+  - power gate passes (Powered above), whatever the Shelly reports;
+  - the package sends **no** command to `switch.terrasse_shellyroof` (no park power-off, no thaw
+    power-on);
+  - `pergola_frost_wake` is not started by switch changes;
+  - frost park still waits for unlock, moves to 90°, forces a report and verifies, then skips
+    the power-off and sets phase `parked` (new value, D14);
+  - thaw with phase `parked` → phase `normal`, no switch command, no wake-up; frost exit runs;
+  - snow flag, snow hold and its release unchanged (snow hold matters more: the roof stays powered).
+- Why `parked` and not `normal`: phase `normal` in `frost` means "not parked yet" (wake step 5
+  parks again), so `normal` would re-park every tick; `parked` keeps the frost exit gated until thaw.
+- Turned **off** again (reconcile, automation on the helper's `on → off`):
+  - Shelly `on`: phase `parked` + still `frost` → restart park (already at 90°, so it only
+    verifies and cuts power); `parked` + thawed → `normal`; `normal` → nothing (no wake-up);
+  - Shelly `off` / `unavailable`: gate blocks everything again; phase stays; a later `off → on`
+    runs the wake-up as usual. A Shelly reboot while decoupled ran no wake-up: owner's
+    responsibility (card hint).
+- Turned **on** during phase `off` (power cut by us, drives really unpowered): commands fail
+  until the owner powers the roof another way. Proposal D15: allowed, owner's responsibility;
+  phase → `normal` (the owner declares the roof powered; no nudge, so the drives may need a
+  manual move to come online) plus a card warning while decoupled and phase was `off`.
+  During `waking`: the running wake-up finishes as is.
+- Optional (D16): notify (D9 target) + card hint when the Shelly has been `unavailable` /
+  `unknown` > X min, suggesting the switch. No automatic decoupling.
+
 ### State model
 - `frost` stays the one protected state in the state machine. The power handling is a **phase**,
   kept in a new `input_select.pergola_frost_power_phase` (internal helper, shown read-only on
   the card). It records script progress, never power (the switch does):
   - `normal` — not parked; roof functional;
   - `parking` — in frost, waiting for unlock / moving to 90° / verifying;
+  - `parked` — at 90°, verified, still powered (only with the decoupling switch on, D14);
   - `snow_hold` — snow suspected under a rain lock; waiting for the owner to move the slats;
   - `off` — power cut by this package (only then does thaw switch it back on);
   - `waking` — power came back on; margin + nudge + calibration cycle running.
 - Why a separate helper and not new states: every protected-state list stays unchanged and the
   state-writer invariant (`PG-2`) gets no new writer. Alternative: new states. Owner decision D1.
-- **Frost exit (rule 1 exit) additionally needs phase `normal` and power on.**
+- **Frost exit (rule 1 exit) additionally needs phase `normal` and Powered (power gate).**
 
 ### Snow detection (owner D7; HYPOTHESIS for the proxy, no snow sensor exists)
 - No sensor sees snow: the rain gauge reads 0 in snow and registers it only once it melts
@@ -83,8 +116,8 @@ relies on is checked at that tag in step 3.
   6. verify: lock still `none`, both covers available, `current_tilt_position` within ± tolerance
      of tilt 74 on both drives (D4). Fails → retry from 2, at most N times (D5), then stay
      powered and notify;
-  7. `switch.turn_off`, wait until the switch reports `off` (`unavailable` Shelly: retry, then
-     notify); phase → `off`.
+  7. decoupled → phase `parked`, end. Else `switch.turn_off`, wait until the switch reports
+     `off` (`unavailable` Shelly: retry, then notify); phase → `off`.
   - Trusting the tilt: a reported position is trustworthy only after the lock has ended and a
     later command forced a report (device SBP-26). Step 5 is that forced report.
 - **Snow hold release** (automation, phase = `snow_hold`): the owner moves the slats from the
@@ -97,7 +130,8 @@ relies on is checked at that tag in step 3.
   Thaw during `snow_hold`: phase → `normal` but the flag stays set, so the drain / exit must not
   move the slats either — D13.
 - `script.pergola_frost_wake` (`mode: single`), started whenever the switch goes to `on` from
-  `off` (any cause: thaw automation, owner by hand, Shelly reboot — the switch is the authority):
+  `off` (any cause: thaw automation, owner by hand, Shelly reboot — the switch is the authority)
+  and the decoupling switch is off:
   1. phase → `waking`;
   2. wait the margin (D3, about 1 min after the switch's `last_changed`), then until both covers
      are available (timeout → notify, stay `waking`);
@@ -110,7 +144,8 @@ relies on is checked at that tag in step 3.
      `exit_to_normal`, drain check).
   - Frost returns during `waking`: finish the wake-up (never cut power mid-cycle), then park.
 - **Thaw power-on** (state manager branch): state `frost`, phase `off`, thaw condition held →
-  `switch.turn_on`. Nothing else; the wake script reacts to the switch.
+  `switch.turn_on`. Nothing else; the wake script reacts to the switch. Decoupled: no switch
+  command; phase `parked` + thaw → `normal` (decoupling section).
   Only phase `off` (power cut by us) is switched back on: a switch the owner turned off by hand
   stays off.
 - Master switch (`PG-6.3`): `set_slat_angle` exits when it is off, so park verification fails and
@@ -132,14 +167,17 @@ relies on is checked at that tag in step 3.
 - Park: 1 move (2) + 1 forced report (2) + watchdogs (2) = 6; retries spaced ≥ 5 min (D5).
 - `snow_hold`: like a locked state (watchdogs 2 per tick, responders on originator change) ≤ 6.
 - After wake: the frost exit's single move or drain start (2). Peak stays ≤ 10; step 5 recounts.
+- Decoupled: no new command path (same paths, only un-gated); decoupled park = park without the
+  switch command; switch commands drop to 0.
 
 ### Failure and restart handling
 - HA restart: phase and snow flag persist. Start trigger: `parking` → restart park; `snow_hold`
   → nothing (release automation waits); `waking` → restart wake from the margin (a repeated nudge
-  only repeats a cycle); `off` → nothing.
+  only repeats a cycle); `off` / `parked` → nothing. Decoupling switch persists too.
 - Switch turns off while not parked (owner, Shelly fault): nothing is sent (gate); when it comes
   back on, the wake script runs.
-- Shelly `unavailable`: counts as unpowered; scripts wait and notify; phase does not advance.
+- Shelly `unavailable` / `unknown`: counts as unpowered; scripts wait and notify; phase does not
+  advance — until the owner turns the decoupling switch on (then Powered; D16 hint).
 
 ## Owner decisions
 - Settled 2026-12-20:
@@ -149,6 +187,8 @@ relies on is checked at that tag in step 3.
   - D8 (manual Shelly on during `off`): follows from the authority rule — any off → on runs the
     wake-up.
   - D10: a proper snow sensor instead of a temperature proxy → sub-plan below.
+  - Decoupling switch (owner request): override of the power gate, no switch commands while on,
+    never set automatically (decoupling section).
 - Open:
   - D1 phase helper vs new states (recommend: phase helper).
   - D2 thresholds: entry 2.5 °C, hysteresis 1.5 K, 30 min hold (recommend), or other values.
@@ -161,6 +201,11 @@ relies on is checked at that tag in step 3.
   - D12 release threshold "clearly away from 0" (recommend tilt ≥ 20 on both drives).
   - D13 thaw during `snow_hold`: hold all moves until the owner moves the slats (recommend), or
     let the normal exit / drain run.
+  - D14 decoupled park end: new phase `parked` (recommend; `normal` would re-park every tick), and
+    the helper name `input_boolean.pergola_power_switch_decoupled`.
+  - D15 decoupling during phase `off`: allowed, phase → `normal`, card warning (recommend), or a
+    guard that refuses it (helper turned back off + notify).
+  - D16 Shelly-unavailable hint: notify + card hint after X min (recommend 15), or none.
 
 ## Sub-plans
 | Order | Sub-plan | Depends on | Status |
@@ -194,12 +239,14 @@ relies on is checked at that tag in step 3.
 
 ### Phase 2: implement (after the open decisions and Phase 1)
 4. [TODO] Helpers: `input_select.pergola_frost_power_phase`, `input_boolean.pergola_snow_suspected`,
-   threshold / hysteresis helpers (D2), margin helper if D3; group + card
+   threshold / hysteresis helpers (D2), margin helper if D3,
+   `input_boolean.pergola_power_switch_decoupled` (D14; + dashboard); group + card
    (note invariant); frost rules switched to the helpers.
 5. [TODO] (needs the snow-sensor sub-plan's step 4) Power gate in `pergola_set_slat_angle`, watchdogs, responders; snow-flag automation;
    scripts `pergola_frost_park`, `pergola_frost_wake`; snow-hold release automation; state
    manager: start park on frost entry, thaw power-on, frost exit gated on phase `normal` + power,
-   HA-start resume; command budget recount in the note invariant.
+   HA-start resume; decoupling override in the gate, park / thaw / wake trigger, reconcile on
+   `on → off`, D15 / D16; command budget recount in the note invariant.
 6. [TODO] Tests (`ha-test-harness` skill first; `tests/ha/test_pergola.py`, switch seeded in the
    harness):
    - no cover command of any kind while the switch is `off` / `unavailable` (all paths);
@@ -211,6 +258,11 @@ relies on is checked at that tag in step 3.
      `normal`, frost exit runs (with and without hourly rain); frost again during `waking`;
    - switch turned on by hand during `off` → wake-up; switch turned off by hand outside frost →
      nothing sent, no automatic power-on;
+   - decoupled + Shelly `unavailable` / `unknown` → commands flow on all paths;
+   - decoupled: no `switch.*` call ever; frost park ends `parked` without power-off; Shelly
+     `off → on` starts no wake-up; thaw → `normal` + frost exit;
+   - un-decoupling: `parked` in frost → park + power-off; Shelly `on` + `normal` → no wake-up;
+     Shelly `off` → gate blocks again; D15 (decoupling during `off`);
    - HA restart in each phase.
    Mutation-check, then `.github/scripts/ci-local.sh --package pergola` and the full run.
 
@@ -218,7 +270,8 @@ relies on is checked at that tag in step 3.
 7. [TODO] Design: new section for the frost power handling and snow hold; PG-1,
    PG-2.1/2.2/2.3/2.4, PG-4.6, PG-6.2, PG-6.3, PG-7, PG-9 (snow sensor blind while unpowered). `design.md` is
    already over its warn cap (28,716 / 24,000 chars, K-1.2): split per K-1.3 (e.g. lock handling
-   and frost power into `doc/pergola/locks.md`) in this step. Note: power-gate invariant, budget
+   and frost power into `doc/pergola/locks.md`) in this step. Note: power-gate invariant (with
+   the decoupling override; no switch command while decoupled), budget
    invariant, protected-state invariant (phase gates the frost exit), entity map. Device docs from
    steps 2 / 2a. Cross-link `plans/pergola-device-lock.md` (steps 3b and 4 overlap: with
    power-off, the installer's snow position matters less).
@@ -228,10 +281,12 @@ relies on is checked at that tag in step 3.
 2026-12-20: plan created, nothing implemented. Owner settled D7 (wait for unlock, snow check,
 owner-move release) and the power authority (only the Shelly switch; nothing sent unless `on`).
 D10: snow sensor sub-plan created (`plans/pergola-frost-power-off-snow-sensor.md`).
-Waiting for: decisions D1-D6, D9, D11-D13 (and the sub-plan's D-S1…D-S5) and approval of Phase 1 (steps 2 / 2a need the owner on
+2026-12-20: owner requested the decoupling switch; designed (decoupling section), D14-D16 open.
+Waiting for: decisions D1-D6, D9, D11-D16 (and the sub-plan's D-S1…D-S5) and approval of Phase 1 (steps 2 / 2a need the owner on
 site). Each step needs explicit approval (root CLAUDE rules 2-5).
 
 ## Knowledge homes touched
 `packages/pergola.yaml` comments, `doc/pergola/design.md` (+ split), `doc/pergola/notes.md`,
-`dashboards/elements/pergola_card.yaml`, `doc/devices/somfy-bioclimatic-pergola/` (power-cycle
+`dashboards/elements/pergola_card.yaml`, `dashboards/Pergola-management.yaml` (decoupling
+switch), `doc/devices/somfy-bioclimatic-pergola/` (power-cycle
 and owner-move facts, T rows), possibly a Shelly device entry, `tests/ha/test_pergola.py`.

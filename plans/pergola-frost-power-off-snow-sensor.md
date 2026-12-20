@@ -61,11 +61,10 @@ reach the ground at air +3–4 °C while Tw stays near 0 °C (physics; values to
   seen ≤ 5 min late, SBP-13, SBP-25) → snow melting out of the funnel, not rain. Not used for
   control (and not counted as rain); an attribute for calibration only.
 
-### Where it lives (D-S1)
-- A precipitation-type sensor is not pergola-specific. Recommendation: new package
-  `packages/weather.yaml` with note + symlink rule (`doc/KNOWLEDGE.md#K-6`); the pergola package
-  only reads its output. Alternative: inside `packages/pergola.yaml` (no new package, but the
-  plate input already comes from there).
+### Where it lives (D-S1, settled: weather package)
+- New package `packages/weather.yaml` with note `doc/weather/notes.md` + symlink rule
+  (`doc/KNOWLEDGE.md#K-6`). It reads the plate through `sensor.pergola_lock`; the pergola package
+  reads its output. No pergola entity moves into it.
 - Weather-station facts (gauge type, heated plate vs gauge) that end up as device facts go
   through the `device-knowledge` skill (weather station: no device doc yet).
 
@@ -75,11 +74,12 @@ reach the ground at air +3–4 °C while Tw stays near 0 °C (physics; values to
   the owner's notes per event.
 
 ## Owner decisions
-- D-S1 package: new `weather` package (recommend) or inside pergola.
-- D-S2 entity names.
-- D-S3 wet-bulb method: B psychrometric (recommend) or A Stull.
-- D-S4 observation logger on the card: yes / no.
-- D-S5 `mixed` counts as snow for the snow hold (recommend yes, fail-safe).
+- Settled 2026-12-20: D-S1 new `weather` package.
+- Open:
+  - D-S2 entity names.
+  - D-S3 wet-bulb method: B psychrometric (recommend) or A Stull.
+  - D-S4 observation logger on the card: yes / no.
+  - D-S5 `mixed` counts as snow for the snow hold (recommend yes, fail-safe).
 
 ## Steps
 ### Phase 1: facts
@@ -98,10 +98,11 @@ reach the ground at air +3–4 °C while Tw stays near 0 °C (physics; values to
    compare with the owner's observations. Lock values have no statistics: event times come from
    the lock responders' traces (note quirk).
 
-### Phase 2: implement (after D-S1…D-S5 and Phase 1)
+### Phase 2: implement (after D-S2…D-S5 and Phase 1)
 4. [TODO] Helpers `snow_below` / `rain_above` (and corroboration minutes) with recommended values
    in comments; `sensor.wet_bulb_temperature` (availability guard on T / RH / p);
-   `sensor.precipitation_type`; group + card; package note (+ symlink rule) if D-S1 = new package.
+   `sensor.precipitation_type`; package note `doc/weather/notes.md` + symlink rule (no
+   dashboard exists for weather, none created; the pergola card may show the type).
 5. [TODO] Tests (`ha-test-harness` skill first): Tw against a reference grid (Stull and a
    psychrometric table, T −10…+10 °C, RH 50–100 %); each class boundary; plate-only, gauge-only,
    both; plate `unavailable` (degraded); any input `unavailable` → `unavailable`. Mutation-check;
@@ -110,16 +111,14 @@ reach the ground at air +3–4 °C while Tw stays near 0 °C (physics; values to
    (master step 5). Done in the master's implementation, listed here for order.
 
 ### Phase 3: knowledge
-7. [TODO] Design / note for the snow sensor (new package's `doc/weather/notes.md` and, if worth it
-   per K-4.1, a design section); weather-station facts per `device-knowledge`; confirmed
+7. [TODO] Note `doc/weather/notes.md` (and, if worth it per K-4.1, `doc/weather/design.md`); weather-station facts per `device-knowledge`; confirmed
    thresholds only via `record-learning` after field events agree.
 8. [TODO] Close: done per doc/KNOWLEDGE.md#K-6, then tick this sub-plan off in the master.
 
 ## Status
-2026-12-20: sub-plan created on the owner's D10 answer; nothing implemented. Waiting for
-D-S1…D-S5 and approval of Phase 1.
+2026-12-20: sub-plan created on the owner's D10 answer; nothing implemented. D-S1 settled (weather package). Waiting for
+D-S2…D-S5 and approval of Phase 1.
 Owner's input folded in (plate vs gauge, melt-out, fog); thresholds stay candidates until step 2. Each step needs explicit approval (root CLAUDE rules 2-5).
 
 ## Knowledge homes touched
-New `packages/weather.yaml` + `doc/weather/notes.md` + rule symlink (if D-S1), pergola card /
-group only if inside pergola, `tests/ha/`, weather-station device facts, `plans/` (master link).
+New `packages/weather.yaml` + `doc/weather/notes.md` + rule symlink, `tests/ha/`, weather-station device facts, `plans/` (master link).
