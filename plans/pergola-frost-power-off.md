@@ -48,7 +48,7 @@ relies on is checked at that tag in step 3.
   `unavailable` or stale, and lock rules already hold the state then (`PG-2.2`).
 
 ### Decoupling switch (owner request 2026-12-20)
-- New `input_boolean.pergola_power_switch_decoupled` (name proposed; owner-operated → group +
+- New `input_boolean.pergola_power_switch_decoupled` (owner-confirmed name; owner-operated → group +
   card (note invariant) and dashboard (`.claude/rules/ha-yaml.md`); no `initial:`, persists).
 - While on:
   - power gate passes (Powered above), whatever the Shelly reports;
@@ -204,8 +204,8 @@ relies on is checked at that tag in step 3.
     ≥ 20. D13 keep holding through thaw. D14 decoupled: park anyway, phase `parked`; any lock →
     wait for unlock and re-park (or snow hold). D15 allowed + card warning. D16 notify + card
     hint after 15 min.
-- Open: helper name `input_boolean.pergola_power_switch_decoupled` (proposal, D14 answer did not
-  name one).
+  - Helper name `input_boolean.pergola_power_switch_decoupled` (owner).
+- Open: none.
 
 ## Sub-plans
 | Order | Sub-plan | Depends on | Status |
@@ -286,7 +286,7 @@ owner-move release) and the power authority (only the Shelly switch; nothing sen
 D10: snow sensor sub-plan created (`plans/pergola-frost-power-off-snow-sensor.md`).
 2026-12-20: owner requested the decoupling switch; designed (decoupling section), D14-D16 open.
 2026-12-20: owner answered D1-D6, D9, D11-D16 (Owner decisions); design updated.
-Waiting for: helper name confirmation and approval of Phase 1 (steps 2 / 2a need the owner on
+All decisions settled. Waiting for: approval of Phase 1 (steps 2 / 2a need the owner on
 site). Each step needs explicit approval (root CLAUDE rules 2-5).
 
 ## Knowledge homes touched
