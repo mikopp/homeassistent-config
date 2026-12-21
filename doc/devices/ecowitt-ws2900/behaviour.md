@@ -18,7 +18,8 @@ an evidence tag (`.claude/rules/devices.md`).
   [WSM p.25] and resets at local midnight [T3]. A fall of a counter is a reset, never rain.
 - **EWS-4** **Unheated, blind to snow and drizzle:** no heater is named [WSM p.35]. Snow is not
   counted while it falls; it is counted when it melts out of the funnel, here a day later, in
-  sunshine, as a few tips [T4]. Light rain that wets a heated rain plate can leave the gauge at 0,
+  sunshine, as a few tips [T4] [T6]. The 0.7 mm of T4 is not the snowfall's water: the owner
+  had taken the snow out of the funnel [T6]. Light rain that wets a heated rain plate can leave the gauge at 0,
   and the first tip of a rain event can come about 30 min after such a plate reacts [T5].
 - A swaying pole can make the bucket tip without rain [WSM p.72].
 
@@ -39,5 +40,4 @@ None tested.
 
 ## Open questions
 
-- Whether the gauge counts every snowfall at melt-out or loses most of it (one event: a little
-  water from a large snowfall, T4): `plans/pergola-frost-power-off-snow-sensor.md` ("Melt-out").
+- None.

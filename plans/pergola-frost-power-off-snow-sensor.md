@@ -226,7 +226,8 @@ Hourly statistics only; the plate side (lock values, traces) is not readable any
 - Official observations: snow only, 11-26 ~06:30 → 11-27 ~06:00 (moderate 09:50–17:20), no rain
   or mix; 13–21 mm water, 24 cm new snow (nearest manual station), still 13–16 cm on 11-28…12-02.
   Station here: T −1…+0.2 °C, RH 89–97 %, pressure down to 975 hPa, 11-26 overcast; gauge
-  silent throughout, and only 0.7 mm melt-out later (most of the snow never reached the bucket).
+  silent throughout, and only 0.7 mm melt-out later (the owner had taken the snow out of the
+  funnel; the gauge does count snow as it melts, owner 2026-12-21).
 - **Tw −1.0…−0.1 °C** during the snowfall (hourly means; −0.95 in the worst max-T / min-RH pairing) → `snow` with any
   `snow_below` ≥ 0. The classification would have worked.
 - **Melt-out:** 11-27 14:00–16:16, 0.7 mm in 3 tips, sunny, T +0.2…1.3 °C, RH falling, pressure
@@ -398,7 +399,7 @@ skill: `this.attributes` read-back, `auto_off` restart, attribute-only re-render
 all CONFIRMED (source 2026.12.2 + tests / repro). Thresholds, melt-out, plate on dry snow stay
 hypotheses (WX-10).
 Step 9 held: master step 7 (snow-flag wiring) is not implemented yet. Before deleting this plan,
-WX-10's known gaps and the gauge-catch question in the device doc need a home (issue or
+WX-10's known gaps need a home (the gauge-catch question is settled: owner, device EWS-4) (issue or
 follow-up plan).
 
 ## Knowledge homes touched
