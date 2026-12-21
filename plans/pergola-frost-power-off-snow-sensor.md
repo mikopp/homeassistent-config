@@ -300,7 +300,7 @@ Hourly statistics only; the plate side (lock values, traces) is not readable any
    from the responders' traces soon after (last 5 runs), then the D-S11 plate code.
 
 ### Phase 2: implement (each step needs approval)
-4. [TODO] `packages/weather.yaml` (comments per `.claude/rules/comments.md`):
+4. [DONE 2026-12-21, uncommitted] `packages/weather.yaml` (comments per `.claude/rules/comments.md`):
    - `input_number`: `weather_snow_below_wet_bulb`, `weather_rain_above_wet_bulb` (°C, −2…4,
      step 0.1), `weather_melt_out_grace` (min), `weather_melt_out_hold` (h); `mode: box`, no
      `initial:`, recommended values from step 2 in the comment. Post-deploy: the owner sets all
@@ -317,9 +317,9 @@ Hourly statistics only; the plate side (lock values, traces) is not readable any
    - Look up each new entity's ID live after deploy (`.claude/rules/ha-yaml.md`); `ha-templates`
      skill for re-render on the pergola timers and for `auto_off`.
    Inputs, fixtures, tip semantics: "Live facts for Phase 2". Dep: D-S6, step 2.
-5. [TODO] Pergola card: the observation `input_select`, the type sensor (with `wet_bulb`) and the
+5. [DONE 2026-12-21, uncommitted] Pergola card: the observation `input_select`, the type sensor (with `wet_bulb`) and the
    melt-out sensor in `dashboards/Pergola-management.yaml` (D-S4). Dep: step 4.
-6. [TODO] Tests `tests/ha/test_weather.py` (`ha-test-harness` skill first; check whether
+6. [DONE 2026-12-21, uncommitted] Tests `tests/ha/test_weather.py` (`ha-test-harness` skill first; check whether
    `.github/test-paths` and the `--package` mapping need the new package):
    - Tw: a Python reference of the same equation (catches a Jinja slip, ≤ 0.05 K) over
      T −10…+10 °C, RH 50–100 %, p 950–1000 hPa; Stull within 0.8 K; RH 100 → Tw = T; Tw falls
@@ -361,6 +361,30 @@ D-S6, D-S8 settled; open decisions: none.
 Live facts for Phase 2 collected (attributes, tip semantics, free ids, 12-21 rain lock).
 Next: approval for Phase 2 step 4. Each step needs explicit approval
 (root CLAUDE rules 2-5).
+2026-12-21 (later): owner approved Phase 2. Step 4 built: `packages/weather.yaml`, stub note
+`doc/weather/notes.md` + rule symlink (K-6 layout check), weather inputs in `tests/baseline.py`.
+Extra entities beyond the plan: `sensor.weather_rain_plate` (enum) and the trigger-based tracker
+`sensor.weather_plate_lock` (lock phase idle/held/ended/plate/not_plate/no_evidence; lowest Tw,
+snow minutes, not-wet-since). Choices: lock ends at the 900 s countdown; verdict window closes on
+a new HA angle or 30 min after the end; plate unknown resets the grace; no threshold fallbacks;
+enum `options:` not declarable at 2026.12.2. Source at 2026.12.2 (wheel; `gh api` to core was
+403): trigger binary_sensor `auto_off` restarts on every rendered trigger, per-entity
+`conditions:` skip the render; state-based templates re-render on attribute-only changes.
+HYPOTHESIS (one repro, for `record-learning` after step 6 confirms): `this.attributes`
+read-back across triggers works at 2026.12.2 (ha-templates skill says UNPROVEN).
+Step 5 done: "Snow sensor" entities card (logger, type + `wet_bulb` row, Tw sensor, melt-out,
+snow-after-lock) between "Dach Rechts" and "Pergola Automations"; threshold helpers left off (the
+card has no tunables area). Its comment points to this plan: repoint to the note in step 8.
+Step 6 done: `tests/ha/test_weather.py`, 19 tests (Tw grid 189 points vs Python port ≤ 0.05 K
+and Stull ≤ 0.8 K, plate table, 22 evidence rows incl. boundaries, closed-roof rule, melt-out,
+logger, unavailable inputs); 26 mutations, all caught but one that cannot change the outcome;
+full `ci-local.sh` green except the sandbox-only mosquitto version test. No package bug found.
+OPEN (owner, D-S10): `sensor.pergola_lock` keeps `rain` when the originator drops to `unknown`
+mid-lock (its `this.state` rule), so the plate stays `wet` and melt-out cannot fire under a held
+lock that began as a rain lock (the 11-27 case); the test pins the lock to `device` for it.
+Note for step 8: the tracker samples Tw only on its triggers (1-min tick etc.), so a dip shorter
+than a minute is not kept as lowest Tw (harmless at a ~3 min station cadence, unconfirmed).
+Next: owner decision on the open point; step 7 belongs to the master's implementation.
 
 ## Knowledge homes touched
 New `packages/weather.yaml` + `doc/weather/notes.md` + rule symlink, `tests/ha/`,
