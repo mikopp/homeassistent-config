@@ -7,6 +7,9 @@ Part of the `ha-test-harness` skill; grades as there (CONFIRMED unless marked).
   the installed version. The integration requirements the package does not install (`holidays`, `cronsim`, `sqlparse`,
   `aiohasupervisor`) are not in `requirements_test.txt`: `.github/scripts/ha_integration_requirements.py` prints HA's
   manifest pins and CI / `ci-local.sh` install them; the guard checks the installed versions against the manifests.
+  Both installs run under the installed HA's `package_constraints.txt` (`pip -c`, path from the script's
+  `--constraints-path`); never drop it: unpinned transitive deps otherwise float (habluetooth 10.0.1 removed a function
+  that pytest-homeassistant's autouse `mock_bluetooth_adapters` patches, so every test errored in setup; HA pins 7.2.1).
   Never install `pytest-homeassistant-custom-component` next to it (overlapping fixtures; the guard fails). The package
   brings no `pytest-timeout`/`pytest-cov`; `requirements_test.txt` pins `pytest-timeout` and `pytest-repeat` itself.
   pytest needs `addopts = -p no:respx` (tests/ha/pytest.ini), else it aborts at start with "httpx was already imported".
