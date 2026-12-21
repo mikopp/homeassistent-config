@@ -379,12 +379,17 @@ Step 6 done: `tests/ha/test_weather.py`, 19 tests (Tw grid 189 points vs Python 
 and Stull ≤ 0.8 K, plate table, 22 evidence rows incl. boundaries, closed-roof rule, melt-out,
 logger, unavailable inputs); 26 mutations, all caught but one that cannot change the outcome;
 full `ci-local.sh` green except the sandbox-only mosquitto version test. No package bug found.
-OPEN (owner, D-S10): `sensor.pergola_lock` keeps `rain` when the originator drops to `unknown`
+Was open (owner, D-S10), settled below: `sensor.pergola_lock` keeps `rain` when the originator drops to `unknown`
 mid-lock (its `this.state` rule), so the plate stays `wet` and melt-out cannot fire under a held
 lock that began as a rain lock (the 11-27 case); the test pins the lock to `device` for it.
 Note for step 8: the tracker samples Tw only on its triggers (1-min tick etc.), so a dip shorter
 than a minute is not kept as lowest Tw (harmless at a ~3 min station cadence, unconfirmed).
-Next: owner decision on the open point; step 7 belongs to the master's implementation.
+Open point settled (owner 2026-12-21): `sensor.pergola_lock` keeps `rain` / `user` only through
+the countdown (timer ≤ 900); originators reset while a timer is held → `device` (unnamed lock,
+SBP-1/2). Every known lock course unchanged (existing tests untouched); added lock-course cases
+in `test_pergola.py`; the 11-27 weather test now uses the real lock sensor (no pin). Mutation
+(drop the held check) fails both. Design PG-2.4 updated.
+Next: step 7 belongs to the master's implementation; then Phase 3.
 
 ## Knowledge homes touched
 New `packages/weather.yaml` + `doc/weather/notes.md` + rule symlink, `tests/ha/`,

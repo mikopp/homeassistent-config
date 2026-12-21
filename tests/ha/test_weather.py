@@ -7,11 +7,8 @@ How the tests drive the package (everything through real triggers):
   RH 100 % the wet bulb equals the air temperature exactly, so the classification tables set
   Tw by setting T (the wet-bulb test proves Tw = T at RH 100 first).
 - The plate is read from the REAL `sensor.pergola_lock` (packages/pergola.yaml), driven through
-  its seeded Somfy inputs (the two lock originators and timers), as production does. The one
-  exception is the 11-27 case (a held lock that turns from `rain` into `device`): the real lock
-  sensor keeps `rain` while a timer runs after the originator drops to `unknown`, and the live
-  originators know no other value, so that test pins `sensor.pergola_lock` to `device` (its
-  inputs hold that state: no originator named, a timer running).
+  its seeded Somfy inputs (the two lock originators and timers), as production does, the 11-27
+  case included (a held rain lock whose originator drops to `unknown` turns `device`).
 - Every automation is off (the pergola state machine waits on delays that never come due on the
   frozen clock); the logger test turns the weather reset automation back on.
 - The thresholds are the shared baseline's recommended values (D-S8): snow ≤ 0.5 °C, rain ≥
@@ -644,18 +641,17 @@ async def test_melt_out_after_a_rain_lock_turns_device(wx: _Wx) -> None:
     """The 11-27 case: a held rain lock turns into a held device lock; the not-wet time starts
     at that change (not before, not cleared by it), and a tip 31 min later is melt-out.
 
-    The real lock sensor keeps `rain` when the originator drops to `unknown` while a timer
-    runs (checked first); `device` is then pinned (see the module docstring)."""
+    The real lock sensor turns `device` when the originator drops to `unknown` while the timer
+    is still held (> 900)."""
     await wx.air(3.0)
     await wx.lock("rain", 7680)
     failures: list[str] = []
     if wx.attr("tracker", "not_wet_since") is not None:
         failures.append(_miss("wet", "not_wet_since", wx.attr("tracker", "not_wet_since"), None))
     await wx.lock("unknown", 7680)
-    if wx.state("lock") != "rain":
-        failures.append(_miss("originator unknown", "lock", wx.state("lock"), "rain"))
-    await seed(wx.hass, {wx.ids["lock"]: "device"})
     switched = dt_util.utcnow()
+    if wx.state("lock") != "device":
+        failures.append(_miss("originator unknown, timer held", "lock", wx.state("lock"), "device"))
     since = wx.attr("tracker", "not_wet_since")
     if wx.state("plate") != "ambiguous" or since is None or dt_util.parse_datetime(since) != switched:
         failures.append(_miss("device", "plate/not_wet_since", (wx.state("plate"), since),

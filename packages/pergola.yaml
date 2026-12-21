@@ -468,8 +468,10 @@ template:
       # originator names a source (the original rule) OR either timer > 0 (adds the
       # unnamed frost lock: originator `unknown`, timer 7680). The originators say why; a
       # lock with no rain / user source is `device`, and a lock keeps its rain / user
-      # source until it lifts. The state manager and the card read only
-      # this. → doc/pergola/design.md#PG-2.4, (device SBP-1)
+      # source through its countdown (timer ≤ 900) until it lifts. A held timer (> 900)
+      # with no named source is `device` even after rain / user: the drive holds an
+      # unnamed lock (frost). The state manager and the card read only
+      # this. → doc/pergola/design.md#PG-2.4, (device SBP-1, SBP-13)
       - name: "Pergola Lock"
         unique_id: pergola_lock
         default_entity_id: sensor.pergola_lock
@@ -486,19 +488,21 @@ template:
           {% set origins = [states('sensor.dach_links_priority_lock_originator'),
                             states('sensor.dach_rechts_priority_lock_originator')] %}
           {% set named = origins | reject('in', ['unknown', 'none']) | list | count > 0 %}
-          {% set locked = named
-                          or timers | reject('eq', 'unknown') | map('int') | select('gt', 0)
-                             | list | count > 0 %}
+          {% set secs = timers | reject('eq', 'unknown') | map('int') | list %}
+          {% set locked = named or secs | select('gt', 0) | list | count > 0 %}
+          {# held = a timer above the 900 s countdown (SBP-13): the cause still lasts #}
+          {% set held = secs | select('gt', 900) | list | count > 0 %}
           {# user before rain: the state manager's rain rule yields to a user lock (PG-2.2) #}
-          {# both originators reset while a timer still runs: the report's two state changes
-             arrive one by one, so keep the lock's source until it lifts (no false device) #}
+          {# both originators reset while the timer counts down: the report's two state changes
+             arrive one by one, so keep the lock's source until it lifts (no false device);
+             reset while a timer is held: an unnamed lock took over → device #}
           {% if not locked %}
             none
           {% elif 'user' in origins %}
             user
           {% elif 'rain' in origins %}
             rain
-          {% elif not named and this.state in ['rain', 'user'] %}
+          {% elif not named and not held and this.state in ['rain', 'user'] %}
             {{ this.state }}
           {% else %}
             device

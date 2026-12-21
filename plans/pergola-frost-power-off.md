@@ -100,6 +100,9 @@ relies on is checked at that tag in step 3.
   `rain`), the derived precipitation-type sensor read `snow` or `mixed` (D10, owner: build a
   proper snow sensor). Built in the sub-plan `plans/pergola-frost-power-off-snow-sensor.md`
   (rain plate + rain gauge + wet-bulb temperature).
+  - Since 2026-12-21 (owner) a rain lock whose originators reset while a timer is still held
+    reads `device`, not `rain` (PG-2.4); snow in such a lock comes through
+    `binary_sensor.weather_snow_after_lock` and melt-out (D-S10, D-S9), not this path.
 - **Only lasting snow holds (owner, 2026-12-21, D17).** A short fall before the roof can move
   again slides off when it moves (after unlock and power-on), so it must not hold. The hold
   counts **snow minutes since the last verified move**, across events:
