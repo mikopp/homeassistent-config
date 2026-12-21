@@ -100,15 +100,30 @@ relies on is checked at that tag in step 3.
   `rain`), the derived precipitation-type sensor read `snow` or `mixed` (D10, owner: build a
   proper snow sensor). Built in the sub-plan `plans/pergola-frost-power-off-snow-sensor.md`
   (rain plate + rain gauge + wet-bulb temperature).
-- Latch: new `input_boolean.pergola_snow_suspected`, set by an automation (lock = `rain` and
-  snow sensor `snow` / `mixed`, triggered on both + /5 tick). Cleared only by the owner-move
-  detection below (or the owner by hand on the card, D11). Persists over HA restarts.
+- **Only lasting snow holds (owner, 2026-12-21, D17).** A short fall before the roof can move
+  again slides off when it moves (after unlock and power-on), so it must not hold. The hold
+  counts **snow minutes since the last verified move**, across events:
+  - new internal `input_number.pergola_snow_minutes`; the snow-flag automation adds 5 on each /5
+    tick while the lock is `rain` with the plate wet and the snow sensor reads `snow` / `mixed`;
+  - after a lock without a rain source, `binary_sensor.weather_snow_after_lock` reports that
+    lock's minutes with Tw ≤ `rain_above` (sub-plan D-S10, attribute), added at the lock's end;
+  - reset to 0 by a verified move away from closed (park step 6 passes, snow-hold release, owner
+    clear on the card);
+  - `input_number.pergola_snow_hold_minutes` (owner-tunable, 30 min): reaching it sets the latch.
+    Several short falls with no move in between add up. ±5 min from the /5 tick and the late lock
+    report: fine for 30 min.
+- Latch: new `input_boolean.pergola_snow_suspected`, set when the snow minutes reach the hold
+  minutes. Cleared only by the owner-move detection below (or the owner by hand on the card,
+  D11; that also zeroes the minutes). Persists over HA restarts (both helpers).
+- Park step 3 with snow minutes below the hold: no `snow_hold`, the park moves as usual.
 - Also set on snow melt-out (`binary_sensor.weather_snow_melt_out`, gauge tips while the plate
   is not wet) while the slats are still closed from a lock (snow sub-plan D-S9, owner
-  2026-12-21): catches a snowfall the type missed or misjudged.
-- Also set when a lock turns out after the fact to have been the rain plate (roof closed at the
-  first post-lock report, HA had not closed it; owner: only the plate closes the roof) and Tw was
-  in the mixed / snow band during it (`binary_sensor.weather_snow_after_lock`, sub-plan D-S10).
+  2026-12-21): catches a snowfall the type missed or misjudged; regardless of the minutes
+  (D17b).
+- A lock that turns out after the fact to have been the rain plate (roof closed at the first
+  post-lock report, HA had not closed it; owner: only the plate closes the roof) adds its
+  minutes in the mixed / snow band (`binary_sensor.weather_snow_after_lock`, sub-plan D-S10) to
+  the snow minutes above; it holds only if the total reaches the hold minutes.
 - Only matters while the roof is powered: once parked and unpowered, the rain sensor cannot close
   the slats.
 
@@ -211,6 +226,10 @@ relies on is checked at that tag in step 3.
     wait for unlock and re-park (or snow hold). D15 allowed + card warning. D16 notify + card
     hint after 15 min.
   - Helper name `input_boolean.pergola_power_switch_decoupled` (owner).
+  - D17 (2026-12-21): only lasting snow holds: snow minutes since the last verified move,
+    across events, hold at 30 min (`input_number.pergola_snow_hold_minutes`). Frost unchanged.
+  - D17b (2026-12-21): melt-out (D-S9) sets the latch regardless of the minutes (water melting
+    out of the funnel means snow lay long enough to collect).
 - Open: none.
 
 ## Sub-plans
@@ -245,6 +264,7 @@ relies on is checked at that tag in step 3.
 
 ### Phase 2: implement (after the open decisions and Phase 1)
 4. [TODO] Helpers: `input_select.pergola_frost_power_phase`, `input_boolean.pergola_snow_suspected`,
+   `input_number.pergola_snow_minutes` (internal), `input_number.pergola_snow_hold_minutes` (30, card),
    threshold / hysteresis helpers (D2), margin helper (D3),
    `input_boolean.pergola_power_switch_decoupled` (D14; + dashboard); group + card
    (note invariant); frost rules switched to the helpers.
@@ -257,7 +277,9 @@ relies on is checked at that tag in step 3.
    harness):
    - no cover command of any kind while the switch is `off` / `unavailable` (all paths);
    - frost entry unlocked → park → power off; entry during a rain lock waits, then parks;
-   - rain lock with snow sensor `snow` / `mixed` → `snow_hold`, no move; owner move with stale
+   - snow 25 min then unlock → park moves (no hold); two 20-min falls with no move between →
+     hold; after-lock minutes added at the lock's end; a verified move resets; melt-out (D17b);
+   - rain lock with snow sensor `snow` / `mixed` ≥ 30 min → `snow_hold`, no move; owner move with stale
      report → no release; owner move after unlock + forced report ≥ threshold → release → park;
    - position off-target → notify once, retry every 10 min, no power-off; master switch off →
      no park, stays powered; master on later in frost → park starts;
@@ -292,7 +314,8 @@ owner-move release) and the power authority (only the Shelly switch; nothing sen
 D10: snow sensor sub-plan created (`plans/pergola-frost-power-off-snow-sensor.md`).
 2026-12-20: owner requested the decoupling switch; designed (decoupling section), D14-D16 open.
 2026-12-20: owner answered D1-D6, D9, D11-D16 (Owner decisions); design updated.
-All decisions settled. Waiting for: approval of Phase 1 (steps 2 / 2a need the owner on
+2026-12-21: owner D17: only lasting snow holds (30 min, counted across events until a verified
+move); frost unchanged. D-S9 / D-S10 feed the latch. D17b: melt-out holds regardless of the minutes. Waiting for: approval of Phase 1 (steps 2 / 2a need the owner on
 site). Each step needs explicit approval (root CLAUDE rules 2-5).
 
 ## Knowledge homes touched

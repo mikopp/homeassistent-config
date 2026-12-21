@@ -41,7 +41,41 @@ reach the ground at air +3–4 °C while Tw stays near 0 °C (physics; step 2).
 | gauge, last hour | `sensor.wheatherstation_hourly_rain` | mm, rolling 60 min | none; recorder history 14 days (HA history panel, not ha-mcp) |
 | sanity only | `sensor.wheatherstation_dewpoint` (station-computed) | °C | mean |
 
-- WH65 spec: step 2.
+
+### Live facts for Phase 2 (ha-mcp, 2026-12-21; the implementer has no ha-mcp)
+- Attributes as live (copy into test fixtures):
+  - `outdoor_temperature`: `°C`, `device_class: temperature`, `state_class: measurement`;
+  - `humidity`: `%`, `humidity`, `measurement`, integer;
+  - `absolute_pressure`: `hPa`, `pressure`, `measurement`;
+  - `rain_rate`: `mm/h`, `precipitation_intensity`, `measurement`, e.g. `0.0`;
+  - `event_rain`, `daily_rain`: `mm`, `precipitation`, `total_increasing`, e.g. `2.0`;
+  - `hourly_rain`: `mm`, `precipitation`, **no** `state_class`.
+- Pergola side (also in `packages/pergola.yaml` and `tests/ha/test_pergola.py`):
+  - `sensor.dach_{links,rechts}_priority_lock_timer`: `s`, no `state_class`, integer strings
+    (`0`, `7680`) or `unknown`;
+  - `_priority_lock_originator`: `unknown` / `rain` / `user`;
+  - `cover.dach_{links,rechts}`: `device_class: awning`, `current_tilt_position`,
+    `closed_tilt_positions: [0]`;
+  - `input_number.pergola_last_set_slat_angle`: 0–150°, step 0.5. The cover reports its own
+    corrected tilt (last set 15° read tilt 17), so test the "tilt ≤ 5" rule on
+    `current_tilt_position`, not on a converted angle.
+- **Tips:**
+  - `event_rain` did not reset over 23 h dry (12-20 19:00 1.8 mm → 12-21 18:40 2.0 mm);
+  - it had reset between 12-17 (0.3 mm) and 12-20 (the console starts a new event after a dry
+    spell, about 24 h, HYPOTHESIS);
+  - `daily_rain` resets at local midnight;
+  - so a tip = a numeric rise from a numeric old state. A fall is a reset. `unavailable` →
+    value is no tip (the 11-min timeout above).
+  - One tip shows as `rain_rate` 1.2 for about 10 min.
+- Entity ids are free: the only live ids containing `weather` are `weather.home`,
+  `weather.forecast_home` and `sensor.weatherstation_outdoor_temperature_48h_forecast_mean`
+  (another package). Nothing named `weather_*` in `sensor`, `binary_sensor` or `input_*`.
+- Live check of the design, 12-21 evening (fits): rain lock (originator `rain`) 18:10, the first
+  tip 18:40 (as on 12-20: plate first, gauge 30 min later), lock `none` 19:17. T 3.8–4.1 °C, RH 97 %,
+  p 972 hPa → Tw ≈ 3.7 → `rain`.
+- Not ha-mcp (the implementer does these with `gh api` at tag 2026.12.2): `auto_off` restart,
+  template re-render on attribute changes. After deploy, look up the new entity ids live
+  (`.claude/rules/ha-yaml.md`); the owner or a session with ha-mcp does that.
 
 ## Design approach
 ### What the inputs can tell apart (D-S6 proposal; answers "snow, rain or sleet?")
@@ -84,7 +118,8 @@ rain and snow together) = `mixed`; ice pellets fall in the same Tw band and land
   the lock ended.
 - `binary_sensor.weather_snow_after_lock` (D-S10): on when a lock turns out to have been the
   plate (closed-roof rule) and Tw was ≤ `rain_above` during it; attributes: lowest Tw, lock
-  start / end, originators seen.
+  start / end, originators seen, `snow_minutes` (held-lock minutes with Tw ≤ `rain_above`, for
+  the master's snow-minutes count, master D17).
 - `sensor.weather_precipitation_code` and `sensor.weather_observed_precipitation_code`
   (`state_class: measurement`, D-S7 settled): one scale, 0 nothing, 1 drizzle (owner only),
   2 rain, 3 mixed / sleet, 4 snow; the observed one is `unknown` while nothing is logged. The enum
@@ -236,8 +271,7 @@ Hourly statistics only; the plate side (lock values, traces) is not readable any
 ### Phase 1: facts
 1. [DONE] Live lookup (ha-mcp, read-only): entities, units, resolution, cadence, model, the
    Ecowitt availability timeout (source). Result: "Station facts".
-2. [DONE] Research (2026-12-21, report in the session scratchpad; copy the source list to
-   `doc/sources/weather/` at Phase 3). Results, graded:
+2. [DONE] Research (2026-12-21; the report stays out of the repo, owner). Results, graded:
    - WMO-No. 8 Annex 4.B (official, read): Assmann γ = 6.53e-4·(1 + 0.000944·Tw) K⁻¹; 6.62e-4
      is inside the quoted 6.50–6.78e-4 (≤ 0.01 K of Tw): keep. WMO Magnus over water, error
      −0.29…+0.37 % in −20…+20 °C (< 0.02 K). Over water is right (station RH is defined over
@@ -282,7 +316,7 @@ Hourly statistics only; the plate side (lock values, traces) is not readable any
        `weather_rain_plate_code` (D-S11).
    - Look up each new entity's ID live after deploy (`.claude/rules/ha-yaml.md`); `ha-templates`
      skill for re-render on the pergola timers and for `auto_off`.
-   Dep: D-S6, step 2.
+   Inputs, fixtures, tip semantics: "Live facts for Phase 2". Dep: D-S6, step 2.
 5. [TODO] Pergola card: the observation `input_select`, the type sensor (with `wet_bulb`) and the
    melt-out sensor in `dashboards/Pergola-management.yaml` (D-S4). Dep: step 4.
 6. [TODO] Tests `tests/ha/test_weather.py` (`ha-test-harness` skill first; check whether
@@ -324,6 +358,7 @@ official: 24 cm) would have been `snow`, melt-out on 11-27 found; December event
 against official observations (one non-accumulating mix at Tw ≈ 2 classed `rain`). Activity log
 for November not readable (no logbook tool, recorder 14 days). Nothing implemented.
 D-S6, D-S8 settled; open decisions: none.
+Live facts for Phase 2 collected (attributes, tip semantics, free ids, 12-21 rain lock).
 Next: approval for Phase 2 step 4. Each step needs explicit approval
 (root CLAUDE rules 2-5).
 
