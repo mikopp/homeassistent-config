@@ -24,7 +24,7 @@ views:
           attribute: current_tilt_position
       # ── Snow sensor ───────────────────────────────────────────────────────────────────
       # Weather-station snow decision plus the optional observation logger.
-      # The logger resets itself to "not logged" after 3 h → plans/pergola-frost-power-off-snow-sensor.md
+      # The logger resets itself to "not logged" after 3 h → doc/weather/notes.md
       - type: entities
         title: Snow sensor
         show_header_toggle: false

@@ -342,7 +342,7 @@ Hourly statistics only; the plate side (lock values, traces) is not readable any
    here for order.
 
 ### Phase 3: knowledge
-8. [TODO] Note `doc/weather/notes.md` (entity map, plate semantics, melt-out, the `e` trap if
+8. [DONE 2026-12-21] Note `doc/weather/notes.md` (entity map, plate semantics, melt-out, the `e` trap if
    confirmed by then, thresholds as owner-tunable); `doc/weather/design.md` only if K-4.1 asks;
    weather-station device facts per `device-knowledge`; confirmed thresholds only via
    `record-learning` after field events agree with the owner's log or account.
@@ -389,7 +389,17 @@ the countdown (timer ≤ 900); originators reset while a timer is held → `devi
 SBP-1/2). Every known lock course unchanged (existing tests untouched); added lock-course cases
 in `test_pergola.py`; the 11-27 weather test now uses the real lock sensor (no pin). Mutation
 (drop the held check) fails both. Design PG-2.4 updated.
-Next: step 7 belongs to the master's implementation; then Phase 3.
+Step 8 done (owner approved Phase 3): `doc/weather/notes.md` (entity map, invariants, quirks,
+owner values UNPROVEN), `doc/weather/design.md` (WX-1…WX-11, K-4 asks: decision table, tracker
+state machine, bisection), device doc `doc/devices/ecowitt-ws2900/` (EWS; maker manual settles
+the event-counter reset: < 1 mm in 24 h and no rain in the last hour; rain rate = last 10 min × 6).
+YAML, dashboard and test comments repointed from this plan to the note / design. `ha-templates`
+skill: `this.attributes` read-back, `auto_off` restart, attribute-only re-render, the `e` trap,
+all CONFIRMED (source 2026.12.2 + tests / repro). Thresholds, melt-out, plate on dry snow stay
+hypotheses (WX-10).
+Step 9 held: master step 7 (snow-flag wiring) is not implemented yet. Before deleting this plan,
+WX-10's known gaps and the gauge-catch question in the device doc need a home (issue or
+follow-up plan).
 
 ## Knowledge homes touched
 New `packages/weather.yaml` + `doc/weather/notes.md` + rule symlink, `tests/ha/`,

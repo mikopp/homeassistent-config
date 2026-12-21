@@ -11,10 +11,10 @@ How the tests drive the package (everything through real triggers):
   case included (a held rain lock whose originator drops to `unknown` turns `device`).
 - Every automation is off (the pergola state machine waits on delays that never come due on the
   frozen clock); the logger test turns the weather reset automation back on.
-- The thresholds are the shared baseline's recommended values (D-S8): snow ≤ 0.5 °C, rain ≥
+- The thresholds are the shared baseline's recommended values (note "Owner values"): snow ≤ 0.5 °C, rain ≥
   1.4 °C, grace 30 min, hold 2 h.
 - Expected wet-bulb values come from `_tw_ref`, an independent Python port of the psychrometric
-  equation (plan "Wet bulb"; solved to 1e-12 K, not the template's 25 steps), literal anchors,
+  equation (doc/weather/design.md#WX-6; solved to 1e-12 K, not the template's 25 steps), literal anchors,
   and Stull (2011) as a coarse oracle.
 - The trigger-based binary sensors read `unknown` until their first trigger; "not on" is asserted
   as `!= "on"`.
@@ -48,7 +48,7 @@ _COVERS = ("cover.dach_links", "cover.dach_rechts")
 _LAST_SET = "input_number.pergola_last_set_slat_angle"
 _OBSERVED = "input_select.weather_observed_precipitation"
 
-# Attributes as the live station sensors carry them (plan "Live facts for Phase 2").
+# Attributes as the live station sensors carry them (device doc/devices/ecowitt-ws2900/, EWS-9 … EWS-14).
 _A_T = {"unit_of_measurement": "°C", "device_class": "temperature", "state_class": "measurement"}
 _A_RH = {"unit_of_measurement": "%", "device_class": "humidity", "state_class": "measurement"}
 _A_P = {"unit_of_measurement": "hPa", "device_class": "pressure", "state_class": "measurement"}
@@ -74,13 +74,13 @@ _UIDS = {
 
 # A tip shows as rain_rate 1.2 for about 10 min (live facts).
 _TIP_RATE = 1.2
-# Code scale of sensor.weather_precipitation_code (D-S7).
+# Code scale of sensor.weather_precipitation_code (doc/weather/design.md#WX-8).
 _CODE = {"none": "0", "rain": "2", "mixed": "3", "snow": "4"}
 
 
 # ── Independent references ─────────────────────────────────────────────────────
 def _es(t: float) -> float:
-    """Magnus saturation vapour pressure over water (hPa), plan "Wet bulb"."""
+    """Magnus saturation vapour pressure over water (hPa), doc/weather/design.md#WX-6."""
     return 6.112 * math.exp(17.62 * t / (243.12 + t))
 
 
@@ -97,14 +97,14 @@ def _tw_ref(t: float, rh: float, p: float) -> float:
 
 
 def _stull(t: float, rh: float) -> float:
-    """Stull (2011) empirical wet bulb at sea-level pressure (coarse oracle, D-S3)."""
+    """Stull (2011) empirical wet bulb at sea-level pressure (coarse oracle, doc/weather/design.md#WX-6)."""
     return (t * math.atan(0.151977 * math.sqrt(rh + 8.313659)) + math.atan(t + rh)
             - math.atan(rh - 1.676331) + 0.00391838 * rh ** 1.5 * math.atan(0.023101 * rh)
             - 4.686035)
 
 
 def test_wet_bulb_reference_anchors() -> None:
-    """The Python port reproduces the independent anchors (another port, plan step 4)."""
+    """The Python port reproduces the independent anchors (another port of the same equation)."""
     anchors = [((4.0, 97, 972), 3.80), ((4.0, 100, 972), 4.0), ((0.5, 95, 975), 0.21),
                ((-5.0, 60, 960), -6.80), ((10.0, 50, 1000), 5.56)]
     misses = [f"{args}: {_tw_ref(*args):.3f}, want {want}" for args, want in anchors
@@ -394,8 +394,8 @@ async def _set_plate(wx: _Wx, plate: str, grace: bool) -> None:
 
 
 async def test_evidence_table(wx: _Wx) -> None:
-    """Every row of the evidence table (D-S6) and the class boundaries: type, code mirror,
-    phase, plate, degraded and reason attributes."""
+    """Every row of the evidence table (doc/weather/design.md#WX-3) and the class boundaries:
+    type, code mirror, phase, plate, degraded and reason attributes."""
     failures: list[str] = []
     for row in ROWS:
         await _set_plate(wx, row.plate, row.grace)

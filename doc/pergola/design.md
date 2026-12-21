@@ -116,8 +116,8 @@ Rests on: (device SBP-24), (device SBP-25), (device SBP-26).
   - Originator and timer arrive as separate state changes, so a lock keeps its `rain` / `user`
     source through its countdown (timer ≤ 900) until it lifts (no false `device` at the end of a
     rain / user lock). Originators reset while a timer is still held (> 900) = an unnamed lock
-    took over → `device` (owner 2026-12-21; never seen live, the snow-sensor sub-plan's 11-27
-    case).
+    took over → `device` (owner decision; never seen live; the weather package's plate states
+    rely on it, doc/weather/design.md#WX-4).
   - Any of the four inputs `unavailable` (gateway dropout) → the sensor is `unavailable`, never
     "unlocked".
   - `rain` comes from the drives' own rain sensor.

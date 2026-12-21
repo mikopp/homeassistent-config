@@ -56,7 +56,7 @@ BASELINE_NUMBERS: dict[str, float] = {
     "input_number.heating_indicator_heating_below": 12,
     "input_number.heating_indicator_passive_cooling_above": 16,
     "input_number.heating_indicator_active_cooling_above": 20,
-    # Recommended snow-sensor thresholds (D-S8): wet bulb °C, grace min, hold h.
+    # Recommended snow-sensor thresholds (doc/weather/notes.md "Owner values"): wet bulb °C, grace min, hold h.
     "input_number.weather_snow_below_wet_bulb": 0.5,
     "input_number.weather_rain_above_wet_bulb": 1.4,
     "input_number.weather_melt_out_grace": 30,
