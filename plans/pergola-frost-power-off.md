@@ -103,6 +103,12 @@ relies on is checked at that tag in step 3.
 - Latch: new `input_boolean.pergola_snow_suspected`, set by an automation (lock = `rain` and
   snow sensor `snow` / `mixed`, triggered on both + /5 tick). Cleared only by the owner-move
   detection below (or the owner by hand on the card, D11). Persists over HA restarts.
+- Also set on snow melt-out (`binary_sensor.weather_snow_melt_out`, gauge tips while the plate
+  is not wet) while the slats are still closed from a lock (snow sub-plan D-S9, owner
+  2026-12-21): catches a snowfall the type missed or misjudged.
+- Also set when a lock turns out after the fact to have been the rain plate (roof closed at the
+  first post-lock report, HA had not closed it; owner: only the plate closes the roof) and Tw was
+  in the mixed / snow band during it (`binary_sensor.weather_snow_after_lock`, sub-plan D-S10).
 - Only matters while the roof is powered: once parked and unpowered, the rain sensor cannot close
   the slats.
 
