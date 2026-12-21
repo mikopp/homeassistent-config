@@ -296,8 +296,8 @@ def geometry():
     b += text(wx + 6, Y2(-0.4), "left slat: gutter end", 11, "start", INK2)
     b += text(wx + ww - 6, Y2(-0.4), "right slat: hook end", 11, "end", INK2)
     for i, s_ in enumerate(["open drain channel: stays uncovered, rain runs along the slat",
-                            f"hook leg (east end of the right slat, {HOOK_LEG:.2f} cm) rests on the gutter floor (rubber seal)",
-                            f"gutter leg (west end of the left slat, {U_LEG:.2f} cm) stands inside the hook",
+                            f"hook leg (east end of the right slat, {HOOK_LEG:.2f} cm) rests on the gutter floor",
+                            f"gutter leg (west end of left slat, {U_LEG:.2f} cm) stands in the hook; seal pointing up",
                             "hook flange covers the rest of the gutter: legs overlap, no light path"]):
         yy = wy0 + wh + 24 + i * 20
         b += num(wx + 8, yy - 4, i + 1) + text(wx + 24, yy, s_, 12)

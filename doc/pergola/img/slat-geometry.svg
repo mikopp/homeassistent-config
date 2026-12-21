@@ -184,10 +184,10 @@
 <text x="724" y="766" font-size="12" text-anchor="start" fill="#191919" font-weight="normal">open drain channel: stays uncovered, rain runs along the slat</text>
 <circle cx="708" cy="782" r="8" fill="#ffffff" stroke="#191919" stroke-width="1"/>
 <text x="708" y="786" font-size="11" text-anchor="middle" fill="#191919" font-weight="bold">2</text>
-<text x="724" y="786" font-size="12" text-anchor="start" fill="#191919" font-weight="normal">hook leg (east end of the right slat, 2.75 cm) rests on the gutter floor (rubber seal)</text>
+<text x="724" y="786" font-size="12" text-anchor="start" fill="#191919" font-weight="normal">hook leg (east end of the right slat, 2.75 cm) rests on the gutter floor</text>
 <circle cx="708" cy="802" r="8" fill="#ffffff" stroke="#191919" stroke-width="1"/>
 <text x="708" y="806" font-size="11" text-anchor="middle" fill="#191919" font-weight="bold">3</text>
-<text x="724" y="806" font-size="12" text-anchor="start" fill="#191919" font-weight="normal">gutter leg (west end of the left slat, 3.25 cm) stands inside the hook</text>
+<text x="724" y="806" font-size="12" text-anchor="start" fill="#191919" font-weight="normal">gutter leg (west end of left slat, 3.25 cm) stands in the hook; seal pointing up</text>
 <circle cx="708" cy="822" r="8" fill="#ffffff" stroke="#191919" stroke-width="1"/>
 <text x="708" y="826" font-size="11" text-anchor="middle" fill="#191919" font-weight="bold">4</text>
 <text x="724" y="826" font-size="12" text-anchor="start" fill="#191919" font-weight="normal">hook flange covers the rest of the gutter: legs overlap, no light path</text>
