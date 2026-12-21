@@ -21,8 +21,11 @@ Key facts:
   drive's stop, device SBP-10, SBP-27). Nothing above 100 is sent.
 - Conversion slat angle → tilt position (PG-4.6):
   `INT(slat / max_tilt × 100 + corr)`, `corr = 6` below 20°, `5.5` below 69°, else `0.5`.
-- The terrasse faces `input_number.pergola_wall_azimuth` (204°, SSW). Sun can reach it only while
-  `wall_azimuth − 90 ≤ azimuth ≤ wall_azimuth + 90` (114°–294°). Derived, never hardcoded.
+- The terrasse faces `input_number.pergola_wall_azimuth` (204°, SSW: the view out of the
+  window). The house wall runs perpendicular to it (114°–294°); the slat pivot axes run along
+  it, so the slats open toward east / west (diagram `img/effective-sun-angle.svg`). Sun can
+  reach the terrasse only while `wall_azimuth − 90 ≤ azimuth ≤ wall_azimuth + 90` (114°–294°).
+  Derived, never hardcoded.
 - Heating vs cooling season comes only from `input_boolean.pergola_heating`, which
   `automation.pergola_sync_heating_from_indicator` drives from `sensor.heating_cooling_indicator`.
   Room temperature is not used.

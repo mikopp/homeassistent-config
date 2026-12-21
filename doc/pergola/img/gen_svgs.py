@@ -340,26 +340,45 @@ def effective():
         b += line(*pt(bear, r - 6), *pt(bear, r), GRID, 1)
     # North reference ray: every bearing below is measured clockwise from it.
     b += line(cx, cy, *pt(0, r), GRID, 1, dash="3 3")
-    # Pivot axis along wall azimuth (drawn both ways: 204° and 24°).
-    b += line(*pt(WALL, r), *pt(WALL - 180, r), INK, 2.5)
-    xw, yw = pt(WALL, r - 6)
-    b += text(xw - 14, yw + 2, f"pivot axis, wall_azimuth {f(WALL)}°", 12, "end")
-    b += text(xw - 14, yw + 17, "(input_number.pergola_wall_azimuth)", 11, "end", INK2)
-    xn, yn = pt(WALL - 180, r + 14)
-    b += text(xn + 4, yn, f"{f(WALL - 180)}° (same axis)", 11, "start", INK2)
-    # Slat plane direction (perpendicular): 114 east side, 294 west side.
-    b += line(*pt(WALL - 90, r), *pt(WALL + 90, r), INK2, 1, dash="6 4")
+    def loc(u, v):
+        """Point u px out of the house (bearing WALL) and v px along the wall (toward WALL + 90)."""
+        (ux, uy), (vx, vy) = pt(WALL, 1), pt(WALL + 90, 1)
+        return cx + u * (ux - cx) + v * (vx - cx), cy + u * (uy - cy) + v * (vy - cy)
+
+    def quad(pts, fill, stroke="none"):
+        d = " ".join(f"{f(x)},{f(y)}" for x, y in pts)
+        return f'<polygon points="{d}" fill="{fill}" stroke="{stroke}" stroke-width="1"/>\n'
+    # House: hatched band behind the wall (toward WALL − 180).
+    hw = math.sqrt(r * r - 36 * 36)
+    b += quad([loc(0, -r), loc(0, r), loc(-36, hw), loc(-36, -hw)], "url(#hatch)")
+    xh, yh = loc(-22, 0)
+    b += text(xh + 20, yh + 4, "house", 11, "start", INK2, "bold")
+    # Pergola roof on the terrasse in front of the wall; slats are long along WALL.
+    L, S = 125, 70
+    b += quad([loc(0, -S), loc(0, S), loc(L, S), loc(L, -S)], "#eef3fa", BLUE)
+    for v in range(-S + 14, S, 14):
+        b += line(*loc(0, v), *loc(L, v), BLUE, 0.8)
+    # House wall along WALL ± 90: east end 114° (A_eff 0°), west end 294° (A_eff 180°).
+    b += line(*pt(WALL - 90, r), *pt(WALL + 90, r), INK, 3)
     xe, ye = pt(WALL - 90, r + 4)
-    b += text(xe + 6, ye + 16, f"east side {f(WALL - 90)}°", 11, "start", INK2)
+    b += text(xe + 6, ye + 16, f"wall, east end {f(WALL - 90)}°", 11, "start", INK)
     b += text(xe + 6, ye + 30, "(A_eff 0°)", 11, "start", INK2)
     xo, yo = pt(WALL + 90, r + 4)
-    b += text(xo - 4, yo - 10, f"west side {f(WALL + 90)}° (A_eff 180°)", 11, "end", INK2)
-    # Right-angle mark between the pivot axis and the slat-plane line.
+    b += text(xo - 4, yo - 24, f"wall, west end {f(WALL + 90)}°", 11, "end", INK)
+    b += text(xo - 4, yo - 10, "(A_eff 180°)", 11, "end", INK2)
+    # Slat pivot axis: perpendicular to the wall, out of the window along WALL.
+    b += line(cx, cy, *pt(WALL, r), INK, 2.5, dash="10 4")
+    # Legend under the compass (the axis end is too close to the left edge for a label).
+    b += text(24, cy + r + 34, f"dashed: view out of the window = wall_azimuth {f(WALL)}° "
+              "(input_number.pergola_wall_azimuth)", 12)
+    b += text(24, cy + r + 52, "blue: pergola roof; the slats and their pivot axes run along it, "
+              "perpendicular to the wall", 11, color=BLUE)
+    # Right-angle mark between the wall and the pivot axis.
     q = 12
-    p1, p3 = pt(WALL - 180, q), pt(WALL + 90, q)
+    p1, p3 = pt(WALL, q), pt(WALL + 90, q)
     p2 = (p1[0] + p3[0] - cx, p1[1] + p3[1] - cy)
     b += (f'<path d="M{f(p1[0])},{f(p1[1])} L{f(p2[0])},{f(p2[1])} L{f(p3[0])},{f(p3[1])}" '
-          f'fill="none" stroke="{INK2}" stroke-width="1"/>\n')
+          f'fill="none" stroke="{INK}" stroke-width="1"/>\n')
     # Bearing arcs from north: wall azimuth (outer) and sun azimuth (inner).
     b += barc(0, WALL, 135, INK, 1.2, marker="arr")
     xa, ya = pt(WALL / 2 - 40, 135 + 12)
@@ -377,8 +396,8 @@ def effective():
     b += barc(az, WALL, rr, INK, 1.6)
     xm, ym = pt((az + WALL) / 2, rr + 16)
     b += text(xm, ym + 4, f"|Δφ| = {f(abs(dphi))}°", 12, "middle", weight="bold")
-    b += text(24, 545, "Δφ = azimuth − wall_azimuth; the sun is on the east side while azimuth &lt; wall_azimuth.", 12)
-    b += text(24, 565, "The sun window is wall_azimuth ± 90° (114° east side – 294° west side); at Δφ = 0 the sun is along the axis and A_eff = 90°.", 12, color=INK2)
+    b += text(24, 565, "Δφ = azimuth − wall_azimuth; the sun is on the east side while azimuth &lt; wall_azimuth.", 12)
+    b += text(24, 585, "The sun window is wall_azimuth ± 90° (114° east side – 294° west side); at Δφ = 0 the sun is straight out of the window, along the pivot axes, and A_eff = 90°.", 12, color=INK2)
     # Panel B: side view in the slat plane.
     ox, oy, R = 860, 470, 200
     b += text(600, 92, "B · Side view along the pivot axis (the slat plane)", 14, weight="bold")
@@ -407,8 +426,9 @@ def effective():
     b += text(600, fy + 70, f"Example: atan(tan 40° / |sin(150° − 204°)|) = {A:.1f}° (morning).", 12, color=INK2)
     b += text(600, fy + 88, "The elevation grows when projected: the slats only see the sun's angle in their plane.", 12, color=INK2)
     b += text(600, fy + 106, "Inputs: sun.sun attributes azimuth and elevation; available only while elevation &gt; 0.", 12, color=INK2)
-    return svg(1140, 590, "Effective sun angle A_eff",
-               "Top view of the pivot axis along the wall azimuth and the sun azimuth, and side view in the slat "
+    return svg(1140, 610, "Effective sun angle A_eff",
+               "Top view of the house wall, the terrasse facing wall_azimuth with the slat pivot axes along it, "
+               "and the sun azimuth; side view in the slat "
                "plane where the sun's projected angle A_eff is measured from the east horizon.", b)
 
 

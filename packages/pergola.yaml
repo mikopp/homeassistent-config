@@ -179,9 +179,10 @@ input_number:
 
   pergola_wall_azimuth:
     name: Pergola Wall Azimuth
-    # Compass bearing the terrasse faces; 204° (SSW, measured on site).
+    # Compass bearing the terrasse faces (view out of the window); 204° (SSW, measured on site).
+    # The wall runs perpendicular to it, the slat pivot axes along it (A_eff reference).
     # Sun window wall_azimuth ± 90 (114°–294°): outside it the sun cannot reach the
-    # terrasse. Also the reference direction of A_eff. Formulas derive from it, never hardcode.
+    # terrasse. Formulas derive from it, never hardcode.
     # → doc/pergola/design.md#PG-1, #PG-4.1
     min: 0
     max: 359
