@@ -326,26 +326,55 @@ def effective():
 
     def pt(bear, rr):
         return cx + rr * math.sin(math.radians(bear)), cy - rr * math.cos(math.radians(bear))
-    # Pivot axis along wall azimuth.
+
+    def barc(b0, b1, rr, color, w=1.2, marker=None, dash=None):
+        """Compass arc clockwise from bearing b0 to b1 (b1 > b0) at radius rr."""
+        (x0, y0), (x1, y1) = pt(b0, rr), pt(b1, rr)
+        large = 1 if b1 - b0 > 180 else 0
+        me = f' marker-end="url(#{marker})"' if marker else ""
+        da = f' stroke-dasharray="{dash}"' if dash else ""
+        return (f'<path d="M{f(x0)},{f(y0)} A{rr},{rr} 0 {large} 1 {f(x1)},{f(y1)}" fill="none" '
+                f'stroke="{color}" stroke-width="{w}"{da}{me}/>\n')
+    # Bearing ticks every 30° so each bearing can be read off the ring.
+    for bear in range(0, 360, 30):
+        b += line(*pt(bear, r - 6), *pt(bear, r), GRID, 1)
+    # North reference ray: every bearing below is measured clockwise from it.
+    b += line(cx, cy, *pt(0, r), GRID, 1, dash="3 3")
+    # Pivot axis along wall azimuth (drawn both ways: 204° and 24°).
     b += line(*pt(WALL, r), *pt(WALL - 180, r), INK, 2.5)
     xw, yw = pt(WALL, r - 6)
-    b += text(xw - 14, yw + 2, f"pivot axis ∥ wall_azimuth {f(WALL)}°", 12, "end")
+    b += text(xw - 14, yw + 2, f"pivot axis, wall_azimuth {f(WALL)}°", 12, "end")
     b += text(xw - 14, yw + 17, "(input_number.pergola_wall_azimuth)", 11, "end", INK2)
+    xn, yn = pt(WALL - 180, r + 14)
+    b += text(xn + 4, yn, f"{f(WALL - 180)}° (same axis)", 11, "start", INK2)
     # Slat plane direction (perpendicular): 114 east side, 294 west side.
     b += line(*pt(WALL - 90, r), *pt(WALL + 90, r), INK2, 1, dash="6 4")
     xe, ye = pt(WALL - 90, r + 4)
-    b += text(xe + 6, ye - 8, f"east side {f(WALL - 90)}° (A_eff 0°)", 11, "start", INK2)
+    b += text(xe + 6, ye + 16, f"east side {f(WALL - 90)}°", 11, "start", INK2)
+    b += text(xe + 6, ye + 30, "(A_eff 0°)", 11, "start", INK2)
     xo, yo = pt(WALL + 90, r + 4)
-    b += text(xo + 10, yo - 10, f"west side {f(WALL + 90)}° (A_eff 180°)", 11, "start", INK2)
+    b += text(xo - 4, yo - 10, f"west side {f(WALL + 90)}° (A_eff 180°)", 11, "end", INK2)
+    # Right-angle mark between the pivot axis and the slat-plane line.
+    q = 12
+    p1, p3 = pt(WALL - 180, q), pt(WALL + 90, q)
+    p2 = (p1[0] + p3[0] - cx, p1[1] + p3[1] - cy)
+    b += (f'<path d="M{f(p1[0])},{f(p1[1])} L{f(p2[0])},{f(p2[1])} L{f(p3[0])},{f(p3[1])}" '
+          f'fill="none" stroke="{INK2}" stroke-width="1"/>\n')
+    # Bearing arcs from north: wall azimuth (outer) and sun azimuth (inner).
+    b += barc(0, WALL, 135, INK, 1.2, marker="arr")
+    xa, ya = pt(WALL / 2 - 40, 135 + 12)
+    b += text(xa + 4, ya, f"{f(WALL)}°", 12, "start", INK, "bold")
+    b += barc(0, az, 105, SUN, 1.4, marker="sunarr")
+    xb, yb = pt(az / 2 - 25, 105 - 16)
+    b += text(xb - 2, yb + 4, f"{f(az)}°", 12, "end", SUN, "bold")
     # Sun azimuth.
     b += line(cx, cy, *pt(az, r - 14), SUN, 2.5, marker="sunarr")
     xs, ys = pt(az, r - 4)
     b += f'<circle cx="{f(xs)}" cy="{f(ys)}" r="9" fill="{SUN}"/>\n'
     b += text(xs + 14, ys + 4, f"sun azimuth {f(az)}°", 12)
-    # delta phi arc between wall azimuth and sun azimuth (bearing arc, clockwise from az to WALL).
-    rr = 70
-    pa, pb = pt(az, rr), pt(WALL, rr)
-    b += f'<path d="M{f(pa[0])},{f(pa[1])} A{rr},{rr} 0 0 1 {f(pb[0])},{f(pb[1])}" fill="none" stroke="{INK}" stroke-width="1.2"/>\n'
+    # delta phi arc between sun azimuth and wall azimuth.
+    rr = 60
+    b += barc(az, WALL, rr, INK, 1.6)
     xm, ym = pt((az + WALL) / 2, rr + 16)
     b += text(xm, ym + 4, f"|Δφ| = {f(abs(dphi))}°", 12, "middle", weight="bold")
     b += text(24, 545, "Δφ = azimuth − wall_azimuth; the sun is on the east side while azimuth &lt; wall_azimuth.", 12)
