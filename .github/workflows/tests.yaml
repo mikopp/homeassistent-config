@@ -64,9 +64,14 @@ jobs:
           cache: pip
           cache-dependency-path: requirements_test.txt
 
+      # Second pass under the installed HA's package_constraints.txt: the versions HA ships with, so a
+      # new release of an unpinned transitive dependency (habluetooth 10) cannot break the fixtures.
       - name: Install test requirements
         if: steps.changes.outputs.run == 'true'
-        run: pip install -r requirements_test.txt
+        run: |
+          pip install -r requirements_test.txt
+          pip install -r requirements_test.txt \
+            -c "$(python .github/scripts/ha_integration_requirements.py --constraints-path)"
 
       # The integration requirements pytest-homeassistant does not install, at the pins of the
       # installed HA's own manifests (test_versions.py checks them).
@@ -74,7 +79,8 @@ jobs:
         if: steps.changes.outputs.run == 'true'
         run: |
           python .github/scripts/ha_integration_requirements.py > ha-integration-requirements.txt
-          pip install -r ha-integration-requirements.txt
+          pip install -r ha-integration-requirements.txt \
+            -c "$(python .github/scripts/ha_integration_requirements.py --constraints-path)"
 
       # The pinned broker. The script prints its version; test_versions.py fails the run if the
       # mosquitto on PATH is not the one the pin file maps to. GITHUB_PATH makes the wrapper the

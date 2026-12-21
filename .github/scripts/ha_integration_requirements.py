@@ -7,6 +7,10 @@ needs, so those pins are derived here instead of hand-kept in requirements_test.
 output after requirements_test.txt (tests.yaml, ci-local.sh). Stdlib only, run with the test
 venv's Python; the manifests are read as files, never imported.
 
+`--constraints-path` prints instead the path of the installed HA's package_constraints.txt: the
+versions HA ships with (habluetooth …). Both installs take it as `pip -c`, so a new release of an
+unpinned transitive dependency cannot reach the tests.
+
 Exit 1, naming the integration, when a manifest no longer pins its package exactly once.
 """
 
@@ -36,6 +40,14 @@ def components_dir() -> Path:
     return Path(next(iter(spec.submodule_search_locations))) / "components"
 
 
+def constraints_path() -> Path:
+    """Return the installed homeassistant's package_constraints.txt (exit when it is missing)."""
+    path = components_dir().parent / "package_constraints.txt"
+    if not path.is_file():
+        raise SystemExit(f"{path} not found: Home Assistant no longer ships its constraints there")
+    return path
+
+
 def manifest_pin(component: str, package: str, components: Path | None = None) -> str:
     """Return the `package==X` version that HA's manifest for `component` requires."""
     manifest = (components or components_dir()) / component / "manifest.json"
@@ -51,6 +63,9 @@ def manifest_pin(component: str, package: str, components: Path | None = None) -
 
 def main() -> int:
     """Print one pin per line; return 1 when a manifest no longer pins its package."""
+    if sys.argv[1:] == ["--constraints-path"]:
+        print(constraints_path())
+        return 0
     try:
         for component, package in INTEGRATION_REQUIREMENTS:
             print(f"{package}=={manifest_pin(component, package)}")
