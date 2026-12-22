@@ -34,8 +34,9 @@ Parts:
 ### Outdoor value and setpoint
 
 - **VWS-31** `Broadcast/Outsidetemp` carries the value of `ehp/OutsideTemp`, the unit's own
-  outdoor sensor [T14]. It reads colder than the house weatherstation: 0.65 K (one evening), ≈ 1 K
-  at night, ≈ 0.5 K in the morning [T14] [T35].
+  outdoor sensor [T14]. Against the house weatherstation it reads ≈ the same when overcast, up to
+  2.5 K colder on clear nights and up to 3.4 K warmer on bright days [T14] [T35] [T69]: the curve
+  runs higher on clear nights and lower on bright cold days (OBSERVED).
 - No damping of the outdoor value visible at 5 min resolution: setpoint jumps fall in the same
   5 min as the outdoor value crossing the curve's edge [T22]. The curve uses the live value, not
   the 24 h mean `Broadcast/Tot24h`: the edges followed the live value while the mean stayed

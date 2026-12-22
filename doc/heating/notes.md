@@ -23,6 +23,8 @@ Device: `doc/devices/vaillant-vws-83-2/` (geoTHERM exclusiv VWS 83/2, `VWS-*` ID
 poll, a write or a bridge line (catalog source, polling, wiring; register parts
 `registers-ehp.md`, `registers-mc-uih.md`); `heating-curve.md` before reasoning about the flow
 setpoint.
+Rooms: `doc/heating/rooms.md` — read before judging room temperatures or proposing a change of
+the curve, `TempDesired` or the outdoor offset (targets, sensors, house mean h).
 
 ## Invariants
 
@@ -100,8 +102,10 @@ setpoint.
 
 - Loxone does **not** write `mc/OperatingMode`; it publishes `loxone/heating/warm_enough`
   **retained**, on change and re-sent **every hour** (owner). Loxone does not control room valves.
-- **Loops: ground floor throttled a bit** from last year's balancing so the upper floor gets more
-  flow; no flow-meter readings available (owner, 2026-11-21).
+- **Loops: ground floor throttled** so the upper floor gets more flow: from last year's balancing,
+  plus every ground-floor loop closed another ½ turn on 2026-12-14 (manifold marks coarse, most
+  loops ≈ 0.5 L). Remaining living − bathroom spread ≈ 0.6–0.8 K accepted (owner, 2026-12-22); no
+  flow meters.
 - `mc/OperatingMode` = **`on`**, set by hand until the mode writer is armed; `mc/TempDesiredLow` 20 °C
   (frost floor, device VWS-6). Both read back 2026-12-03.
 - Frost delay: `uih/FrostOverRideTime` 3 h (set at the unit, read back 2026-11-23; HA does not
@@ -111,9 +115,9 @@ setpoint.
   step 18.
 - Outdoor calibration `ehp/OutsideTempOffset` 0 K (owner, 2026-11-21); `mc/OtShutdownLimit`
   15 °C at last read.
-- Heating curve **0.10**, `TempDesired` **23.0** since 2026-12-03 (owner, read back; 0.14 /
-  21.5–22.0 before, 0.15 and 0.13 in early November), read by `sensor.geotherm_heating_curve`; why
-  this pair: device VWS-30 (the setpoint steps). The mode writer is off (owner) and Loxone
+- Heating curve **0.11**, `TempDesired` **22.5** since 2026-12-08 (owner, read back, device T67),
+  read by `sensor.geotherm_heating_curve`; why this pair: device VWS-30 (the setpoint steps). Room
+  level right with it at outdoor −3…+4 °C (h −0.2…+0.1, OBSERVED 2026-12-09…21). The mode writer is off (owner) and Loxone
   `warm_enough` is ignored for now. Tuning: `plans/heating-curve-tuning.md`. `ehp/CompIntegral` −180 °min and `ehp/CompHysteresis` 7 K at last read:
   check `sensor.geotherm_heating_compressor_{start_integral,hysteresis}` before relying on them.
 
@@ -127,7 +131,7 @@ setpoint.
 | `sensor.geotherm_heating_flow_temp_vf2` | `ehp/FlowTemp`, VF2: the controller's flow input |
 | `sensor.geotherm_heating_circuit_return_temp` | `ehp/HcReturnTemp`, slab saturation signal |
 | `sensor.geotherm_heating_curve` | `mc/HeatingCurve` (slope) |
-| `sensor.geotherm_heating_outdoor_temp` | `Broadcast/Outsidetemp`, the geoTHERM's own outdoor sensor; reads colder than the weatherstation (device VWS-31) |
+| `sensor.geotherm_heating_outdoor_temp` | `Broadcast/Outsidetemp`, the geoTHERM's own outdoor sensor; differs from the weatherstation with sky and sun (device VWS-31) |
 | `sensor.geotherm_heating_rc_room_temp` | `mc/RcRoomTemp`, the VR 90's dining-room temperature (corrected value, passive: never polled) (device VWS-40) |
 | `sensor.geotherm_heating_circuit_flow_temp_desired_fine` | `mc/FlowTempDesired`, the curve output (0.5 K steps) |
 | `sensor.geotherm_heating_circuit_flow_temp_desired` | `uih/FlowTempDesired`, its whole-degree floor W, 0 in hot water: what the integral and `sensor.heating_compressor_stop_temp` use (device VWS-33) |
