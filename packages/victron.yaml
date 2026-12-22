@@ -6,6 +6,7 @@
 # close exactly. Grid always uses the signed L1+L2+L3 sum (Austrian billing sums the phases).
 # Sign table, formulas, identities: → doc/victron/design.md (VIC-1..VIC-13).
 # Hardware quirks, expire_after policy, entity map: → doc/victron/notes.md
+# Periodic full charge (helpers, scripts, automations at the end): → plans/victron-full-charge.md
 # ──────────────────────────────────────────────────────────────────────────────
 
 mqtt:
@@ -217,6 +218,34 @@ mqtt:
       icon: mdi:home-lightning-bolt
       device: *victron_device
       value_template: "{% if value_json is defined and value_json.value is not none %}{{ value_json.value | round(0) }}{% endif %}"
+
+    # ── ESS settings read-back (periodic full charge) ────────────────────────
+    # "+" instead of the portal id: one GX on the broker. force_update makes every answer move
+    # last_updated, which the confirmations compare. No value = unknown, never a confirmation.
+    - name: "Victron ESS State"
+      unique_id: "victron_ess_state"
+      default_entity_id: sensor.victron_ess_state
+      state_topic: "N/+/settings/0/Settings/CGwacs/BatteryLife/State"
+      state_class: measurement
+      # Published on change or on request only; expired = unknown, request again.
+      expire_after: 300
+      force_update: true
+      icon: mdi:state-machine
+      device: *victron_device
+      value_template: "{{ value_json.value if value_json is defined and value_json.value is not none else 'None' }}"
+
+    - name: "Victron Max Charge Power"
+      unique_id: "victron_max_charge_power"
+      default_entity_id: sensor.victron_max_charge_power
+      state_topic: "N/+/settings/0/Settings/CGwacs/MaxChargePower"
+      unit_of_measurement: "W"
+      device_class: power
+      state_class: measurement
+      expire_after: 300
+      force_update: true
+      icon: mdi:speedometer
+      device: *victron_device
+      value_template: "{{ value_json.value if value_json is defined and value_json.value is not none else 'None' }}"
 
 
 # ── Grid energy (Riemann-sum integral of grid power, not a fixed-clock sample) ──
@@ -459,6 +488,35 @@ template:
           {{ states('sensor.victron_multiplus_ac_net_power') not in ['unavailable', 'unknown']
           and states('sensor.victron_multiplus_dc_power') not in ['unavailable', 'unknown'] }}
 
+  # ── Battery full ──────────────────────────────────────────────────────────
+  # Full = voltage at or above the threshold for 30 min without a break, GX alive. The SoC is not
+  # used. Both numbers are unverified → plans/victron-full-charge.md step 1
+  - binary_sensor:
+      - name: "Victron Battery Full"
+        unique_id: victron_battery_full
+        default_entity_id: binary_sensor.victron_battery_full
+        icon: mdi:battery-check
+        delay_on:
+          minutes: 30
+        # No availability on purpose: while unavailable the running delay_on is not cancelled.
+        state: >
+          {{ has_value('sensor.victron_battery_voltage')
+             and has_value('sensor.victron_ac_load_total_power')
+             and has_value('sensor.victron_grid_total_power')
+             and states('sensor.victron_battery_voltage') | float >= 55.2 }}
+
+  # On for 5 min after HA start: the window of "Victron Full Charge Recover".
+  - trigger:
+      - platform: homeassistant
+        event: start
+    binary_sensor:
+      - name: "Victron HA Just Started"
+        unique_id: victron_ha_just_started
+        default_entity_id: binary_sensor.victron_ha_just_started
+        state: "{{ true }}"
+        auto_off:
+          minutes: 5
+
 
 # ── Energy accumulation (W → kWh, trigger-based) ──────────────────────────────
 # Fires every minute and adds power_W / 60000 kWh to the running total.
@@ -621,6 +679,197 @@ template:
         state: "{{ ((this.state | float(0)) + (states('sensor.victron_multiplus_conversion_loss_power') | float(0) / 60000)) | round(3) }}"
 
 
+# ── Periodic full charge: helpers ─────────────────────────────────────────────
+input_boolean:
+  # Owner's on/off switch.
+  victron_full_charge_enabled:
+    name: "Victron Full Charge Enabled"
+    icon: mdi:battery-charging-high
+  # A charge is running, set before the first write (internal).
+  victron_full_charge_active:
+    name: "Victron Full Charge Active"
+    icon: mdi:battery-clock
+
+input_number:
+  victron_full_charge_interval:
+    name: "Victron Full Charge Interval"
+    min: 7
+    max: 60
+    step: 1
+    unit_of_measurement: "d"
+    mode: box
+    icon: mdi:calendar-sync
+
+input_datetime:
+  victron_last_full_charge:
+    name: "Victron Last Full Charge"
+    has_date: true
+    has_time: true
+  victron_last_full_charge_attempt:
+    name: "Victron Last Full Charge Attempt"
+    has_date: true
+    has_time: true
+
+
+# ── Periodic full charge: GX access and release ───────────────────────────────
+script:
+
+  # One ESS setting: write it (if `target` is given), request it, wait for a fresh answer
+  # showing it; 3 tries. Returns {ok, value}. The portal id comes from this package's device.
+  victron_gx_setting:
+    alias: "Victron: read or write an ESS setting"
+    description: "Writes (optional) and reads back one CGwacs setting of the GX"
+    mode: parallel
+    fields:
+      setting:
+        description: "BatteryLife/State or MaxChargePower"
+      target:
+        description: "Value to write; leave out to only read"
+    sequence:
+      - variables:
+          entity: >
+            {{ 'sensor.victron_ess_state' if setting == 'BatteryLife/State'
+               else 'sensor.victron_max_charge_power' }}
+          topic: >-
+            {{ device_attr('sensor.victron_battery_voltage', 'identifiers')
+               | map('last') | select('match', 'victron_') | first | replace('victron_', '')
+            }}/settings/0/Settings/CGwacs/{{ setting }}
+          since: "{{ now().timestamp() }}"
+      - repeat:
+          sequence:
+            - if:
+                - condition: template
+                  value_template: "{{ target is defined }}"
+              then:
+                # Never retained: a retained write would be replayed to the GX.
+                - action: mqtt.publish
+                  continue_on_error: true
+                  data:
+                    topic: "W/{{ topic }}"
+                    payload: "{% if target is defined %}{{ {'value': target} | to_json }}{% endif %}"
+                    retain: false
+            - action: mqtt.publish
+              continue_on_error: true
+              data:
+                topic: "R/{{ topic }}"
+                payload: ""
+            - wait_template: >
+                {{ has_value(entity) and as_timestamp(states[entity].last_updated) > since
+                   and (target is not defined or states(entity) | float == target) }}
+              timeout:
+                seconds: 10
+          until:
+            - condition: template
+              value_template: "{{ wait.completed or repeat.index >= 3 }}"
+      - variables:
+          result:
+            ok: >
+              {{ has_value(entity) and as_timestamp(states[entity].last_updated) > since
+                 and (target is not defined or states(entity) | float == target) }}
+            value: "{{ states[entity].state | float(none) }}"
+      - stop: "done"
+        response_variable: result
+
+  # Ends a charge: state 10 first, then the limit -1, each only if it still reads our value.
+  # Repeats every 5 min until confirmed, notifies the failure once.
+  victron_full_charge_release:
+    alias: "Victron: end the full charge"
+    description: "Returns ESS to normal and confirms it by read-back"
+    mode: single
+    fields:
+      reason:
+        description: "Why the charge ends"
+    # The fixed values of the charge; 2300 W is unverified → plans/victron-full-charge.md step 4
+    variables: &victron_full_charge_values
+      limit_w: 2300
+      end_hour: 10
+      hold_minutes: 60
+      attempt_gap_days: 3
+    sequence:
+      - repeat:
+          while:
+            - condition: state
+              entity_id: input_boolean.victron_full_charge_active
+              state: "on"
+          sequence:
+            - action: script.victron_gx_setting
+              data:
+                setting: BatteryLife/State
+              response_variable: ess
+            - if:
+                - condition: template
+                  value_template: "{{ ess.ok and ess.value == 9 }}"
+              then:
+                - action: script.victron_gx_setting
+                  data:
+                    setting: BatteryLife/State
+                    target: 10
+                  response_variable: written
+                - action: script.victron_gx_setting
+                  data:
+                    setting: BatteryLife/State
+                  response_variable: ess
+            - variables:
+                released: false
+            # The limit is touched only once the state is confirmed not to be 9.
+            - if:
+                - condition: template
+                  value_template: "{{ ess.ok and ess.value != 9 }}"
+              then:
+                - action: script.victron_gx_setting
+                  data:
+                    setting: MaxChargePower
+                  response_variable: limit
+                - if:
+                    - condition: template
+                      value_template: "{{ limit.ok and limit.value == limit_w }}"
+                  then:
+                    - action: script.victron_gx_setting
+                      data:
+                        setting: MaxChargePower
+                        target: -1
+                      response_variable: limit
+                - variables:
+                    released: "{{ limit.ok and limit.value != limit_w }}"
+            - if:
+                - condition: template
+                  value_template: "{{ released }}"
+              then:
+                - action: input_boolean.turn_off
+                  target:
+                    entity_id: input_boolean.victron_full_charge_active
+                - variables:
+                    started: "{{ state_attr('input_datetime.victron_last_full_charge_attempt', 'timestamp') }}"
+                    full: "{{ state_attr('input_datetime.victron_last_full_charge', 'timestamp') >= started }}"
+                - action: notify.mobile_app_greywinds_iphone
+                  continue_on_error: true
+                  data:
+                    title: >-
+                      Victron: {{ 'full charge not started' if reason == 'start not confirmed'
+                      else 'battery not full in time' if reason == 'time limit' and not full
+                      else 'full charge ended' }}
+                    message: >
+                      Reason: {{ reason }}. Duration {{ ((now().timestamp() - started) / 3600) | round(1) }} h,
+                      full {{ 'reached' if full else 'not reached' }},
+                      {{ states('sensor.victron_battery_voltage') }} V,
+                      SoC {{ states('sensor.victron_battery_soc') }} %.
+                - stop: "released"
+              else:
+                - if:
+                    - condition: template
+                      value_template: "{{ repeat.index == 1 }}"
+                  then:
+                    - action: notify.mobile_app_greywinds_iphone
+                      continue_on_error: true
+                      data:
+                        title: "Victron: full charge release not confirmed"
+                        message: >
+                          The GX did not confirm the return to normal ({{ reason }}). The battery may
+                          still be in "keep charged". Retrying every 5 minutes.
+                - delay:
+                    minutes: 5
+
+
 # ── Automations ───────────────────────────────────────────────────────────────
 # Venus OS keep-alive (dbus-flashmq): the GX publishes only while it gets a keep-alive at
 # least every 60 s; any keep-alive without "suppress-republish" (or with a topic list) dumps
@@ -662,3 +911,207 @@ automation:
           topic: "R/c0619ab4c19e/keepalive"
           payload: ""
     mode: single
+
+  # ── Periodic full charge ──────────────────────────────────────────────────
+  # Start at 22:00 when due; while active, every minute decide whether to release. The state
+  # lives in helpers, so it survives a restart. → plans/victron-full-charge.md
+  - alias: "Victron Full Charge"
+    description: >
+      Charges the battery from the grid at night when it had no full charge for the set number
+      of days, then returns ESS to normal.
+    id: victron_full_charge
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - trigger: time
+        at: "22:00:00"
+        id: start
+      - trigger: time_pattern
+        minutes: "/1"
+        id: tick
+    conditions:
+      - condition: template
+        value_template: >
+          {{ trigger.id == 'start' or is_state('input_boolean.victron_full_charge_active', 'on') }}
+    variables: *victron_full_charge_values
+    actions:
+      - choose:
+          # ── Start ──
+          - conditions:
+              - condition: trigger
+                id: start
+              - condition: state
+                entity_id: input_boolean.victron_full_charge_enabled
+                state: "on"
+              - condition: state
+                entity_id: input_boolean.victron_full_charge_active
+                state: "off"
+              - condition: state
+                entity_id: binary_sensor.victron_battery_full
+                state: "off"
+              - condition: template
+                value_template: >
+                  {% set full = state_attr('input_datetime.victron_last_full_charge', 'timestamp') %}
+                  {% set last = state_attr('input_datetime.victron_last_full_charge_attempt', 'timestamp') %}
+                  {{ now().timestamp() - full
+                       > states('input_number.victron_full_charge_interval') | float * 86400
+                     and (now().date() - (last | as_datetime | as_local).date()).days >= attempt_gap_days }}
+            sequence:
+              - action: script.victron_gx_setting
+                data:
+                  setting: BatteryLife/State
+                response_variable: ess
+              - action: script.victron_gx_setting
+                data:
+                  setting: MaxChargePower
+                response_variable: limit
+              # Only from "without BatteryLife" (10-12); anything else is an owner setting.
+              - if:
+                  - condition: template
+                    value_template: "{{ not (ess.ok and limit.ok and ess.value in [10, 11, 12]) }}"
+                then:
+                  - action: notify.mobile_app_greywinds_iphone
+                    continue_on_error: true
+                    data:
+                      title: "Victron: full charge not started"
+                      message: >
+                        {% if ess.ok and limit.ok %}ESS state is {{ ess.value | int }}, not 10, 11 or 12.
+                        {% else %}The GX did not answer the read-back.{% endif %}
+                  - stop: "start refused"
+              # The switch may have been turned off during the read-back.
+              - condition: state
+                entity_id: input_boolean.victron_full_charge_enabled
+                state: "on"
+              - action: input_datetime.set_datetime
+                target:
+                  entity_id: input_datetime.victron_last_full_charge_attempt
+                data:
+                  timestamp: "{{ now().timestamp() }}"
+              - action: input_boolean.turn_on
+                target:
+                  entity_id: input_boolean.victron_full_charge_active
+              # Limit first, so the charge never runs at full power. An owner's limit stays.
+              - if:
+                  - condition: template
+                    value_template: "{{ limit.value == -1 }}"
+                then:
+                  - action: script.victron_gx_setting
+                    data:
+                      setting: MaxChargePower
+                      target: "{{ limit_w }}"
+                    response_variable: limit
+              - if:
+                  - condition: state
+                    entity_id: input_boolean.victron_full_charge_enabled
+                    state: "on"
+                  - condition: template
+                    value_template: >
+                      {{ limit.ok and states('sensor.victron_ess_state') | float(0) in [10, 11, 12] }}
+                then:
+                  - action: script.victron_gx_setting
+                    data:
+                      setting: BatteryLife/State
+                      target: 9
+                    response_variable: ess
+              - if:
+                  - condition: template
+                    value_template: "{{ ess.ok and ess.value == 9 }}"
+                then:
+                  - action: notify.mobile_app_greywinds_iphone
+                    continue_on_error: true
+                    data:
+                      title: "Victron: full charge started"
+                      message: >
+                        Charging from the grid, limit {{ limit.value | int }} W,
+                        {{ states('sensor.victron_battery_voltage') }} V,
+                        SoC {{ states('sensor.victron_battery_soc') }} %.
+                else:
+                  - action: script.victron_full_charge_release
+                    data:
+                      reason: "start not confirmed"
+          # ── Release ──
+          - conditions:
+              - condition: state
+                entity_id: input_boolean.victron_full_charge_active
+                state: "on"
+            sequence:
+              - variables:
+                  # End = the first end_hour:00 after the start, so a long HA outage also releases.
+                  reason: >
+                    {% set started = state_attr('input_datetime.victron_last_full_charge_attempt', 'timestamp') %}
+                    {% set full = state_attr('input_datetime.victron_last_full_charge', 'timestamp') %}
+                    {% set begin = started | as_datetime | as_local %}
+                    {# `else begin` releases at once; it also lets the template check render this #}
+                    {% set end = begin.replace(hour=end_hour, minute=0, second=0, microsecond=0)
+                                 if end_hour is defined else begin %}
+                    {% if end <= begin %}{% set end = end + timedelta(days=1) %}{% endif %}
+                    {% if is_state('input_boolean.victron_full_charge_enabled', 'off') %}switched off
+                    {% elif full >= started and now().timestamp() - full >= hold_minutes * 60 %}full
+                    {% elif now() >= end %}time limit
+                    {% elif has_value('sensor.victron_ess_state')
+                        and states('sensor.victron_ess_state') | float != 9 %}ESS mode changed
+                    {% endif %}
+              - if:
+                  - condition: template
+                    value_template: "{{ reason | trim != '' }}"
+                then:
+                  - action: script.victron_full_charge_release
+                    data:
+                      reason: "{{ reason | trim }}"
+                else:
+                  # Keep the state sensor alive, so a mode change is seen.
+                  - if:
+                      - condition: template
+                        value_template: "{{ not has_value('sensor.victron_ess_state') }}"
+                    then:
+                      - action: script.victron_gx_setting
+                        data:
+                          setting: BatteryLife/State
+                        response_variable: ess
+
+  # A crash can lose the active flag: state 9 with our limit shortly after HA start is our charge,
+  # so the release rules above apply to it again. Writes nothing to the GX. No delay here: a
+  # running action would hold up the HA start.
+  - alias: "Victron Full Charge Recover"
+    description: "Takes over a full charge whose active flag was lost"
+    id: victron_full_charge_recover
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - trigger: state
+        entity_id:
+          - sensor.victron_ess_state
+          - sensor.victron_max_charge_power
+    conditions:
+      - condition: state
+        entity_id: binary_sensor.victron_ha_just_started
+        state: "on"
+      - condition: state
+        entity_id: input_boolean.victron_full_charge_active
+        state: "off"
+    variables: *victron_full_charge_values
+    actions:
+      - condition: template
+        value_template: >
+          {{ states('sensor.victron_ess_state') | float(0) == 9
+             and states('sensor.victron_max_charge_power') | float(0) == limit_w }}
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.victron_full_charge_active
+
+  # Any full charge counts (solar too), independent of the switch.
+  - alias: "Victron Battery Full Stamp"
+    description: "Stores when the battery was last full"
+    id: victron_battery_full_stamp
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.victron_battery_full
+        from: ["off", "unknown"]
+        to: "on"
+    actions:
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.victron_last_full_charge
+        data:
+          timestamp: "{{ now().timestamp() }}"
