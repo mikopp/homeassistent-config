@@ -247,7 +247,8 @@ sensors, every other room in its band (living upper bound only after Phase 3); d
 The upper-floor rooms run 0.5–1.0 K below the living room (Baseline). The curve shifts every room
 together, the pump speed cannot be set (device VWS-23), no flow meters.
 
-- [IN_PROGRESS] **3.1** Hydraulic balancing: the split is wrong at the right level (2.5 evaluated 12-08:
+- [DONE] **3.1** Hydraulic balancing (closed 12-22: spread accepted after one ½ turn): the
+  split is wrong at the right level (2.5 evaluated 12-08:
   living − bathroom 0.8–1.2 K, rooms at both band edges, at every outdoor value seen, 2.6). Owner:
   wait until 2.7 has settled. Candidates: the living-room loop(s) (3.1c) and/or the office loop, one small
   step at a time; the office then stops being a fully-open room.
@@ -262,7 +263,7 @@ together, the pump speed cannot be set (device VWS-23), no flow meters.
     before), which can shorten runs: check starts and mean run length. Living at 22.3–22.8 and the
     bathroom at the band floor: if h drops below −0.3 after settling, that is a `TempDesired`
     question (decision table), not a reason to undo the step.
-  - **3.1d** [TODO] After ≥ 4 full qualifying days from the loop step (12-15…18, evaluate from
+  - **3.1d** [DONE] After ≥ 4 full qualifying days from the loop step (12-15…18, evaluate from
     12-19), evaluate as
     1.2 (living − bathroom was 0.73–0.9 K on 12-09…13): repeat 3.1c or accept the spread.
     Early read 12-14/15 (history "Observations"): ground floor ≈ −0.2 K vs the weekdays before,
@@ -278,8 +279,13 @@ together, the pump speed cannot be set (device VWS-23), no flow meters.
     0.63, h −0.16, every room in band on the daily mean; the upper rooms sag in the afternoon at
     W 26 (bathroom to 21.5, bedroom to 21.1 at 17–20 h). Leaning unchanged. 3.1d uses 12-16…18
     (12-15 ran at W 25).
+    **Decided 12-22 (owner): accept the spread, no second ½ turn** (history "Observations",
+    12-18…21): 12-16…18 living − bathroom 0.65 / 0.63 / 0.62 (before 0.73–0.79), h −0.07…−0.16,
+    every room in band on the daily mean. Open, not balancing: the bathroom at the band floor
+    (21.6–21.7) and the afternoon sag of the upper rooms → 2.8 / the decision table.
   Depends on: 2.7 settled (owner).
-- [TODO] **3.2** After any manifold change: settle ≥ 4 qualifying days, log it, continue Phase 2.
+- [DONE] **3.2** After any manifold change: settle ≥ 4 qualifying days, log it, continue Phase 2.
+  Settled 12-15…21 (7 days), logged in the change log; Phase 2 continues with 2.8.
   Depends on: 3.1.
 - [DONE] **3.3** Night rise in bedroom and Kilian (+0.4–0.8 K from ≈ 21:00): occupancy, not the
   Q350. The night step is the unit's own week program (`switch.comfoconnect_pro_auto_mode`). Its
@@ -335,11 +341,8 @@ Done steps are in the step lists above; this lists the open state.
 - [TODO] 0.8 (offset test at the first offset change); [DROPPED] 0.10, 0.11
 - [TODO] 2.8 forecast check at the first spells near +7…+10 and −7…−10 (HYPOTHESIS); options in
   2.7: HA trigger for 22.0 above +7 / 23.0 at −7…−9.5 (owner approval, design change)
-- [IN_PROGRESS] 3.1 balancing: 3.1c done (all ground-floor loops ½ turn, 12-14 ≈ 07:10); 3.1d
-  evaluate from 12-19 on 12-16…18 (early reads 12-16 / 12-17 matched to 12-09: living − bathroom
-  0.73 → 0.65 / 0.63, h −0.07 / −0.16, all rooms in band on the daily mean, upper rooms sag in
-  the afternoon). [TODO] 3.2. 5.2 deferred, mode-writer review against 2.7 after tuning (owner)
-- [DONE] 0.1–0.5, 0.6, 0.7, 0.9, 0.12, 1.x, 2.1–2.7, 3.1b, 3.1c, 3.3, 4.3, 4.5–4.10 (Phase 4 done), 5.1, 6.1;
+- [TODO] 5.2 deferred until `warm_enough` works; mode-writer review against 2.7 after tuning (owner)
+- [DONE] 0.1–0.5, 0.6, 0.7, 0.9, 0.12, 1.x, 2.1–2.7, 3.1, 3.2, 3.3, 4.3, 4.5–4.10 (Phase 4 done), 5.1, 6.1;
   [DROPPED] 3.1a, 4.1, 4.2, 4.4
 - [TODO] Close; sub-plans (history, runs, decision-table, rooms) close with it
 

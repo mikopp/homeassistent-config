@@ -262,6 +262,34 @@ the fit gives for ≈ 1 K colder at fixed W (−0.15…−0.2 K), HYPOTHESIS. h 
 no decision-table change. Leaning stays: accept the spread, no second ½ turn. 3.1d decides from
 12-19 with 12-16…18 (12-15 is W 25, confounded).
 
+**12-18…21, 3.1d evaluation and the days after** (HA daily means, bathroom hourly with the shower
+hours cut by humidity; read 12-22). Settings unchanged (curve 0.11, `TempDesired` 22.5). W 26 on
+12-18; W 25 for ≈ 4 h (12-19), ≈ 7 h (12-20) and ≈ 10 h (12-21) as the afternoons turned mild.
+Daytime sun low (peaks 73…151 W/m²), all days qualify. h uses the area weights (master).
+
+| Day | 12-18 Fri | 12-19 Sat | 12-20 Sun | 12-21 Mon |
+|---|---|---|---|---|
+| Outdoor ws / geoTHERM | +1.02 / +0.91 | +0.60 / +0.46 | +2.69 / +2.01 | +3.45 / +3.25 |
+| Living / VR 90 | 22.35 / 22.08 | 22.26 / 21.99 | 22.43 / 22.16 | 22.46 / 22.22 |
+| Office | 22.32 (Fri, occupied) | 22.15 | 21.98 | 22.25 (Mon, occupied) |
+| Bathroom (cut) | 21.73 | 21.61 | 21.63 | 21.67 |
+| Bedroom / Kilian (24 h) | 21.37 / 21.66 | 21.45 / 21.68 | 21.62 / 21.79 | 21.64 / 21.81 |
+| Extract air (24 h) | 21.15 | 21.14 | 21.28 | 21.31 |
+| h | −0.16 | −0.22 | −0.11 | −0.05 |
+| Living − bathroom | 0.62 | 0.65 | 0.80 | 0.79 |
+| Compressor starts / hours | 7 / 4 | 7 / 5 | 6 / 4 | 7 / 3 |
+
+Cut hours (humidity peaks): 12-18 06–08, 20–23; 12-19 09–10, 21–23; 12-20 09–12 (bathroom to
+22.1 after a 09 h shower), 21–23; 12-21 06–08, 21–23.
+
+OBSERVED: the 3.1d window 12-16…18 (weekdays, W 26, outdoor +0.6…+1.6) gives living − bathroom
+0.65 / 0.63 / 0.62 against 0.73–0.79 on 12-09…11, h −0.07…−0.16, every room in band on the daily
+mean, starts 7–8. The weekend and Monday after go back to ≈ 0.8 with living higher (peaks 23.1,
+occupancy, HYPOTHESIS) and more W 25 hours; not like for like. The bathroom sits at the band floor
+(21.61–21.73) and the upper rooms still sag in the afternoon (bathroom 21.5 at 17–20 h on 12-18/19).
+**3.1d decided (owner, 12-22): accept the spread, no second ½ turn.** The bathroom's place at the
+band floor stays with 2.8 / the decision table.
+
 **Step 0.5, machine outdoor value vs weatherstation** (data 11-21…12-03 at commit `787f8cb`;
 closed 12-18, informative only). OBSERVED: ≈ 0 K when overcast; the geoTHERM reads up to −2.5 K
 colder on clear nights and evenings after sun, up to +3.4 K warmer on bright days (12-03).
