@@ -127,15 +127,21 @@ control path and first state machine, so Close adds a new design section (next f
    If the limit does not hold: stop and revise D3 / D8.
 
 ### Phase 2: implement (after approval; depends on Phase 1)
-5. [TODO] Verify at the pinned HA version: state of an `input_datetime` never set, `delay_on` across a
-   restart and a template reload.
-6. [TODO] Tests first (`tests/ha/test_victron.py`, `ha-test-harness` skill): due / not due; start order;
+5. [DONE] Verified at the pinned HA version (source of the installed package):
+   - `input_datetime` never set reads today 00:00 (`input_datetime/entity.py`), not `unknown`: on
+     first deploy last full and last attempt look recent.
+   - `delay_on` is not persisted: after a restart or template reload it starts again; a restored
+     `on` stays `on` (`template/binary_sensor.py`, `template/entity.py`).
+   - An entity with `availability:` does not cancel a running `delay_on` when it becomes unavailable
+     (`template/template_entity.py`), so `victron_battery_full` has none.
+   - MQTT sensors write no state for an unchanged value unless `force_update` (`mqtt/entity.py`).
+6. [DONE] Tests first (`tests/ha/test_victron.py`, `ha-test-harness` skill): due / not due; start order;
    refused start in states 1-9; limit not -1; full by voltage and not by SoC 100 %; a voltage dip
    restarts the 30 min; release after the hold; time limit; owner changes the mode mid-charge;
    restart inside and outside the window; missing read-back; solar full charge postpones.
-7. [TODO] Helpers, MQTT sensors and `victron_battery_full`.
-8. [TODO] The automations. Depends on 6 and 7.
-9. [TODO] Full `.github/scripts/ci-local.sh`.
+7. [DONE] Helpers, MQTT sensors and `victron_battery_full`.
+8. [DONE] The automations. Depends on 6 and 7.
+9. [DONE] Full `.github/scripts/ci-local.sh`.
 
 ### Phase 3: deploy and confirm
 10. [TODO] Owner: `git pull`, restart HA, set the interval, set the last-full time to the manual
@@ -154,5 +160,29 @@ control path and first state machine, so Close adds a new design section (next f
 - Changing the charge voltage or the BMS / converter settings.
 
 ## Status
-2026-12-22: plan written, owner decisions in (step 3). Nothing implemented. Next: steps 1, 2 and 4
-(owner), then the owner's go for Phase 2.
+Phase 2 (steps 5-9) is implemented in `packages/victron.yaml`, tested in `tests/ha/test_victron.py`
+(not run: `tests/e2e`). Not deployed, nothing confirmed on the real system. The owner chose to code
+before Phase 1: steps 1, 2 and 4 are open, and 2300 W (release script variables), 55.2 V and 30 min
+(`victron_battery_full`) are still `[ASSUMED]`. The switch is off until the owner turns it on.
+
+As built, beyond the design above:
+- The GX settings are read and written by `script.victron_gx_setting`, the release by
+  `script.victron_full_charge_release`; the portal id is taken from the package's device.
+- The 3-day attempt gap counts calendar days.
+- A release also follows when the ESS state leaves 9 during a charge (owner change, aborted start).
+- Recover: state 9 with our limit within 5 min of HA start turns the active flag on again (a crash
+  can lose it, HA saves helper states only now and then).
+- The hold counts from the latest full stamp, so a voltage dip and a new "full" extend it; the
+  10:00 limit still ends the charge.
+
+Open doubts (hypotheses, untested on the system):
+- `+` for the portal id in the two read-back topics assumes one GX on the broker.
+- An owner limit of exactly 2300 W at the start counts as ours and is reset at release.
+- Not covered: active flag lost by a crash AND the GX silent in the first 5 min after start, or
+  lost during a charge that kept an owner's limit; the battery then stays in state 9.
+- A vanished BMS service while the GX lives keeps the last voltage for up to 24 h.
+
+Before step 10: the interval helper starts at its minimum (7 days) until set, and a never-set last
+attempt is today's date, so no start in the first 3 days unless it is set back.
+
+Next: steps 1, 2 and 4 (owner), then 10-12.
