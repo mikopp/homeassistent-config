@@ -23,6 +23,11 @@ BASELINE_ACTIONS: list[tuple[str, str, dict]] = [
         "entity_id": "input_select.pergola_automation_state",
         "option": "sun_automatik_cooling",
     }),
+    # A logged observation, so the observed-code mirror renders a number (weather package).
+    ("input_select", "select_option", {
+        "entity_id": "input_select.weather_observed_precipitation",
+        "option": "nothing",
+    }),
 ]
 
 # ── input_number values (applied after BASELINE_ACTIONS, with input_number.set_value) ───────
@@ -51,6 +56,11 @@ BASELINE_NUMBERS: dict[str, float] = {
     "input_number.heating_indicator_heating_below": 12,
     "input_number.heating_indicator_passive_cooling_above": 16,
     "input_number.heating_indicator_active_cooling_above": 20,
+    # Recommended snow-sensor thresholds (doc/weather/notes.md "Owner values"): wet bulb °C, grace min, hold h.
+    "input_number.weather_snow_below_wet_bulb": 0.5,
+    "input_number.weather_rain_above_wet_bulb": 1.4,
+    "input_number.weather_melt_out_grace": 30,
+    "input_number.weather_melt_out_hold": 2,
 }
 
 # ── States (applied last, in this order) ──────────────────────────────────────────────────
@@ -115,6 +125,11 @@ BASELINE_STATES: dict[str, tuple[str, dict]] = {
     "sensor.wheatherstation_uv_index": ("5", {}),
     "sensor.wheatherstation_hourly_rain": ("0", {"unit_of_measurement": "mm"}),
     "sensor.wheatherstation_rain_rate": ("0", {"unit_of_measurement": "mm/h"}),
+    # Wet-bulb inputs and gauge counters of the weather package (attributes as live).
+    "sensor.wheatherstation_humidity": ("60", {"unit_of_measurement": "%", "device_class": "humidity", "state_class": "measurement"}),
+    "sensor.wheatherstation_absolute_pressure": ("972.0", {"unit_of_measurement": "hPa", "device_class": "pressure", "state_class": "measurement"}),
+    "sensor.wheatherstation_event_rain": ("2.0", {"unit_of_measurement": "mm", "device_class": "precipitation", "state_class": "total_increasing"}),
+    "sensor.wheatherstation_daily_rain": ("0.0", {"unit_of_measurement": "mm", "device_class": "precipitation", "state_class": "total_increasing"}),
     # 14 °C classifies as "neutral" (12 < 14 < 16) — consistent with the seeded indicator state
     # below, so a real re-render of sensor.heating_cooling_indicator (triggered by a helper
     # change) cannot flip the seed to another season behind unrelated tests.

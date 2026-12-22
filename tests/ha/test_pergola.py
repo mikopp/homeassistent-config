@@ -1315,6 +1315,24 @@ async def test_lock_sensor(pergola_env: _Env) -> None:
             await env.seed(seed)
             if (got := env.state("lock")) != want:
                 failures.append(f"{source} lock course step {i}: {got!r}, want {want!r}")
+    # New case: the originators reset while a timer is still HELD (> 900, not counting down):
+    # an unnamed lock (frost, SBP-2) took over the rain / user lock → device, and its own
+    # countdown and lift follow. Also when only one drive still holds.
+    for source in ("rain", "user"):
+        for held_l, held_r in (("7680", "7680"), ("7680", "900")):
+            steps = [({_TIMER["links"]: "0", _TIMER["rechts"]: "0", _ORIGIN["links"]: "unknown",
+                       _ORIGIN["rechts"]: "unknown"}, "none"),
+                     ({_ORIGIN["links"]: source, _ORIGIN["rechts"]: source,
+                       _TIMER["links"]: "7680", _TIMER["rechts"]: "7680"}, source),
+                     ({_TIMER["links"]: held_l, _TIMER["rechts"]: held_r}, source),
+                     ({_ORIGIN["links"]: "unknown", _ORIGIN["rechts"]: "unknown"}, "device"),
+                     ({_TIMER["links"]: "900", _TIMER["rechts"]: "900"}, "device"),
+                     ({_TIMER["links"]: "0", _TIMER["rechts"]: "0"}, "none")]
+            for i, (seed, want) in enumerate(steps):
+                await env.seed(seed)
+                if (got := env.state("lock")) != want:
+                    failures.append(f"{source} → unnamed held lock ({held_l}/{held_r}) step {i}: "
+                                    f"{got!r}, want {want!r}")
     assert not failures, f"{len(failures)} lock case(s) failed:\n" + "\n".join(failures)
 
 

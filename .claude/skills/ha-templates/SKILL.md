@@ -18,13 +18,29 @@ stack trace, or deterministic repro. **OBSERVED** = real data, alternative expla
   AFTER its consumers in the same trigger block; consumers read `states('sensor.the_baseline')`.
   - Why: consumers see the pre-this-tick value. Behaviour CONFIRMED by the counter-delta tests.
   - Mechanism ("sensors in one trigger pass render in declaration order") UNPROVEN. If you reorder the block, re-run those tests.
-- **Custom `attributes:` read back via `this.attributes.get(...)` across ticks** — UNPROVEN, do not re-litigate.
-  - Why: failed in CI; neither "HA is broken" nor "harness is broken" was ever shown. Use sibling baseline sensors instead (better on its own merits).
+- **Custom `attributes:` read back via `this.attributes.get(...)` across triggers works** (CONFIRMED 2026.12.2,
+  `helpers/trigger_template_entity.py::_template_variables`: `this` reads the entity's last written state from the state
+  machine, custom attributes included; `components/template/entity.py::restore_last_state_attributes` restores them after a
+  restart (skipped when the trigger already fired before the entity was added); the
+  weather melt-out tip counter passes its tests). `state_attr('<own id>', ...)` reads the same state.
+  - An earlier CI failure with it was never explained; for counter deltas the sibling baseline above stays the pattern.
+- **Trigger-based binary_sensor `auto_off` restarts on every rendered trigger** (CONFIRMED 2026.12.2,
+  `components/template/binary_sensor.py::_update_state` cancels the pending off, `_set_state` re-arms it; the off time
+  is restored after a restart). Per-entity `conditions:` that fail return before rendering
+  (`trigger_entity.py::_process_data`), so they leave state, attributes and the running timer untouched.
+
+## Jinja
+- **Never name a variable `e`**: HA's math extension makes `e` (Euler's number) a template global, and
+  `{% set e = ... %}` shadows it, so `e ** x` silently uses the variable (CONFIRMED 2026.12.2, rendered in-process:
+  `{{ e ** 1 }}` → 2.718…, with `{% set e = 2 %}` → 2; `helpers/template/extensions/math.py`).
 
 ## Re-render and propagation
 - **Re-posting the IDENTICAL value via `set_state()` does not propagate through a `template:` chain** (CONFIRMED 2026.8.1, `helpers/event.py`).
   - Why: `async_track_template_result` subscribes to `EVENT_STATE_CHANGED` only, never `EVENT_STATE_REPORTED`. Nudge the value by 1 unit instead.
   - Scope: `sensor: platform: integration` listens to both and IS driven by a same-value re-post.
+- **An attribute-only change of a referenced entity DOES re-render a state-based template** (CONFIRMED 2026.12.2,
+  `helpers/event.py::_event_triggers_rerender`: any `EVENT_STATE_CHANGED` of a tracked entity id re-renders;
+  attribute changes fire that event).
 - **A template reading `this` re-renders on its OWN state change**, up to `len(_template_attrs)` times in a row
   before the "Template loop detected" guard (CONFIRMED 2026.10.1, `components/template/template_entity.py::_handle_results`).
   - Why it matters: an externally set state does not stick; each re-render recomputes from real inputs, so a hysteresis ladder walks one step per render toward the inputs. Test consequence, only when a test seeds such a sensor: `ha-test-harness` `references/fixtures.md`.

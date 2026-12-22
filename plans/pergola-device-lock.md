@@ -130,6 +130,8 @@ current state, `last_changed` / `last_updated` / `last_reported`, and automation
 - **H2 Rain.**
   - Rain events 11-14 … 12-01: 11-16, 11-17 (10.2 mm), 11-18, 11-19, 11-20, 11-21 (4.3 mm,
     02:20-07:15), 11-27 (0.7 mm, 14:00-16:16, at 0.2-1.3 °C). Nothing since.
+    Owner 2026-12-21: it snowed 11-25…27 and snow lay on the roof until the weekend; the 11-27
+    "rain" was most likely snow melting out of the gauge (snow sub-plan backtest).
   - The lock timer's reaction to these events, and drive lock vs station timing: **not
     readable** (sources above).
   - 11-21: the post-rain drain started at 16:50:41, 9.6 h after the station's rain stopped (HA

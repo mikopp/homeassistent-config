@@ -114,7 +114,10 @@ Rests on: (device SBP-24), (device SBP-25), (device SBP-26).
     either `sensor.dach_*_priority_lock_timer` > 0 (owner decision). The timer adds the drive's
     unnamed frost lock; the originator says why: `user` before `rain`, any other lock = `device`.
   - Originator and timer arrive as separate state changes, so a lock keeps its `rain` / `user`
-    source until it lifts (no false `device` at the end of a rain / user lock).
+    source through its countdown (timer ≤ 900) until it lifts (no false `device` at the end of a
+    rain / user lock). Originators reset while a timer is still held (> 900) = an unnamed lock
+    took over → `device` (owner decision; never seen live; the weather package's plate states
+    rely on it, doc/weather/design.md#WX-4).
   - Any of the four inputs `unavailable` (gateway dropout) → the sensor is `unavailable`, never
     "unlocked".
   - `rain` comes from the drives' own rain sensor.
