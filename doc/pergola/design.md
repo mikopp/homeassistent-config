@@ -124,12 +124,15 @@ Rests on: (device SBP-24), (device SBP-25), (device SBP-26).
 - Every lock ends with a 900 s countdown, then unlocked (device SBP-13). The drives do not push
   lock changes; HA learns them only when a command forces a state report (device SBP-25). Two
   mechanisms:
-  - **Inactivity watchdogs** (`id 1771360145720` links, `1771361016291` rechts): every 5 min and
-    on HA start, send `cover.stop_cover_tilt` when none of the cover, its originator and its timer
-    updated in the last 5 min. Suppressed while the state is `sun_automatik_cooling`,
-    `sun_automatik_heating` or `rain_stopped`: they share the /5 tick with movement commands, and
-    the cover's `last_updated` is still stale at evaluation time, so a `stop_cover_tilt` would
-    abort the movement mid-travel.
+  - **Inactivity watchdogs** (`id 1771360145720` links, `1771361016291` rechts): every 5 min,
+    59 s after the /5 tick, and on HA start, send `cover.stop_cover_tilt` when none of the cover,
+    its originator and its timer updated in the last 5 min.
+    - The 59 s offset: on the tick itself the cover's `last_updated` is still stale while a move
+      sent on that tick travels, so a stop there aborts it. The state manager and the cover
+      response fire on the tick in every state (a move into `no_sun_behind_house` /
+      `not_enough_sun` included); by second 59 the move has reported and the 5-min check skips.
+    - Also suppressed while the state is `sun_automatik_cooling`, `sun_automatik_heating` or
+      `rain_stopped`, where a move or a drain step can still be in flight off the tick.
   - **Lock originator responders** (`id 1771748333394`, `1771748414999`): on any originator
     change, send `stop_cover_tilt` at once for a fresh report before the state manager acts.
   - The watchdogs keep running in `frost` and `device_lock`: a held timer never updates

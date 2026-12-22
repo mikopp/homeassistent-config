@@ -47,8 +47,9 @@ This note holds what you must not break.
   - every gateway dropout adds 2 responder stops in any state (originator `unavailable` →
     `unknown`). Seen in frost: 2 per tick (24/h), worst hour about 32 (OBSERVED, core log
     2026-11).
-- Master switch only stops cover movement, never gate a sensor on it (`PG-6.3`); watchdogs stay
-  suppressed in the moving states (`PG-2.4`); the deadband compares tilt units (`PG-5.1`).
+- Master switch only stops cover movement, never gate a sensor on it (`PG-6.3`); watchdogs fire
+  59 s after the /5 tick and stay suppressed in the moving states, or their stop aborts a tick
+  move (`PG-2.4`); the deadband compares tilt units (`PG-5.1`).
 
 ## Hardware / integration quirks
 - Somfy: lock/timer changes are never pushed, HA sees them only after a forced state report

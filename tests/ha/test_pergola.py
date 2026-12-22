@@ -1359,8 +1359,10 @@ async def test_season_sync(pergola_env: _Env) -> None:
 async def test_watchdogs_responders_loxone(pergola_env: _Env) -> None:
     """The forced state reports (PG-2.4) and the Loxone mirror.
 
-    - Watchdogs: on a /5 tick, `stop_cover_tilt` per cover when neither the cover nor its lock
-      sensors updated in 5 min, unless the state is a moving one (suppressed in sun tracking).
+    - Watchdogs: 59 s after a /5 tick, `stop_cover_tilt` per cover when neither the cover nor
+      its lock sensors updated in 5 min, unless the state is a moving one (suppressed in sun
+      tracking). Each check below holds to hh:m1:05: the clock fires the hh:m0:59 watchdog at the step's
+      end, so a later stop point would age the 5-min check past what it is at second 59.
     - Lock responders: `stop_cover_tilt` at once on an originator change.
     - Loxone (automations.yaml, three through the blueprint): originator, timer (`unknown`
       → 0), cover tilt attribute (`<cover>.current_tilt_position`) and the master switch
@@ -1389,11 +1391,11 @@ async def test_watchdogs_responders_loxone(pergola_env: _Env) -> None:
     await env.hold_until(_at(day, 12, 11))
     await env.seed({_LINKS: 73, _RECHTS: 73})
     env.clear()
-    await env.hold_until(_at(day, 12, 15))
-    expect("12:15 tick, covers updated 3.5 min ago", ("stop", "tilt"), [])
+    await env.hold_until(_at(day, 12, 16, 5))
+    expect("12:15:59 watchdog, covers updated 4.5 min ago", ("stop", "tilt"), [])
     env.clear()
-    await env.hold_until(_at(day, 12, 20))
-    expect("12:20 tick, nothing updated for 8.5 min", ("stop", "tilt"),
+    await env.hold_until(_at(day, 12, 21, 5))
+    expect("12:20:59 watchdog, nothing updated for 9.5 min", ("stop", "tilt"),
            ["watchdog_links: stop dach_links", "watchdog_rechts: stop dach_rechts"])
     env.clear()
     await env.hold_until(_at(day, 12, 22))
@@ -1401,8 +1403,8 @@ async def test_watchdogs_responders_loxone(pergola_env: _Env) -> None:
     expect("links reports tilt 72", ("loxone", "stop", "tilt"),
            ["loxone_tilt: loxone dach_links.current_tilt_position=72"])
     env.clear()
-    await env.hold_until(_at(day, 12, 25))
-    expect("12:25 tick, links updated 2.5 min ago", ("stop", "tilt"),
+    await env.hold_until(_at(day, 12, 26, 5))
+    expect("12:25:59 watchdog, links updated 3.5 min ago", ("stop", "tilt"),
            ["watchdog_rechts: stop dach_rechts"])
     # Sun tracking with a deadband no sun move exceeds: covers still for > 5 min, yet the
     # watchdogs stay silent (moving-state suppression).
@@ -1412,12 +1414,12 @@ async def test_watchdogs_responders_loxone(pergola_env: _Env) -> None:
     if env.state(_STATE) != "sun_automatik_cooling":
         failures.append(f"sun tracking: state {env.state(_STATE)}")
     env.clear()
-    await env.hold_until(_at(day, 12, 40))
+    await env.hold_until(_at(day, 12, 41, 5))
     covers_idle = all(dt_util.utcnow() - env.hass.states.get(c).last_updated
                       > timedelta(minutes=5) for c in (_LINKS, _RECHTS))
     if not covers_idle:
         failures.append("sun tracking: a cover updated within 5 min (watchdog check void)")
-    expect("12:40 tick in sun tracking", ("stop", "tilt"), [])
+    expect("12:40:59 watchdog in sun tracking", ("stop", "tilt"), [])
     # Lock responders and the Loxone mirror of the lock sensors.
     env.clear()
     await env.seed({_ORIGIN["links"]: "user"})
@@ -1439,4 +1441,51 @@ async def test_watchdogs_responders_loxone(pergola_env: _Env) -> None:
     env.clear()
     await env.turn(_AUTOMATIC, True)
     expect("master on", ("loxone",), ["loxone_automatic: loxone pergola_automatic_enabled=1"])
+    assert not failures, f"{len(failures)} check(s) failed:\n" + "\n".join(failures)
+
+
+@pytest.mark.package("heating_cooling_indicator")
+async def test_watchdogs_spare_a_tick_move(pergola_env: _Env) -> None:
+    """A /5 tick move in a state the watchdogs do not skip (no_sun_behind_house) is never
+    followed by a watchdog stop (PG-2.4).
+
+    The covers sit idle at tilt 0 for over 5 min (moves are recorded, not echoed), so the
+    watchdog's 5-min check is met when the tick sends 90° (tilt 74). A stop on that tick would abort the move on the drive that
+    gets it second (one roof moves, the other not). The drives report the move 13 s later, so
+    the watchdog at second 59 skips too.
+    """
+    env = pergola_env
+    failures: list[str] = []
+
+    def expect(where: str, want: list[str]) -> None:
+        if (got := env.calls("stop", "tilt")) != sorted(want):
+            failures.append(f"{where}: {got}, want {sorted(want)}")
+
+    # December morning, sun ≈ 8-9° (below the 10° minimum) → no_sun_behind_house.
+    day = _next_date(12, 21, after=dt_util.now().date())
+    await env.select("sun_automatik_cooling")
+    await env.move_to(_at(day, 9, 2))
+    await env.seed({_RADIATION: ("300", {"unit_of_measurement": "W/m²"}), _UV: "0",
+                    _MEAN: (_COOLING_MEAN, _T)})
+    await env.hold_until(_at(day, 9, 6, 5))
+    if env.state(_STATE) != "no_sun_behind_house":
+        failures.append(f"setup: state {env.state(_STATE)}, want no_sun_behind_house")
+    # Record tilt commands without the instant echo (`_install_cover_echo`): the drives report
+    # the move only when the test seeds it, as the real Somfy does after its travel.
+    calls = env.hass.data["service_calls"]["cover.set_cover_tilt_position"]
+
+    async def record_only(call: ServiceCall) -> None:
+        calls.append(call)
+
+    env.hass.services.async_register("cover", "set_cover_tilt_position", record_only)
+    # Covers report closed slats at 09:06:05; nothing updates them again before 09:15.
+    await env.seed({_LINKS: 0, _RECHTS: 0})
+    await env.hold_until(_at(day, 9, 14))
+    env.clear()
+    await env.hold_until(_at(day, 9, 15, 13))
+    expect("09:15 tick, covers idle 9 min: move, no stop", ["cover_response: tilt=74"])
+    await env.seed({_LINKS: 74, _RECHTS: 74})  # the drives report the finished move
+    env.clear()
+    await env.hold_until(_at(day, 9, 16, 5))
+    expect("09:15:59 watchdog after the move reported", [])
     assert not failures, f"{len(failures)} check(s) failed:\n" + "\n".join(failures)

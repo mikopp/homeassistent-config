@@ -580,12 +580,12 @@ template:
 automation:
 
   # ── Inactivity Watchdog: Dach Links ───────────────────────────────────────────────
-  # Every 5 min (and on HA start) sends stop_cover_tilt when the cover, its lock
-  # originator and its lock timer have not updated for 5 min.
+  # Every 5 min, 59 s after the /5 tick (and on HA start), sends stop_cover_tilt when
+  # the cover, its lock originator and its lock timer have not updated for 5 min.
   # Why: the Somfy never pushes lock/timer changes; without a forced state report the
   # originator would look stuck at rain forever after the 900 s countdown.
-  # Suppressed in the moving states (cooling, heating, rain_stopped), or its stop would
-  # abort a movement sent on the same /5 tick. → doc/pergola/design.md#PG-2.4
+  # The 59 s offset and the moving-state skip keep its stop from aborting a move sent on
+  # the /5 tick. → doc/pergola/design.md#PG-2.4
   - id: '1771360145720'
     alias: 'Inactivity Watchdog: Dach Links'
 
@@ -593,8 +593,11 @@ automation:
       Forces an update of slat position and lock originator every 5 minutes when
       no cover movement or lock change has occurred. Prevents stale lock state.
     triggers:
+      # 59 s after the /5 tick: a move sent on the tick has reported by then, so the
+      # 5-min check below sees it and skips. → doc/pergola/design.md#PG-2.4
       - trigger: time_pattern
         minutes: /5
+        seconds: 59
       - trigger: homeassistant
         event: start
     conditions:
@@ -608,9 +611,8 @@ automation:
           ] %}
           {{ entities | selectattr('last_updated', 'gt', now() - timedelta(minutes=5))
              | list | count == 0 }}
-      # Skip in the moving states: cover_response / the drain share the /5 tick, and the
-      # cover's last_updated is still stale when this evaluates, so a stop here would
-      # abort the movement already in flight. An unknown state does not suppress.
+      # Skip in the moving states: a sun-tracking move or a drain step may still be in
+      # flight, and a stop here would abort it. An unknown state does not suppress.
       - condition: template
         value_template: >
           {% set s = states('input_select.pergola_automation_state') %}
@@ -629,8 +631,11 @@ automation:
       Forces an update of slat position and lock originator every 5 minutes when
       no cover movement or lock change has occurred. Prevents stale lock state.
     triggers:
+      # 59 s after the /5 tick: a move sent on the tick has reported by then, so the
+      # 5-min check below sees it and skips. → doc/pergola/design.md#PG-2.4
       - trigger: time_pattern
         minutes: /5
+        seconds: 59
       - trigger: homeassistant
         event: start
     conditions:
