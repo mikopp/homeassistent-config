@@ -3,7 +3,7 @@
 ## Overview
 In winter the battery can go weeks without a full charge. The BMS counts current, so its SoC
 drifts, and the cells are not balanced. Goal: when the battery has had no real full charge for
-some days, Home Assistant charges it from the grid during the night at about 2 kW until it is
+some days, Home Assistant charges it from the grid during the night at about 2 kW (DC, into the battery) until it is
 full, then returns ESS to normal. In summer the sun fills the battery and the automation stays idle.
 
 BatteryLife is not used (owner: it collides with evcc).
@@ -28,7 +28,7 @@ read back on the same path under `N/`, on demand with an empty payload to `R/`.
 
 | Setting | Charging | Normal | Note |
 |---|---|---|---|
-| `MaxChargePower` | `2000` | `-1` (no limit) | `-1` read live 2026-12-22 |
+| `MaxChargePower` | `2300` (D3) | `-1` (no limit) | `-1` read live 2026-12-22 |
 | `BatteryLife/State` | `9` keep charged | `10` without BatteryLife | 10-12 are all "without BatteryLife" |
 
 - State meanings: dbus-systemcalc-py `delegates/batterylife.py`, read on `master`, not at the
@@ -43,9 +43,12 @@ read back on the same path under `N/`, on demand with an empty payload to `R/`.
   charged from the grid every night.
 - **D2 Start 22:00** (owner), only if the enable switch is on and the state reads 10, 11 or 12.
   Any other state means BatteryLife or an owner setting is active: do not start, notify.
-- **D3 Charge power 2 kW** (owner). 16 kWh / 2 kW = 8 h; with conversion losses and the slower end
-  of the charge, about 9-10 h from empty (estimate). The minimum SoC normally
-  leaves 30 % (owner; the Cerbo read 40 % on 2026-12-22), so about 6-7 h, if the shown SoC is right.
+- **D3 Charge power 2 kW DC, measured at the battery** (owner), not the grid draw. `MaxChargePower`
+  is taken as the AC side `[ASSUMED]`, so it is set higher: 2300 W. Basis: 6.05 kW AC gave 5.26 kW DC
+  on 2026-12-22 (87 %, one snapshot at high power; the loss at 2 kW may differ). Step 4 tunes the
+  value; it is a fixed number, no control loop. 16 kWh / 2 kW = 8 h from empty, plus the slower end
+  of the charge. The minimum SoC normally leaves 30 % (owner; the Cerbo read 40 % on 2026-12-22), so
+  about 6 h, if the shown SoC is right.
 - **D4 "Full" is judged by voltage, not SoC:** battery voltage at or above a threshold for 30 min
   without a break, with the GX alive (VIC-10 signals). Proposed threshold 55.2 V (3.45 V per cell at
   16 cells) `[ASSUMED]`, settled by step 1. The shown SoC may read 100 % far too early.
@@ -56,7 +59,7 @@ read back on the same path under `N/`, on demand with an empty payload to `R/`.
 - **D8 Order:** start = limit first, confirmed by read-back, then state 9, so it never charges at full
   power. Release = state 10 first, then the limit back to -1.
 - **D9 Only undo our own changes:** release writes state 10 only if it still reads 9, and -1 only if
-  the limit still reads 2000. If the limit is not -1 at the start, leave the owner's value alone.
+  the limit still reads our value (D3). If the limit is not -1 at the start, leave the owner's value alone.
 - **D10 Survives a restart:** the running charge is an `input_boolean`, not a long script. On HA start:
   inside the window continue, otherwise release.
 - **D11 Every write is confirmed by read-back** (retry, then notify). A failed start releases again;
@@ -67,6 +70,9 @@ read back on the same path under `N/`, on demand with an empty payload to `R/`.
 
 ### Alternatives rejected
 - BatteryLife: collides with evcc (owner).
+- Limiting the DC current (`/Settings/SystemSetup/MaxChargeCurrent`, about 38 A): exact on the DC
+  side, but it also limits the solar chargers, so a missed release would throttle the PV by day.
+  Fallback if the D3 limit does not hold in step 4.
 - Raising the minimum SoC to 100 %: the same setting evcc writes.
 - Weekly charge schedule on the Cerbo: works without HA, but charges whether needed or not and
   judges by the drifting SoC. Possible fallback if HA proves unreliable.
@@ -115,9 +121,9 @@ control path and first state machine, so Close adds a new design section (next f
    charge voltage and discharge current limits (Cerbo: battery, Parameters). Settles the 16-cell
    hypothesis and where the 59.0 V comes from.
 3. [DONE] Owner decisions 2026-12-22: 14 days (D1), end 10:00 (D7), no car interlock (D12).
-4. [TODO] Manual test by the owner, before any code: publish `MaxChargePower` 2000, then state 9; watch
-   for 5 min that the charge stays at about 2 kW; then state 10 and `MaxChargePower` -1. Settles the
-   `[ASSUMED]` limit in state 9, and that writes reach the GX through the HA broker.
+4. [TODO] Manual test by the owner, before any code: publish `MaxChargePower` 2300, then state 9; watch
+   for 5 min that the battery (DC) charges at about 2 kW, and note the AC and DC power; then state 10 and `MaxChargePower` -1. Settles the
+   `[ASSUMED]` limit in state 9, its AC side and the D3 value, and that writes reach the GX through the HA broker.
    If the limit does not hold: stop and revise D3 / D8.
 
 ### Phase 2: implement (after approval; depends on Phase 1)
@@ -134,7 +140,7 @@ control path and first state machine, so Close adds a new design section (next f
 ### Phase 3: deploy and confirm
 10. [TODO] Owner: `git pull`, restart HA, set the interval, set the last-full time to the manual
     charge, then turn the switch on.
-11. [TODO] Confirm on the first real night charge: about 2 kW, full detected, back in state 10, limit
+11. [TODO] Confirm on the first real night charge: about 2 kW DC, full detected, back in state 10, limit
     -1, battery discharges afterwards. Until then nothing here counts as a learning.
 12. [TODO] Close: done per doc/KNOWLEDGE.md#K-6
 
