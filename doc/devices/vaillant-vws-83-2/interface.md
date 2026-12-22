@@ -38,7 +38,8 @@ One path: eBUS → ebusd → ebusd's MQTT broker → Mosquitto bridge → HA's b
 - Write-only entries (only a `w` line in the catalog, e.g. `mc/RoomTempOffset`, `mc/Party`) have
   no read telegram; their values appear only when another participant writes them [CAT] [T5].
 - Installer-level registers (`ehp/OutsideTempOffset`, `uih/FrostOverRideTime`,
-  `Hc1PumpSpeedControlDirectCircuit`) need installer access for a write [CAT].
+  `Hc1PumpSpeedControlDirectCircuit`) need installer access for a write [CAT]: at ebusd's default
+  access level the write answers `ERR: element not found` and is not listed by `find -w` [T70].
 
 ### Polling and limits
 
@@ -48,6 +49,8 @@ One path: eBUS → ebusd → ebusd's MQTT broker → Mosquitto bridge → HA's b
   on `finished` here (never seen `OK`) [T43]; ebusd documents no resting value [EBD].
 - Registers whose value does not change are not re-published, so their poll rate cannot be read
   from MQTT; `ehp/HcReturnTemp` updates every 30–85 s [T45].
+- OBSERVED once: `mc/FlowTempDesired` as published over MQTT still showed the old value (27.0) ≈ 2 min
+  after a write whose forced read already answered 26.5 [T67]; use `read -f` after a write.
 - `ehp/Comp` reports a compressor start or stop ≈ 1–2 min after the supply draw shows it (one
   heating run, 5 min statistics) [T39].
 

@@ -34,8 +34,9 @@ Parts:
 ### Outdoor value and setpoint
 
 - **VWS-31** `Broadcast/Outsidetemp` carries the value of `ehp/OutsideTemp`, the unit's own
-  outdoor sensor [T14]. It reads colder than the house weatherstation: 0.65 K (one evening), ≈ 1 K
-  at night, ≈ 0.5 K in the morning [T14] [T35].
+  outdoor sensor [T14]. Against the house weatherstation it reads ≈ the same when overcast, up to
+  2.5 K colder on clear nights and up to 3.4 K warmer on bright days [T14] [T35] [T69]: the curve
+  runs higher on clear nights and lower on bright cold days (OBSERVED).
 - No damping of the outdoor value visible at 5 min resolution: setpoint jumps fall in the same
   5 min as the outdoor value crossing the curve's edge [T22]. The curve uses the live value, not
   the 24 h mean `Broadcast/Tot24h`: the edges followed the live value while the mean stayed
@@ -67,7 +68,7 @@ change; their current values are kept by the package note named in `README.md` U
 
 | ID | Lever (menu, register, input) | Effect | Limits | Evidence |
 |---|---|---|---|---|
-| VWS-25 | `mc/TempDesired` (room setpoint), bus writes in 0.5 K | shifts the curve in parallel along the 45° axis [BA p.18]; the fine setpoint moves 0.5 K per 0.5 K step on a flat part of the curve [T17] [T18]; where the fine value is `TempDesired` + a whole number (curve steps from x 2.1 up, VWS-30) [T20] [T65], from x.0 a −0.5 K step lowers W by 1 K and +0.5 K leaves it, from x.5 the reverse [T20]; 22.0 → 21.5 lowered W 27 → 26 [T48] | 0.5 K values (`22.0`, `22.5`) accepted and kept [T36] [T7]; the integral uses W, not the fine setpoint (VWS-3) [T18]; whether `TempDesired` acts on the compressor by any other path: Open questions | [BA p.18] [T17] [T18] [T20] [T48] |
+| VWS-25 | `mc/TempDesired` (room setpoint), bus writes in 0.5 K | shifts the curve in parallel along the 45° axis [BA p.18]; the fine setpoint moves 0.5 K per 0.5 K step on a flat part of the curve [T17] [T18]; how W follows (x.0 vs x.5 effect, procedure): VWS-30 in `heating-curve.md`; 22.0 → 21.5 lowered W 27 → 26 [T48] | 0.5 K values (`22.0`, `22.5`) accepted and kept [T36] [T7]; the integral uses W, not the fine setpoint (VWS-3) [T18]; whether `TempDesired` acts on the compressor by any other path: not tested | [BA p.18] [T17] [T18] [T20] [T48] |
 | VWS-27 | `mc/HeatingCurve` (slope) | the flow setpoint follows within minutes, also while the compressor runs [T15]; moves where the setpoint steps fall, never their heights (VWS-30) [T65] | bus step 0.01 [CAT]; floor heating curves < 0.4 [BA p.21] | [T15] |
 | VWS-28 | `mc/OperatingMode` | heating mode only (`on`, `off`, `auto`, `eco`, `low`; meaning in States) [IA p.46] [CAT]; writes accepted [T7] | its own register, separate from the cooling setting (VWS-15); `off` below 3 °C still heats (VWS-6) | [CAT] [T7] |
 | | `ehp/CompIntegral` ("Komp. Start in", installer; panel C2 "Komp.Start ab", given "nur bei direkter Hydraulik" [IA p.58]) | start threshold of the energy balance; deeper = longer runs and pauses [IA p.49] | backup start moves with it (VWS-20) [IA p.60] | [IA p.49] [IA p.60] |
@@ -94,14 +95,13 @@ change; their current values are kept by the package note named in `README.md` U
   Menu 1 also shows "Sperrzeit Warmwasser" / "Sperrzeit Bereitschaft" [IA p.54], which the
   manual does not tie to the EVU contact:
   `plans/heating-cycling-from-ehp.md` step 18
-- Can a `TempDesired`-only write start or stop the compressor (VWS-25)? The compressor stopped
-  1 s after the 08:43 write, with the integral ≈ 0 and VF2 at the stop line [T17]:
-  `plans/heating-curve-tuning.md` step 0.11
-- Does the stop line (VWS-4) use W or the fine setpoint? `plans/heating-curve-tuning.md` step 4.9
+- Does the stop line (VWS-4) use W or the fine setpoint? Untestable while fine = W in mild
+  weather; test: a 1 s log of `ehp/FlowTemp` and `ehp/Integral` through a stop with fine ≠ W.
 - Outdoor offset: does the curve use the corrected value (then +1 K reads warmer, lowers the
   flow and moves the curve's edges and every outdoor threshold: frost protection, AT-Abschaltgrenze,
-  cooling release), and does the controller keep values finer than 1 K (VWS-36)?
-  `plans/heating-curve-tuning.md` step 0.8
+  cooling release), and does the controller keep values finer than 1 K (VWS-36)? Not needed for
+  now (owner, 2026-12-22). Test: give ebusd installer access (T70), write 0.5 with the raw value
+  just below a curve edge, `read -f` offset, `uih OutsideTemp`, `mc`/`uih FlowTempDesired`; write 0 back.
 - hcmode `cooling` never seen yet; the cooling release (VWS-16 [ASSUMED]); does `TempDesired`
   move it; does heating mode `off` leave cooling running (VWS-15)?
   `plans/heating-cycling-from-ehp.md` step 14
