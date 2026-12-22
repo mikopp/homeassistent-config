@@ -38,7 +38,8 @@ One path: eBUS → ebusd → ebusd's MQTT broker → Mosquitto bridge → HA's b
 - Write-only entries (only a `w` line in the catalog, e.g. `mc/RoomTempOffset`, `mc/Party`) have
   no read telegram; their values appear only when another participant writes them [CAT] [T5].
 - Installer-level registers (`ehp/OutsideTempOffset`, `uih/FrostOverRideTime`,
-  `Hc1PumpSpeedControlDirectCircuit`) need installer access for a write [CAT].
+  `Hc1PumpSpeedControlDirectCircuit`) need installer access for a write [CAT]: at ebusd's default
+  access level the write answers `ERR: element not found` and is not listed by `find -w` [T70].
 
 ### Polling and limits
 

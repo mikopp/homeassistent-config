@@ -13,8 +13,8 @@ floor loops. The reference is the rooms (indoor Ecowitt sensors), not a setting 
 
 State (12-22): curve **0.11** / `TempDesired` **22.5** since 12-08; ground-floor loops closed ½ turn
 12-14, spread accepted 12-22. Level right at outdoor −3…+4 °C. Open: check the setting at the first
-mild (+7…+10) and cold (−7…−10) spells (2.8), the offset test when a change calls for it (0.8), the
-stop-line test (0.13), the sunny-day mode switch (5.2, blocked on Loxone `warm_enough`).
+mild (+7…+10) and cold (−7…−10) spells (2.8), the offset test (0.8, blocked on ebusd installer
+access), the sunny-day mode switch (5.2, blocked on Loxone `warm_enough`).
 
 Knowledge already distilled: room targets, sensors, per-room rules and how the level is judged
 (house mean h, extract air, bathroom floor, qualifying days, settle time): `doc/heating/rooms.md`.
@@ -84,6 +84,10 @@ Windows to ignore in every analysis: 11-26 20:40–20:47, 11-27 20:15–20:25, 1
      rounded; error → rejected.
   3. Step 1 again: raw `ehp` unchanged while broadcast/`uih` and the setpoint move → (a) holds.
      Nothing moves → no lever: write 0 back, drop the offset rows.
+  Blocked (12-22): the write needs installer access in ebusd (device T70); attempt changed
+  nothing. Next: the owner grants ebusd installer access (owner-side ebusd config or `auth`),
+  then the procedure as above. Conditions 12-22 08:44 were ideal (raw 3.25, edge +3.4: +0.5 K
+  should drop fine 26.5 → 25.0, W 26 → 25).
 - [TODO] **2.8** Check the 2.7 forecast at the first spell of ≥ 3 qualifying days near +7…+10 and
   near −7…−10 (daily means of all rooms, extract air 07–20 h, h); correct the fit. The table
   assumed living − bathroom ≈ 1.1 K; after the loop step it is ≈ 0.6–0.8, so the living column
@@ -109,7 +113,10 @@ Windows to ignore in every analysis: 11-26 20:40–20:47, 11-27 20:15–20:25, 1
     lever only moves the error).
   Both need owner approval and the HPB-1 design change (`TempDesired` writer returns).
   Depends on: weather.
-- [TODO] **0.13** Does the stop line use W? (UNPROVEN.) Two runs on 11-23 at W 25 / fine 25.5
+- [DROPPED] **0.13** Does the stop line use W? (UNPROVEN.) Not testable or relevant at 0.11 / 22.5
+  (HA statistics 12-20): in the W 25 band fine = W = 25.0, so both lines are 32; at W 26 runs end
+  on the integral at VF2 ≈ 31.5, below either line. Revisit only if a setting gives fine ≠ W in
+  mild weather. Two runs on 11-23 at W 25 / fine 25.5
   stopped with VF2 max 32.06 and the integral far from 0 (−125, −35): at W + 7, below fine + 7.
   Runs ending on the integral end at +4…+10, not 0. Test: a 1 s log of `ehp/FlowTemp` and
   `ehp/Integral` through one stop at W ≤ 25 (mild afternoons); confirmed → device VWS-2 / VWS-4.
@@ -125,7 +132,7 @@ mean run ≥ 20 min.
 
 ## Knowledge homes
 
-- Device docs `doc/devices/vaillant-vws-83-2/`: 0.8 → VWS-36; 0.13 → VWS-2 / VWS-4.
+- Device docs `doc/devices/vaillant-vws-83-2/`: 0.8 → VWS-36.
 - `doc/heating/notes.md` "Owner-side configuration": any new setting.
 - `doc/heating/rooms.md`: a changed room target or judging rule (owner).
 - Story (the 0.13-curve episode, the spike analysis, the curve history) →
@@ -133,8 +140,8 @@ mean run ≥ 20 min.
 
 ## Status
 
-- [TODO] 2.8 (weather), 0.8 (at the first offset change), 0.13 (stop-line log, can run now),
-  5.2 (blocked on `warm_enough`)
+- [TODO] 2.8 (weather), 0.8 (blocked: ebusd installer access, T70), 5.2 (blocked on `warm_enough`);
+  [DROPPED] 0.13 (not testable at 0.11 / 22.5)
 - [DONE] everything else (Steps)
 - [TODO] Close
 
