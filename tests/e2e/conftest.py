@@ -173,6 +173,8 @@ WORKDAY_OPTIONS = {
     "days_offset": 0,
     # A section of the options step (HA 2026.12 config flow; older entries are migrated to it).
     "custom_holidays": {"add_holidays": [], "remove_holidays": []},
+    # Also a section, which the flow requires since HA 2026.12.3; empty = the country's defaults.
+    "country_settings": {},
 }
 
 
