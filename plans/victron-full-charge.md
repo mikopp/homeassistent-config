@@ -99,7 +99,7 @@ read back on the same path under `N/`, on demand with an empty payload to `R/`.
 
 ### Design doc
 Additive: power and energy accounting (VIC-5, VIC-6) stay unchanged. It is the package's first
-control path and first state machine, so Close adds a new section VIC-14.
+control path and first state machine, so Close adds a new design section (next free ID).
 
 ## Open questions (owner)
 - **Q1** Interval of 14 days?
@@ -141,7 +141,7 @@ control path and first state machine, so Close adds a new section VIC-14.
 12. [TODO] Close: done per doc/KNOWLEDGE.md#K-6
 
 ## Knowledge homes to update at Close
-- `doc/victron/design.md`: VIC-14 (control path, state machine, D1-D11 as far as in force).
+- `doc/victron/design.md`: new section (control path, state machine, D1-D11 as far as in force).
 - `doc/victron/notes.md`: entity map, read-back behaviour, confirmed battery facts.
 - Through the `record-learning` skill, only if confirmed: SoC drift and low-voltage hold.
 
