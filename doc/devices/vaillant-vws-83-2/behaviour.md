@@ -95,11 +95,13 @@ change; their current values are kept by the package note named in `README.md` U
   Menu 1 also shows "Sperrzeit Warmwasser" / "Sperrzeit Bereitschaft" [IA p.54], which the
   manual does not tie to the EVU contact:
   `plans/heating-cycling-from-ehp.md` step 18
-- Does the stop line (VWS-4) use W or the fine setpoint? `plans/heating-curve-tuning.md` step 4.9
+- Does the stop line (VWS-4) use W or the fine setpoint? Untestable while fine = W in mild
+  weather; test: a 1 s log of `ehp/FlowTemp` and `ehp/Integral` through a stop with fine ≠ W.
 - Outdoor offset: does the curve use the corrected value (then +1 K reads warmer, lowers the
   flow and moves the curve's edges and every outdoor threshold: frost protection, AT-Abschaltgrenze,
-  cooling release), and does the controller keep values finer than 1 K (VWS-36)?
-  `plans/heating-curve-tuning.md` step 0.8
+  cooling release), and does the controller keep values finer than 1 K (VWS-36)? Not needed for
+  now (owner, 2026-12-22). Test: give ebusd installer access (T70), write 0.5 with the raw value
+  just below a curve edge, `read -f` offset, `uih OutsideTemp`, `mc`/`uih FlowTempDesired`; write 0 back.
 - hcmode `cooling` never seen yet; the cooling release (VWS-16 [ASSUMED]); does `TempDesired`
   move it; does heating mode `off` leave cooling running (VWS-15)?
   `plans/heating-cycling-from-ehp.md` step 14

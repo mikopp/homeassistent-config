@@ -8,13 +8,12 @@ this file and its sub-plans at commit `3036d18`; earlier detail at `4956e8a`, `9
 ## Overview
 
 Goal: stable room temperatures from the geoTHERM's own weather compensation alone: the heating
-curve (slope), `mc/TempDesired` (parallel shift) and the outdoor offset, plus balancing of the
+curve (slope) and `mc/TempDesired` (parallel shift), plus balancing of the
 floor loops. The reference is the rooms (indoor Ecowitt sensors), not a setting (owner).
 
 State (12-22): curve **0.11** / `TempDesired` **22.5** since 12-08; ground-floor loops closed ½ turn
 12-14, spread accepted 12-22. Level right at outdoor −3…+4 °C. Open: check the setting at the first
-mild (+7…+10) and cold (−7…−10) spells (2.8), the offset test (0.8, blocked on ebusd installer
-access), the sunny-day mode switch (5.2, blocked on Loxone `warm_enough`).
+mild (+7…+10) and cold (−7…−10) spells (2.8) and the sunny-day mode switch (5.2, blocked on Loxone `warm_enough`).
 
 Knowledge already distilled: room targets, sensors, per-room rules and how the level is judged
 (house mean h, extract air, bathroom floor, qualifying days, settle time): `doc/heating/rooms.md`.
@@ -36,7 +35,7 @@ writer disarmed).
   swing ≈ 1 K across a band: no curve holds ±0.3 K everywhere (step heights fixed, VWS-30).
 - **Levers:** `TempDesired` moves the staircase on both axes (half degrees: VWS-30); the slope only
   stretches it along the outdoor axis (too warm mild and right cold: too steep); the outdoor offset
-  (owner: 0) is a trim lever, see 0.8. Room-to-room differences are loops, not the curve.
+  stays 0 (owner, 12-22: not needed; device VWS-36). Room-to-room differences are loops, not the curve.
 - **Decision table** (a guide, owner 11-28; h over ≥ 4 qualifying days, extract air agreeing, never
   taking the bathroom below 21.7; read fine setpoint and W before, check W moved after; a step that
   leaves W unchanged is no change):
@@ -45,8 +44,7 @@ writer disarmed).
   |---|---|---|
   | > +0.5 K | `TempDesired` down to the next value that lowers W | from x.0 −0.5; from x.5 −1.0 |
   | < −0.5 K | `TempDesired` up to the next value that raises W | from x.5 +0.5; from x.0 +1.0 |
-  | +0.3 … +0.5 K | outdoor offset up (first one is the 0.8 test) | +0.5 K (1 K if rounded) |
-  | −0.5 … −0.3 K | outdoor offset down | −0.5 K (or 1 K) |
+  | 0.3 … 0.5 K either way | leave alone (less than half a W step; offset not used) | — |
   | within ±0.3 mild, < −0.3 cold | slope up (compute W per band first) | 0.01 |
   | within ±0.3 cold, > +0.3 mild | slope down | 0.01 |
   | within ±0.3, rooms out of band | no curve change: loops | — |
@@ -72,22 +70,9 @@ Windows to ignore in every analysis: 11-26 20:40–20:47, 11-27 20:15–20:25, 1
 - [DONE] 0.1–0.7, 0.9, 0.12, 1.x, 2.1–2.7, 3.1 (balancing: 3.1b–d), 3.2, 3.3, 4.3, 4.5–4.10,
   5.1, 6.1. [DROPPED] 0.10, 0.11, 3.1a, 4.1, 4.2, 4.4. Results in the knowledge homes above;
   detail at `3036d18`.
-- [TODO] **0.8** Outdoor offset hypotheses, tested at the first offset change the table calls
-  for (or earlier if the owner wants it settled): (a) the curve uses the corrected value, (b) the
-  unit keeps values finer than 1 K. If (a), +0.5 K moves every edge 0.5 K and averages ≈ −0.12 K
-  flow. Side effects (accepted): frost protection, `OtShutdownLimit` and the cooling release move
-  with it; re-check before the cooling season. Settles VWS-36. Procedure, mild weather away from
-  3 °C and the cut-off:
-  1. `read -f`: `ehp OutsideTempOffset` (expect 0), `ehp OutsideTemp`, `uih OutsideTemp`, the
-     broadcast, `mc FlowTempDesired`.
-  2. `ebusctl write -c ehp OutsideTempOffset 0.5`, read back `-f`: 0.5 → (b) holds; 0 or 1 →
-     rounded; error → rejected.
-  3. Step 1 again: raw `ehp` unchanged while broadcast/`uih` and the setpoint move → (a) holds.
-     Nothing moves → no lever: write 0 back, drop the offset rows.
-  Blocked (12-22): the write needs installer access in ebusd (device T70); attempt changed
-  nothing. Next: the owner grants ebusd installer access (owner-side ebusd config or `auth`),
-  then the procedure as above. Conditions 12-22 08:44 were ideal (raw 3.25, edge +3.4: +0.5 K
-  should drop fine 26.5 → 25.0, W 26 → 25).
+- [DONE] **0.8** Outdoor offset: not needed (owner, 12-22); the write needs ebusd installer
+  access (device T70). The open question and its test moved to device `behaviour.md` Open
+  questions (VWS-36). Offset stays 0.
 - [TODO] **2.8** Check the 2.7 forecast at the first spell of ≥ 3 qualifying days near +7…+10 and
   near −7…−10 (daily means of all rooms, extract air 07–20 h, h); correct the fit. The table
   assumed living − bathroom ≈ 1.1 K; after the loop step it is ≈ 0.6–0.8, so the living column
@@ -132,7 +117,6 @@ mean run ≥ 20 min.
 
 ## Knowledge homes
 
-- Device docs `doc/devices/vaillant-vws-83-2/`: 0.8 → VWS-36.
 - `doc/heating/notes.md` "Owner-side configuration": any new setting.
 - `doc/heating/rooms.md`: a changed room target or judging rule (owner).
 - Story (the 0.13-curve episode, the spike analysis, the curve history) →
@@ -140,8 +124,9 @@ mean run ≥ 20 min.
 
 ## Status
 
-- [TODO] 2.8 (weather), 0.8 (blocked: ebusd installer access, T70), 5.2 (blocked on `warm_enough`);
-  [DROPPED] 0.13 (not testable at 0.11 / 22.5)
+- [TODO] 2.8 (weather), 5.2 (blocked on `warm_enough`)
+- [DONE] 0.8 (offset not needed, open question in device docs); [DROPPED] 0.13 (not testable at
+  0.11 / 22.5)
 - [DONE] everything else (Steps)
 - [TODO] Close
 

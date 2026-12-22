@@ -113,7 +113,8 @@ the curve, `TempDesired` or the outdoor offset (targets, sensors, house mean h).
   documented as a delay only (device VWS-6). Whether the room temperature is ignored then is
   UNPROVEN (likely, with Raumaufschaltung `Keine`). Both: `plans/heating-cycling-from-ehp.md`
   step 18.
-- Outdoor calibration `ehp/OutsideTempOffset` 0 K (owner, 2026-11-21); `mc/OtShutdownLimit`
+- Outdoor calibration `ehp/OutsideTempOffset` 0 K (owner, 2026-11-21), not used as a tuning lever
+  (owner, 2026-12-22; a write needs ebusd installer access, device T70); `mc/OtShutdownLimit`
   15 °C at last read.
 - Heating curve **0.11**, `TempDesired` **22.5** since 2026-12-08 (owner, read back, device T67),
   read by `sensor.geotherm_heating_curve`; why this pair: device VWS-30 (the setpoint steps). Room
