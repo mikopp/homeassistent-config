@@ -38,20 +38,21 @@ read back on the same path under `N/`, on demand with an empty payload to `R/`.
   touch the same setting. The minimum SoC is never written here.
 
 ### Decisions
-- **D1 Due:** last full charge older than `input_number.victron_full_charge_interval` (proposed: 14
-  days, Q1), and the last attempt is at least 3 days old, so a battery that never gets full is not
+- **D1 Due:** last full charge older than `input_number.victron_full_charge_interval` (14
+  days, owner), and the last attempt is at least 3 days old, so a battery that never gets full is not
   charged from the grid every night.
 - **D2 Start 22:00** (owner), only if the enable switch is on and the state reads 10, 11 or 12.
   Any other state means BatteryLife or an owner setting is active: do not start, notify.
 - **D3 Charge power 2 kW** (owner). 16 kWh / 2 kW = 8 h; with conversion losses and the slower end
-  of the charge, about 9-10 h from empty (estimate). From a true 40 %: about 5-6 h.
+  of the charge, about 9-10 h from empty (estimate). The minimum SoC normally
+  leaves 30 % (owner; the Cerbo read 40 % on 2026-12-22), so about 6-7 h, if the shown SoC is right.
 - **D4 "Full" is judged by voltage, not SoC:** battery voltage at or above a threshold for 30 min
   without a break, with the GX alive (VIC-10 signals). Proposed threshold 55.2 V (3.45 V per cell at
   16 cells) `[ASSUMED]`, settled by step 1. The shown SoC may read 100 % far too early.
 - **D5 Balancing:** after "full", hold for 60 more minutes, then release.
 - **D6 Any full charge counts:** the "full" detection always runs, so a solar full charge also
   stamps the last-full time and postpones the next night charge.
-- **D7 Time limit 10:00** (proposed, Q2): release even if not full, and notify with voltage and SoC.
+- **D7 Time limit 10:00** (owner; 12 h window): release even if not full, and notify with voltage and SoC.
 - **D8 Order:** start = limit first, confirmed by read-back, then state 9, so it never charges at full
   power. Release = state 10 first, then the limit back to -1.
 - **D9 Only undo our own changes:** release writes state 10 only if it still reads 9, and -1 only if
@@ -60,6 +61,9 @@ read back on the same path under `N/`, on demand with an empty payload to `R/`.
   inside the window continue, otherwise release.
 - **D11 Every write is confirmed by read-back** (retry, then notify). A failed start releases again;
   a failed release keeps the flag on, repeats every 5 min and notifies once.
+
+- **D12 No interlock with the car** (owner): evcc keeps the total grid draw at or below 10 kW, so it
+  reduces the car's power when the battery charges at the same time.
 
 ### Alternatives rejected
 - BatteryLife: collides with evcc (owner).
@@ -101,12 +105,6 @@ read back on the same path under `N/`, on demand with an empty payload to `R/`.
 Additive: power and energy accounting (VIC-5, VIC-6) stay unchanged. It is the package's first
 control path and first state machine, so Close adds a new design section (next free ID).
 
-## Open questions (owner)
-- **Q1** Interval of 14 days?
-- **Q2** Latest end 10:00? An 06:00 end would often stop before full.
-- **Q3** Is the grid connection fine with 2 kW on top of a car charging at full power? Proposed: no
-  interlock. Otherwise skip the start, or pause, while `sensor.wallbox_power` is high.
-
 ## Steps
 
 ### Phase 1: facts (no code)
@@ -116,7 +114,7 @@ control path and first state machine, so Close adds a new design section (next f
 2. [TODO] Owner reads, changes nothing: number of cells and highest / lowest cell voltage (Daly app),
    charge voltage and discharge current limits (Cerbo: battery, Parameters). Settles the 16-cell
    hypothesis and where the 59.0 V comes from.
-3. [TODO] Owner answers Q1-Q3.
+3. [DONE] Owner decisions 2026-12-22: 14 days (D1), end 10:00 (D7), no car interlock (D12).
 4. [TODO] Manual test by the owner, before any code: publish `MaxChargePower` 2000, then state 9; watch
    for 5 min that the charge stays at about 2 kW; then state 10 and `MaxChargePower` -1. Settles the
    `[ASSUMED]` limit in state 9, and that writes reach the GX through the HA broker.
@@ -141,7 +139,7 @@ control path and first state machine, so Close adds a new design section (next f
 12. [TODO] Close: done per doc/KNOWLEDGE.md#K-6
 
 ## Knowledge homes to update at Close
-- `doc/victron/design.md`: new section (control path, state machine, D1-D11 as far as in force).
+- `doc/victron/design.md`: new section (control path, state machine, D1-D12 as far as in force).
 - `doc/victron/notes.md`: entity map, read-back behaviour, confirmed battery facts.
 - Through the `record-learning` skill, only if confirmed: SoC drift and low-voltage hold.
 
@@ -150,4 +148,5 @@ control path and first state machine, so Close adds a new design section (next f
 - Changing the charge voltage or the BMS / converter settings.
 
 ## Status
-2026-12-22: plan written, awaiting the owner's approval. Nothing implemented. Next: Phase 1.
+2026-12-22: plan written, owner decisions in (step 3). Nothing implemented. Next: steps 1, 2 and 4
+(owner), then the owner's go for Phase 2.
