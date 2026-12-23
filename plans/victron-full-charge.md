@@ -25,7 +25,24 @@ BatteryLife is not used (owner: it collides with evcc).
   nearly linear, while the voltage stayed below 50 V at rest. About 20-25 points of error were
   already there on 11-29. No full charge in the chart: 11-24 peaked at 86 % and 53.3 V.
 - HYPOTHESIS: the BMS does not count the small standby drain but counts the short recharges.
-- Battery: LFP, about 16 kWh (owner). 16 cells in series: HYPOTHESIS (fits the voltages above).
+- Battery: custom-built LFP pack, sold as 48 V / 16 kWh with EVE LF280K cells, 280 Ah (owner's order, 2023).
+  The Cerbo's name "LG resu battery" is only how the CAN converter identifies itself.
+- 16 cells in series: inferred, not read. 53.2 V at 0 A and 94 % is 3.33 V per cell, typical for LFP that
+  full; 15 cells would be too high, 17 too low.
+
+| | Per cell | Pack (16 cells) |
+|---|---|---|
+| Cell maximum (EVE listings) | 3.65 V | 58.4 V |
+| BMS charge voltage limit (read) | 3.53 V | 56.5 V |
+| Peak of the charge 2026-12-22/23 | 3.41 V | 54.5 V |
+| "Full" threshold (D4) | 3.39 V | 54.2 V |
+| Nominal | 3.20 V | 51.2 V |
+| Lowest in the 30-day chart | 3.01 V | 48.1 V |
+| Cell minimum (EVE listings) | 2.50 V | 40.0 V |
+
+- HYPOTHESIS, second cause of the wrong SoC: the BMS counts with about 310 Ah, the cells are rated 280 Ah
+  (14.3 kWh). At a real 280 Ah it would show about 37 % at a true 30 %. Not to be changed before the
+  capacity is measured.
 
 ## Design approach
 
@@ -90,7 +107,7 @@ read back on the same path under `N/`, on demand with an empty payload to `R/`.
 - HA offline during a charge: the battery stays in "keep charged" and does not discharge until HA is
   back. It costs grid energy; charging itself stays under Victron and BMS control.
 - The GX charge voltage read 59.0 V (`vebus/276/Hub/ChargeVoltage`), 3.69 V per cell at 16 cells;
-  the usual LFP maximum is 3.65 V. Regular forced charges make this matter more. Step 2 checks it;
+  the cell maximum is 3.65 V (58.4 V). Regular forced charges make this matter more. Step 2 checks it;
   this plan does not change it. The BMS itself asks for at most 56.5 V (3.53 V per cell at 16 cells), and
   the battery never got above 54.5 V in the charge of 2026-12-22/23.
 - If the BMS cuts the charge off early (one cell high), the voltage may never hold for 30 min. The
@@ -130,7 +147,8 @@ control path and first state machine, so Close adds a new design section (next f
 2. [TODO] Owner reads, changes nothing.
    - Done 2026-12-23 (Cerbo, battery parameters): charge voltage limit 56.5 V, charge 150 A, discharge
      250 A. Converter display: 291 Ah at 94 %, so about 310 Ah full.
-   - Open: number of cells and highest / lowest cell voltage (Daly app); the charge voltage in force,
+   - Cell type from the owner's order, see the overview.
+   - Open: highest / lowest cell voltage near the end of a charge, and the number of cells (Daly app); the charge voltage in force,
      `system/0/Dc/Battery/ChargeVoltage` under `N/`, and whether DVCC has a charge voltage limit set.
      Settles the 16-cell hypothesis, the 59.0 V and why the charge levelled off at 54.4 V.
 3. [DONE] Owner decisions 2026-12-22: 14 days (D1; 7 days since 2026-12-23), end 10:00 (D7), no car interlock (D12).
