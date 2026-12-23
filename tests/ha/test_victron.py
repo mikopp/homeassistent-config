@@ -686,6 +686,7 @@ _ENABLED = "input_boolean.victron_full_charge_enabled"
 _LAST_FULL = "input_datetime.victron_last_full_charge"
 _ATTEMPT = "input_datetime.victron_last_full_charge_attempt"
 _FULL = "binary_sensor.victron_battery_full"
+_BATT_I = f"{_GX}/system/0/Dc/Battery/Current"
 _MAIN = "automation.victron_full_charge"
 _SCRIPTS = ("script.victron_gx_setting", "script.victron_full_charge_release")
 _NOTIFY = "notify.mobile_app_greywinds_iphone"
@@ -754,7 +755,8 @@ class _Charge:
 
     async def setup(self) -> None:
         await self.gx.start()
-        await wait_subscribed(self.hass, self.broker, *(f"{_GX}/{t}" for t, _ in _INPUTS.values()))
+        await wait_subscribed(self.hass, self.broker, _BATT_I,
+                              *(f"{_GX}/{t}" for t, _ in _INPUTS.values()))
         await self.call("input_number.set_value", "input_number.victron_full_charge_interval",
                         value=14)
         await self.arm()
@@ -844,20 +846,22 @@ class _Charge:
     def when(self, entity: str) -> float:
         return self.hass.states.get(entity).attributes["timestamp"]
 
-    async def feed(self, volts: float) -> None:
-        """One push of the GX: battery voltage with live load and grid."""
+    async def feed(self, volts: float, amps: float | None = 1.0) -> None:
+        """One push of the GX: battery voltage and current with live load and grid."""
+        if amps is not None:
+            await publish(self.hass, self.broker, _BATT_I, {"value": amps})
         values = _DEFAULTS | {"batt_v": volts}
         for key in ("batt_v", "ac_l1", "ac_l2", "ac_l3", "grid_l1", "grid_l2", "grid_l3"):
             await publish(self.hass, self.broker, f"{_GX}/{_INPUTS[key][0]}", {"value": values[key]})
         await self.hass.async_add_executor_job(self.broker.flush)
         await self.settle()
 
-    async def hold(self, volts: float, minutes: int) -> None:
-        """Keep the battery at `volts` for some minutes (load and grid expire after 120 s)."""
+    async def hold(self, volts: float, minutes: int, amps: float | None = 1.0) -> None:
+        """Keep the battery at `volts` and `amps` for some minutes (load and grid expire after 120 s)."""
         for _ in range(minutes):
-            await self.feed(volts)
+            await self.feed(volts, amps)
             await self.step(60)
-        await self.feed(volts)
+        await self.feed(volts, amps)
 
 
 @pytest.fixture
@@ -872,36 +876,63 @@ async def charge(ha: HomeAssistant, broker: Broker, clock: Clock) -> AsyncGenera
 
 
 async def test_full_needs_voltage_without_a_break_not_soc(charge: _Charge) -> None:
-    """D4/D6: 55.2 V for 30 min stamps the last full charge; SoC 100 % does not; a dip or a
+    """D4/D6: 54.2 V for 30 min stamps the last full charge; SoC 100 % does not; a dip or a
     silent GX restarts the 30 min. Works with the switch off."""
     await charge.switch(False)
     before = charge.when(_LAST_FULL)
     await publish(charge.hass, charge.broker, f"{_GX}/system/0/Dc/Battery/Soc", {"value": 100})
-    await charge.hold(55.19, 35)
+    await charge.hold(54.19, 35)
     assert charge.state(_FULL) == "off"
-    await charge.hold(55.2, 20)
-    await charge.hold(55.1, 1)  # dip
-    await charge.hold(55.2, 29)
+    await charge.hold(54.2, 20)
+    await charge.hold(54.1, 1)  # dip
+    await charge.hold(54.2, 29)
     assert charge.state(_FULL) == "off"
     assert charge.when(_LAST_FULL) == before
-    await charge.hold(55.2, 1)
+    await charge.hold(54.2, 1)
     assert charge.state(_FULL) == "on"
     stamped = charge.when(_LAST_FULL)
     assert abs(stamped - dt_util.utcnow().timestamp()) < 120
     # A full battery that stays full is not stamped again.
-    await charge.hold(55.3, 5)
+    await charge.hold(54.3, 5)
     assert charge.when(_LAST_FULL) == stamped
     assert not charge.gx.writes
+
+
+async def test_full_needs_almost_no_current(charge: _Charge) -> None:
+    """D4: the full voltage in the middle of a fast charge (54.4 V at 84 A, seen 2026-12-23) is
+    not full; the 30 min count from the moment the current is below 6 A, either direction."""
+    await charge.switch(False)
+    before = charge.when(_LAST_FULL)
+    await charge.hold(54.4, 35, amps=84)
+    await charge.hold(54.4, 35, amps=6)
+    await charge.hold(54.4, 35, amps=-6)
+    assert (charge.state(_FULL), charge.when(_LAST_FULL)) == ("off", before)
+    await charge.hold(54.4, 20, amps=5.9)
+    await charge.hold(54.4, 1, amps=20)  # current rises again
+    await charge.hold(54.4, 29, amps=5.9)
+    assert (charge.state(_FULL), charge.when(_LAST_FULL)) == ("off", before)
+    await charge.hold(54.4, 1, amps=5.9)
+    assert charge.state(_FULL) == "on"
+    assert charge.when(_LAST_FULL) > before
+
+
+async def test_full_not_confirmed_without_a_current(charge: _Charge) -> None:
+    """The BMS current was never published: unknown is not taken as "no current"."""
+    await charge.switch(False)
+    assert charge.state("sensor.victron_battery_current") in ("unknown", "unavailable")
+    await charge.hold(54.4, 31, amps=None)
+    assert charge.state("sensor.victron_battery_voltage") == "54.4"
+    assert charge.state(_FULL) == "off"
 
 
 async def test_full_not_confirmed_by_a_silent_gx(charge: _Charge) -> None:
     """Load and grid expire while the voltage (24 h expiry) keeps its old value: no full."""
     await charge.switch(False)
     before = charge.when(_LAST_FULL)
-    await charge.hold(56.0, 20)
+    await charge.hold(54.6, 20)
     for _ in range(30):
         await charge.step(60)
-    assert charge.state("sensor.victron_battery_voltage") == "56.0"
+    assert charge.state("sensor.victron_battery_voltage") == "54.6"
     assert charge.state(_FULL) == "off"
     assert charge.when(_LAST_FULL) == before
 
@@ -924,7 +955,7 @@ async def test_not_due_writes_nothing(charge: _Charge) -> None:
     # Solar filled the battery last week (D6): the next night stays idle.
     await charge.arm()
     await charge.switch(False)  # the 31 min pass 22:00
-    await charge.hold(55.5, 31)
+    await charge.hold(54.5, 31)
     stamped = charge.when(_LAST_FULL)
     assert dt_util.utcnow().timestamp() - stamped < 120
     # 21:59:30 of the next day with the detector's own stamp (battery empty again).
@@ -938,7 +969,7 @@ async def test_not_due_writes_nothing(charge: _Charge) -> None:
     await charge.arm()
     await charge.switch(False)
     await charge.jump(21, 28, days=1)
-    await charge.hold(55.5, 31)  # until 21:59
+    await charge.hold(54.5, 31)  # until 21:59
     assert charge.state(_FULL) == "on"
     await charge.stamp(_LAST_FULL, dt_util.now() - timedelta(days=30))
     await charge.switch(True)
@@ -964,18 +995,18 @@ async def test_start_order_and_release_after_the_hold(charge: _Charge) -> None:
     assert abs(charge.when(_ATTEMPT) - dt_util.utcnow().timestamp()) < 60
     assert charge.titles() == ["Victron: full charge started"]
 
-    await charge.hold(55.4, 30)
+    await charge.hold(54.4, 30)
     assert charge.state(_FULL) == "on"
     full = charge.when(_LAST_FULL)
-    await charge.hold(55.4, 58)
+    await charge.hold(54.4, 58)
     assert (charge.state(_ACTIVE), len(charge.gx.writes)) == ("on", 2)
-    await charge.hold(55.4, 3)
+    await charge.hold(54.4, 3)
     assert charge.state(_ACTIVE) == "off"
     assert charge.gx.writes[2:] == [(_STATE, 10), (_LIMIT, -1)]
     assert charge.when(_LAST_FULL) == full
     assert charge.titles()[-1] == "Victron: full charge ended"
     assert "full reached" in charge.notifications[-1].data["message"]
-    assert "55.4 V" in charge.notifications[-1].data["message"]
+    assert "54.4 V" in charge.notifications[-1].data["message"]
 
 
 async def test_time_limit_releases_and_reports_not_full(charge: _Charge) -> None:
@@ -1188,10 +1219,10 @@ async def test_full_close_to_the_time_limit_releases_once(charge: _Charge) -> No
     await charge.start()
     await charge.jump(9, 0, days=1)
     charge.gx.writes.clear()
-    await charge.hold(55.4, 31)
+    await charge.hold(54.4, 31)
     assert charge.state(_FULL) == "on"
     assert charge.state(_ACTIVE) == "on"
-    await charge.hold(55.4, 30)
+    await charge.hold(54.4, 30)
     assert charge.state(_ACTIVE) == "off"
     assert charge.gx.writes == [(_STATE, 10), (_LIMIT, -1)]
     assert charge.titles()[-1] == "Victron: full charge ended"

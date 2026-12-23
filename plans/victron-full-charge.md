@@ -15,9 +15,16 @@ BatteryLife is not used (owner: it collides with evcc).
 | 22:51 | "Keep batteries charged" | 52.7 V at +100 A | 58 % |
 | 23:00 | back to without BatteryLife | 52.0 V at -11.7 A, discharging | 63 % |
 
-- HYPOTHESIS: the battery was nearly empty, the shown SoC was wrong, and a low-voltage cut-off held
-  the discharge until the voltage recovered. Alternative, not excluded: the mode change cleared a
-  stuck state.
+- The battery was nearly empty and the shown SoC wrong (VRM charts, night of 2026-12-22/23): the charge
+  took 18.7 kWh AC (about 16 kWh DC at 87 %; about 280 Ah estimated from the current chart) while
+  the shown SoC rose by only 44 points, about 7 kWh. It read 99 % from about 00:20, still at
+  nearly 100 A.
+- HYPOTHESIS: a low-voltage cut-off held the discharge until the voltage recovered. Alternative, not
+  excluded: the mode change cleared a stuck state.
+- Drift (VRM, 30 days): the resting SoC rose from 31 % (11-30) to 55 % (12-22), about 1.1 points a day,
+  nearly linear, while the voltage stayed below 50 V at rest. About 20-25 points of error were
+  already there on 11-29. No full charge in the chart: 11-24 peaked at 86 % and 53.3 V.
+- HYPOTHESIS: the BMS does not count the small standby drain but counts the short recharges.
 - Battery: LFP, about 16 kWh (owner). 16 cells in series: HYPOTHESIS (fits the voltages above).
 
 ## Design approach
@@ -38,8 +45,8 @@ read back on the same path under `N/`, on demand with an empty payload to `R/`.
   touch the same setting. The minimum SoC is never written here.
 
 ### Decisions
-- **D1 Due:** last full charge older than `input_number.victron_full_charge_interval` (14
-  days, owner), and the last attempt is at least 3 days old, so a battery that never gets full is not
+- **D1 Due:** last full charge older than `input_number.victron_full_charge_interval` (7
+  days, owner 2026-12-23, was 14; about 8 points of drift at the rate above), and the last attempt is at least 3 days old, so a battery that never gets full is not
   charged from the grid every night.
 - **D2 Start 22:00** (owner), only if the enable switch is on and the state reads 10, 11 or 12.
   Any other state means BatteryLife or an owner setting is active: do not start, notify.
@@ -49,9 +56,11 @@ read back on the same path under `N/`, on demand with an empty payload to `R/`.
   value; it is a fixed number, no control loop. 16 kWh / 2 kW = 8 h from empty, plus the slower end
   of the charge. The minimum SoC normally leaves 30 % (owner; the Cerbo read 40 % on 2026-12-22), so
   about 6 h, if the shown SoC is right.
-- **D4 "Full" is judged by voltage, not SoC:** battery voltage at or above a threshold for 30 min
-  without a break, with the GX alive (VIC-10 signals). Proposed threshold 55.2 V (3.45 V per cell at
-  16 cells) `[ASSUMED]`, settled by step 1. The shown SoC may read 100 % far too early.
+- **D4 "Full" is judged by voltage and current, not SoC:** battery voltage at least 54.2 V and current
+  below 6 A (either direction) for 30 min without a break, with the GX alive (VIC-10 signals). Basis:
+  the charge of 2026-12-22/23, one charge only. It peaked at 54.5 V, so the first proposal of 55.2 V
+  would never have triggered; it stood at 54.4 V with near 0 A from about 03:20 to 06:30. Voltage
+  alone is not enough: 54.4 V was also reached around 01:00 at over 80 A.
 - **D5 Balancing:** after "full", hold for 60 more minutes, then release.
 - **D6 Any full charge counts:** the "full" detection always runs, so a solar full charge also
   stamps the last-full time and postpones the next night charge.
@@ -96,6 +105,7 @@ read back on the same path under `N/`, on demand with an empty payload to `R/`.
 | `input_datetime.victron_last_full_charge_attempt` | last start |
 | `sensor.victron_ess_state`, `sensor.victron_max_charge_power` | MQTT read-back, with `default_entity_id` (VIC-12) and `expire_after` |
 | `binary_sensor.victron_battery_full` | D4, `delay_on` 30 min |
+| `sensor.victron_battery_current` | BMS current, input of D4 |
 
 - Both settings can stay unchanged for weeks and the GX publishes on change only, so their sensors
   expire. Before each use, request them through `R/` and wait for the answer.
@@ -114,13 +124,12 @@ control path and first state machine, so Close adds a new design section (next f
 ## Steps
 
 ### Phase 1: facts (no code)
-1. [TODO] Evaluate the manual full charge of 2026-12-22/23 from the HA history: highest voltage, how
-   long at or above 55.2 V, current at the end, SoC jumps. Fixes the D4 threshold and duration.
-   Needs: owner screenshots or a session with ha-mcp.
+1. [DONE] Manual full charge of 2026-12-22/23 evaluated from the owner's VRM charts (values read off
+   the charts, so approximate). Result: D4 and the overview.
 2. [TODO] Owner reads, changes nothing: number of cells and highest / lowest cell voltage (Daly app),
    charge voltage and discharge current limits (Cerbo: battery, Parameters). Settles the 16-cell
    hypothesis and where the 59.0 V comes from.
-3. [DONE] Owner decisions 2026-12-22: 14 days (D1), end 10:00 (D7), no car interlock (D12).
+3. [DONE] Owner decisions 2026-12-22: 14 days (D1; 7 days since 2026-12-23), end 10:00 (D7), no car interlock (D12).
 4. [TODO] Manual test by the owner, before any code: publish `MaxChargePower` 2300, then state 9; watch
    for 5 min that the battery (DC) charges at about 2 kW, and note the AC and DC power; then state 10 and `MaxChargePower` -1. Settles the
    `[ASSUMED]` limit in state 9, its AC side and the D3 value, and that writes reach the GX through the HA broker.
@@ -144,7 +153,7 @@ control path and first state machine, so Close adds a new design section (next f
 9. [DONE] Full `.github/scripts/ci-local.sh`.
 
 ### Phase 3: deploy and confirm
-10. [TODO] Owner: `git pull`, restart HA, set the interval, set the last-full time to the manual
+10. [TODO] Owner: `git pull`, restart HA, check the interval (7 days), set the last-full time to the manual
     charge, then turn the switch on.
 11. [TODO] Confirm on the first real night charge: about 2 kW DC, full detected, back in state 10, limit
     -1, battery discharges afterwards. Until then nothing here counts as a learning.
@@ -162,8 +171,8 @@ control path and first state machine, so Close adds a new design section (next f
 ## Status
 Phase 2 (steps 5-9) is implemented in `packages/victron.yaml`, tested in `tests/ha/test_victron.py`.
 Not deployed, nothing confirmed on the real system. The owner chose to code
-before Phase 1: steps 1, 2 and 4 are open, and 2300 W (release script variables), 55.2 V and 30 min
-(`victron_battery_full`) are still `[ASSUMED]`. The switch is off until the owner turns it on.
+before Phase 1: steps 2 and 4 are open and 2300 W (release script variables) is still `[ASSUMED]`.
+2026-12-23: D4 changed to 54.2 V and below 6 A for 30 min, interval to 7 days (owner). The switch is off until the owner turns it on.
 
 As built, beyond the design above:
 - The GX settings are read and written by `script.victron_gx_setting`, the release by
@@ -176,13 +185,17 @@ As built, beyond the design above:
   10:00 limit still ends the charge.
 
 Open doubts (hypotheses, untested on the system):
+- The D4 numbers come from one fast charge read off a chart; the end of a 2 kW charge may look different.
+- By day, changing solar power or load can push the current past 6 A and restart the 30 min, so a
+  solar full charge may be missed. The cost is one unneeded night charge.
+- A nearly empty battery may need longer than the window to 10:00 (8 h plus the slower end).
 - `+` for the portal id in the two read-back topics assumes one GX on the broker.
 - An owner limit of exactly 2300 W at the start counts as ours and is reset at release.
 - Not covered: active flag lost by a crash AND the GX silent in the first 5 min after start, or
   lost during a charge that kept an owner's limit; the battery then stays in state 9.
-- A vanished BMS service while the GX lives keeps the last voltage for up to 24 h.
+- A vanished BMS service while the GX lives keeps the last voltage and current for up to 24 h.
 
-Before step 10: the interval helper starts at its minimum (7 days) until set, and a never-set last
-attempt is today's date, so no start in the first 3 days unless it is set back.
+Before step 10: the interval helper starts at its minimum, the wanted 7 days. A never-set last
+attempt reads today's date, so no start in the first 3 days unless it is set back.
 
-Next: steps 1, 2 and 4 (owner), then 10-12.
+Next: steps 2 and 4 (owner), then 10-12.

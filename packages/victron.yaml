@@ -149,6 +149,20 @@ mqtt:
       device: *victron_device
       value_template: "{% if value_json is defined and value_json.value is not none %}{{ value_json.value | round(2) }}{% endif %}"
 
+    # Battery current (BMS), + = charging. Input of binary_sensor.victron_battery_full.
+    # 24 h expire_after like the voltage: it can sit at 0 A for a long time.
+    - name: "Victron Battery Current"
+      unique_id: "victron_battery_current"
+      default_entity_id: sensor.victron_battery_current
+      state_topic: "N/c0619ab4c19e/system/0/Dc/Battery/Current"
+      unit_of_measurement: "A"
+      device_class: current
+      state_class: measurement
+      expire_after: 86400
+      icon: mdi:current-dc
+      device: *victron_device
+      value_template: "{% if value_json is defined and value_json.value is not none %}{{ value_json.value | round(2) }}{% endif %}"
+
     # ── Grid — 3-phase via MultiPlus AC-in ────────────────────────────────────
     # Per-phase sensors for phase-balance diagnostics.
     # All energy calculations use the combined total (see template section).
@@ -489,8 +503,9 @@ template:
           and states('sensor.victron_multiplus_dc_power') not in ['unavailable', 'unknown'] }}
 
   # ── Battery full ──────────────────────────────────────────────────────────
-  # Full = voltage at or above the threshold for 30 min without a break, GX alive. The SoC is not
-  # used. Both numbers are unverified → plans/victron-full-charge.md step 1
+  # Full = voltage at or above the threshold AND almost no current for 30 min without a break, GX
+  # alive. Voltage alone is not enough: it is as high in the middle of a fast charge. The SoC is
+  # not used, it drifts. Numbers from one charge → plans/victron-full-charge.md D4
   - binary_sensor:
       - name: "Victron Battery Full"
         unique_id: victron_battery_full
@@ -501,9 +516,11 @@ template:
         # No availability on purpose: while unavailable the running delay_on is not cancelled.
         state: >
           {{ has_value('sensor.victron_battery_voltage')
+             and has_value('sensor.victron_battery_current')
              and has_value('sensor.victron_ac_load_total_power')
              and has_value('sensor.victron_grid_total_power')
-             and states('sensor.victron_battery_voltage') | float >= 55.2 }}
+             and states('sensor.victron_battery_voltage') | float >= 54.2
+             and states('sensor.victron_battery_current') | float | abs < 6 }}
 
   # On for 5 min after HA start: the window of "Victron Full Charge Recover".
   - trigger:
