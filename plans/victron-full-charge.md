@@ -91,7 +91,8 @@ read back on the same path under `N/`, on demand with an empty payload to `R/`.
   back. It costs grid energy; charging itself stays under Victron and BMS control.
 - The GX charge voltage read 59.0 V (`vebus/276/Hub/ChargeVoltage`), 3.69 V per cell at 16 cells;
   the usual LFP maximum is 3.65 V. Regular forced charges make this matter more. Step 2 checks it;
-  this plan does not change it.
+  this plan does not change it. The BMS itself asks for at most 56.5 V (3.53 V per cell at 16 cells), and
+  the battery never got above 54.5 V in the charge of 2026-12-22/23.
 - If the BMS cuts the charge off early (one cell high), the voltage may never hold for 30 min. The
   time limit then ends the charge and the notification reports it.
 
@@ -126,9 +127,12 @@ control path and first state machine, so Close adds a new design section (next f
 ### Phase 1: facts (no code)
 1. [DONE] Manual full charge of 2026-12-22/23 evaluated from the owner's VRM charts (values read off
    the charts, so approximate). Result: D4 and the overview.
-2. [TODO] Owner reads, changes nothing: number of cells and highest / lowest cell voltage (Daly app),
-   charge voltage and discharge current limits (Cerbo: battery, Parameters). Settles the 16-cell
-   hypothesis and where the 59.0 V comes from.
+2. [TODO] Owner reads, changes nothing.
+   - Done 2026-12-23 (Cerbo, battery parameters): charge voltage limit 56.5 V, charge 150 A, discharge
+     250 A. Converter display: 291 Ah at 94 %, so about 310 Ah full.
+   - Open: number of cells and highest / lowest cell voltage (Daly app); the charge voltage in force,
+     `system/0/Dc/Battery/ChargeVoltage` under `N/`, and whether DVCC has a charge voltage limit set.
+     Settles the 16-cell hypothesis, the 59.0 V and why the charge levelled off at 54.4 V.
 3. [DONE] Owner decisions 2026-12-22: 14 days (D1; 7 days since 2026-12-23), end 10:00 (D7), no car interlock (D12).
 4. [TODO] Manual test by the owner, before any code: publish `MaxChargePower` 2300, then state 9; watch
    for 5 min that the battery (DC) charges at about 2 kW, and note the AC and DC power; then state 10 and `MaxChargePower` -1. Settles the
