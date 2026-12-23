@@ -160,8 +160,8 @@ control path and first state machine, so Close adds a new design section (next f
 - Changing the charge voltage or the BMS / converter settings.
 
 ## Status
-Phase 2 (steps 5-9) is implemented in `packages/victron.yaml`, tested in `tests/ha/test_victron.py`
-(not run: `tests/e2e`). Not deployed, nothing confirmed on the real system. The owner chose to code
+Phase 2 (steps 5-9) is implemented in `packages/victron.yaml`, tested in `tests/ha/test_victron.py`.
+Not deployed, nothing confirmed on the real system. The owner chose to code
 before Phase 1: steps 1, 2 and 4 are open, and 2300 W (release script variables), 55.2 V and 30 min
 (`victron_battery_full`) are still `[ASSUMED]`. The switch is off until the owner turns it on.
 
