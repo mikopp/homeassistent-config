@@ -21,8 +21,11 @@ Key facts:
   drive's stop, device SBP-10, SBP-27). Nothing above 100 is sent.
 - Conversion slat angle → tilt position (PG-4.6):
   `INT(slat / max_tilt × 100 + corr)`, `corr = 6` below 20°, `5.5` below 69°, else `0.5`.
-- The terrasse faces `input_number.pergola_wall_azimuth` (204°, SSW). Sun can reach it only while
-  `wall_azimuth − 90 ≤ azimuth ≤ wall_azimuth + 90` (114°–294°). Derived, never hardcoded.
+- The terrasse faces `input_number.pergola_wall_azimuth` (204°, SSW: the view out of the
+  window). The house wall runs perpendicular to it (114°–294°); the slat pivot axes run along
+  it, so the slats open toward east / west (diagram `img/effective-sun-angle.svg`). Sun can
+  reach the terrasse only while `wall_azimuth − 90 ≤ azimuth ≤ wall_azimuth + 90` (114°–294°).
+  Derived, never hardcoded.
 - Heating vs cooling season comes only from `input_boolean.pergola_heating`, which
   `automation.pergola_sync_heating_from_indicator` drives from `sensor.heating_cooling_indicator`.
   Room temperature is not used.
@@ -186,6 +189,8 @@ Slat angle (hardware):         0° Flat ──► 90° Vertical ──► 122° 
 - Dead zone: slat 122.1°–180° is unreachable (device SBP-27); such results fall back to
   `max_tilt`.
 
+![Slat geometry, inputs and the shared angle line](img/slat-geometry.svg)
+
 ### PG-3.2 Geometry inputs and derived constants
 
 Baselines are the helper values; the physical slat is in the device README Identity.
@@ -196,14 +201,15 @@ Baselines are the helper values; the physical slat is in the device README Ident
 | `d` pivot spacing | `input_number.pergola_slat_pivot_spacing` | 20 cm (centre to centre) |
 | `t` slat thickness | `input_number.pergola_slat_thickness` | 3 cm |
 | `max_tilt` | `input_number.pergola_max_tilt_angle` | 122° |
-| `R` overlap ratio | `sqrt(d² + t²) / w` | 0.91926 |
-| `PHI` thickness offset | `degrees(atan(t / d))` | 8.53° |
+| `D_RATIO` | `d / sqrt(w² + t²)` (pivot spacing over slat diagonal) | 0.90075 |
+| `BETA` (β) thickness offset | `degrees(atan(t / w))` (angle between face and diagonal) | 7.77° |
 | `SAFETY_BUFFER` | fixed 5° (standard flip guard, flip-range buffer, `COOLING_LOWER_BOUND` loop) | 5° |
+| `LB_BUFFER` | fixed 2° (`COOLING_LOWER_BOUND` kept inside the shade limit) | 2° |
 | `DB` | `input_number.pergola_deadband_angle` (PG-5) | 5° |
 | `AZIMUTH_MIN/MAX` | `wall_azimuth ∓ 90` | 114° / 294° |
 
-R and PHI are computed inline in each template from the three geometry helpers; no formula
-hardcodes them.
+D_RATIO and BETA are computed inline in each template from the three geometry helpers; no
+formula hardcodes them.
 
 ## PG-4 Tilt formulas & dispatch
 
@@ -226,22 +232,35 @@ A_eff = sun_height        if azimuth <  wall_azimuth   # morning, sun east of th
 Rounded to 0.1°. At `delta_phi = ±90°` A_eff = elevation (or 180 − elevation); at `delta_phi = 0`
 both branches give 90°.
 
+![Effective sun angle: top view and side view in the slat plane](img/effective-sun-angle.svg)
+
 ### PG-4.2 Shade-limit angles (raw sensors, no buffer)
 
 ```
-MaxOpenEast (moe) = A_eff + PHI + degrees(asin(R × sin(radians(A_eff))))
+MaxOpenEast (moe) = A_eff − BETA + degrees(asin(D_RATIO × sin(radians(A_eff))))
     # sensor.pergola_max_open_east_morning_cooling_angle
     # MINIMUM back-face slat angle that still gives 100 % shade from eastern sun
-MaxOpenWest (mow) = A_eff + PHI − degrees(asin(R × sin(radians(A_eff))))
-    # sensor.pergola_max_open_west_cooling_angle; sign is +PHI (−PHI is wrong)
+MaxOpenWest (mow) = A_eff + BETA − degrees(asin(D_RATIO × sin(radians(A_eff))))
+    # sensor.pergola_max_open_west_cooling_angle
     # MAXIMUM front-face slat angle that still gives 100 % shade; valid for all A_eff,
-    # continuous at A_eff = 90° (31.7°); exceeds 90° for A_eff > ~128°
+    # continuous at A_eff = 90° (33.5°, = the heating floor PG-4.4); exceeds 90° for A_eff > ~128°
 ```
 
+Full shade iff a slat's shadow seen from the sun, `w·|sin(θ − A)| + t·|cos(θ − A)|`, is at least
+the projected pivot spacing `d·sin A`; the light gap lies between mow and moe, centred on θ = A.
+Rests on: the slat outline (device SBP-30). moe uses its solid top-east / bottom-west corners
+(exact with t); mow and LB use the leg tips, whose vertical overlap in the closed joint
+(≈ 2.5–2.9 cm, computed from the measured legs) keeps LB inside the shade zone with t = 3 cm.
+Unverified on the roof: plan `plans/pergola-slat-shade-geometry.md` field check.
+
+![Full-shade condition and the limits moe and mow](img/shade-condition.svg)
+
 `sensor.pergola_cooling_lower_bound` (`COOLING_LOWER_BOUND`, LB): the flip point `a_flip` is the
-largest integer A_eff in 1…90 with `moe(a) ≤ max_tilt − 5`; `LB = round(mow(a_flip), 0)`.
-Baseline: `a_flip = 57` (moe 116.0°; at 58° moe is 117.8°), `mow(57) = 15.1°` → **LB = 15°**.
-Re-derives when any geometry input or max_tilt changes; no formula hardcodes 15°.
+largest integer A_eff in 1…90 with `moe(a) ≤ max_tilt − 5`; `LB = floor(mow(a_flip) − 2)`.
+Baseline: `a_flip = 68` (moe 116.9°; at 69° moe is 118.5°), `mow(68) = 19.1°` → **LB = 17°**.
+Re-derives when any geometry input or max_tilt changes; no formula hardcodes 17°.
+
+![Shade limits, flip, lower bound and cooling targets versus A_eff](img/shade-limits-chart.svg)
 
 ### PG-4.3 Cooling (`sun_automatik_cooling`)
 
@@ -255,13 +274,14 @@ else:                                             # afternoon, or morning past t
     slat = max(A_eff − 90, LB)
 slat = clamp(slat, LB, max_tilt)
 ```
-- Morning dead zone (A_eff ≈ 32°–57°): A_eff + 90 > 122°, so 122° is used. Safe: moe stays
+- Morning dead zone (A_eff ≈ 32°–68°): A_eff + 90 > 122°, so 122° is used. Safe: moe stays
   ≤ 117° in this range, so 122° is inside the shade safe zone.
-- Flip: once moe > max_tilt − 5 (A_eff ≥ 58°) back-face blocking can no longer guarantee full
+- Flip: once moe > max_tilt − 5 (A_eff > ≈ 68.1°) back-face blocking can no longer guarantee full
   shade and the formula flips to front-face/closing. The 5° buffer makes the flip happen about two
   update cycles before shade loss would start.
-- LB = mow at the flip point: the most open front-face angle that still fully shades overhead /
-  high-east sun at the flip. At 15° summer noon (≈ 65° elevation) is still fully shaded.
+- LB = floor(mow(a_flip) − 2) = 17° (PG-4.2): the most open front-face angle that still fully
+  shades at the flip, 2° inside the limit. mow grows with A_eff, so LB stays inside the shade
+  zone for every A_eff after the flip.
 
 **Optimized (on)**: safe-zone max-open. Slat overlap makes a range of angles give 100 % shade;
 target the edge closest to vertical for more airflow.
@@ -344,19 +364,20 @@ real move.
 
 | Az | Elev | A_eff | moe | mow | Std slat (tilt) | Opt slat (tilt) | Heat slat (tilt) |
 |---|---|---|---|---|---|---|---|
-| 115° | 20° | 20.0 | 46.9 | 10.2 | 110.0 (90) | 90.0 (74) | 33.5 (32) |
-| 150° | 30° | 35.5 | 76.3 | 11.8 | 122 DZ (100) | 90.0 (74) | 35.5 (34) |
-| 140° | 40° | 43.0 | 90.4 | 12.7 | 122 DZ (100) | 95.4 (78) | 43.0 (40) |
-| 165° | 50° | 62.2 | 125.1 | 16.3 | 15 LB (18) | 11.3 (15) | 62.2 (56) |
-| 180° | 40° | 64.1 | 128.4 | 16.8 | 15 LB (18) | 11.8 (15) | 64.1 (58) |
-| 180° | 55° | 74.1 | 144.8 | 20.5 | 15 LB (18) | 15.5 (18) | 74.1 (61) |
-| 204° | 57° | 90.0 | 165.3 | 31.7 | 15 LB (18) | 26.7 (27) | 90.0 (74) |
-| 220° | 45° | 105.4 | 176.3 | 51.5 | 15.4 (18) | 46.5 (43) | 105.4 (86) |
-| 240° | 40° | 125.0 | 182.4 | 84.7 | 35.0 (34) | 79.7 (65) | 122 DZ (100) |
-| 260° | 30° | 145.1 | 185.4 | 121.9 | 55.1 (50) | 90.0 (74) | 122 DZ (100) |
+| 115° | 20° | 20.0 | 30.2 | 9.8 | 110.0 (90) | 90.0 (74) | 33.5 (32) |
+| 150° | 30° | 35.5 | 59.3 | 11.7 | 122 DZ (100) | 90.0 (74) | 35.5 (34) |
+| 140° | 40° | 43.0 | 73.1 | 12.9 | 122 DZ (100) | 90.0 (74) | 43.0 (40) |
+| 165° | 50° | 62.2 | 107.3 | 17.1 | 122 DZ (100) | 112.3 (92) | 62.2 (56) |
+| 180° | 40° | 64.1 | 110.5 | 17.7 | 122 DZ (100) | 115.5 (95) | 64.1 (58) |
+| 180° | 55° | 74.1 | 126.4 | 21.8 | 17 LB (19) | 16.8 (19) | 74.1 (61) |
+| 204° | 57° | 90.0 | 146.5 | 33.5 | 17 LB (19) | 28.5 (28) | 90.0 (74) |
+| 220° | 45° | 105.4 | 157.9 | 52.9 | 17 LB (19) | 47.9 (44) | 105.4 (86) |
+| 240° | 40° | 125.0 | 164.8 | 85.2 | 35.0 (34) | 80.2 (66) | 122 DZ (100) |
+| 260° | 30° | 145.1 | 168.4 | 121.8 | 55.1 (50) | 90.0 (74) | 122 DZ (100) |
 
 All rows are inside the azimuth window; outside it the state is `no_sun_behind_house`. The test
-anchor `A_eff = 67.9` gives optimized `mow − 5 = 13.0°`, standard 15.0°, heating 67.9°.
+anchor `A_eff = 67.9` (just before the flip) gives optimized `moe + DB = 121.7°`, standard 122°,
+heating 67.9°.
 
 ## PG-5 Deadband
 
