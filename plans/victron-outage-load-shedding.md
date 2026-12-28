@@ -23,9 +23,9 @@ Researched against HA 2026.12.3 (`ci/versions/ha/Dockerfile`). Entity ids were n
 |---|---|
 | D1 | `mc/TempDesiredLow` is lowered while heating is shed and set back afterwards: below 3 °C outdoor mode `off` still heats towards it, compressor included (device VWS-6). An approved exception to the heating note's "no HA logic" rule. |
 | D2 | evcc is not connected to HA yet; it will be, over MQTT, one loadpoint. Prerequisite: step 3. |
-| D3 | While the grid is away only the sun exception lets heating or hot water run again; a recovered SOC alone does not (planned default, see D5). evcc stays `off` throughout. |
+| D3 | While the grid is away, heating and hot water run again only through the sun exception or the recovered battery (D5). evcc stays `off` until the grid is back. |
 | D4 | Phone message on shed, on restore and when a write is not confirmed. |
-| D5 | OPEN: also end the shedding at a high SOC (parameter, e.g. 80 %) while the grid is away? With a nearly full battery an island system throttles PV, so the measured surplus looks too small although the sun would suffice. Recommendation: yes. |
+| D5 | Battery recovered to ≥ 80 % (parameter) while the grid is away: heating, frost floor and hot water go back to their saved values; below the 50 % threshold they are shed again at once. Why: with a nearly full battery an island system throttles PV, so the measured surplus looks too small although the sun would suffice. |
 
 ## Architecture
 
@@ -51,6 +51,7 @@ Changes no `VIC-n` rule; adds one new section "Outage load shedding" (next free 
 |---|---|
 | `input_boolean.victron_outage_shedding_enabled` | arming switch; switching it off while shed restores everything |
 | `input_number.victron_outage_soc_threshold` | 50 % |
+| `input_number.victron_outage_soc_recovered` | 80 % (must be above the threshold) |
 | `input_number.victron_outage_shed_delay` | 15 min |
 | `input_number.victron_outage_restore_delay` | 5 min |
 | `input_number.victron_outage_frost_floor` (D1) | 15 °C |
@@ -58,6 +59,7 @@ Changes no `VIC-n` rule; adds one new section "Outage load shedding" (next free 
 | `input_number.victron_outage_sun_hot_water_power` | 3600 W (hot water ~3.1–3.5 kW, device VWS-1) |
 | `input_number.victron_outage_sun_on_delay` / `_sun_off_delay` | 10 min / 20 min |
 | `input_boolean.victron_outage_shedding_active` | set by HA only: latch |
+| `input_boolean.victron_outage_battery_recovered` | set by HA only: on at ≥ 80 %, off below 50 % or when the latch resets (D5) |
 | `input_text.victron_outage_saved_{heating_mode,hot_water_mode,frost_floor,evcc_mode}` | set by HA only: captured value, `none` = nothing to restore |
 
 Helpers survive an HA restart in the middle of an outage; a runtime `scene.create` snapshot would
@@ -95,8 +97,9 @@ on changes of the grid signal, SOC, sun sensors and arming switch. Each run comp
 1. **Start shedding:** armed, outage `on` for ≥ shed delay, SOC < threshold → set the latch.
 2. **While latched and the grid is away:** per item, only with a valid read:
    - nothing saved → save the current value **first**;
-   - not covered by the sun, current value equals the saved one → write the shed value;
-   - covered by the sun, current value equals the shed one → write the saved value, keep it saved.
+   - not allowed, current value equals the saved one → write the shed value;
+   - allowed, current value equals the shed one → write the saved value, keep it saved.
+   - Allowed = covered by the sun or battery recovered (D5); never for evcc.
    - Any other value was set by hand: leave it.
 3. **Restore:** grid back for ≥ restore delay, or disarmed → per saved item:
    - still at the shed value → write the saved value, clear it once the read-back confirms;
@@ -144,7 +147,7 @@ electrical plan): passive heating would continue and nothing would need saving o
 ## Steps
 
 ### Phase 1: facts (no code)
-1. [TODO] Owner answers D5. Check live that all consumed entity ids exist.
+1. [TODO] Check live that all consumed entity ids exist.
 2. [TODO] Unit tests on the heat pump, each with the owner's consent and the original value
    written back. Record as T rows (`device-knowledge` skill):
    - `ebusctl read -f -c hwc OperatingMode`, write `off`, read, restore; once during a charge (H3);
@@ -168,7 +171,8 @@ electrical plan): passive heating would continue and nothing would need saving o
 9. [TODO] Tests in `tests/ha/test_victron.py` and `test_heating_comfort.py`:
    - thresholds: 14 vs 15 min, SOC 50 vs 49.9, SOC falling after the 15 min, 4 vs 5 min back;
    - capture and exact restore of every item; item already `off`; value changed by hand;
-   - outage returning before and during restore; SOC recovering while shed;
+   - outage returning before and during restore; SOC at 79.9 vs 80 % and falling back below
+     50 % while shed, evcc still `off`;
    - restart while shed; GX, ebusd or evcc unavailable; disarm while shed; lost write;
    - sun: covered at shed start, covered later, sun lost again, clouds shorter than the delays,
      hot water not covered while heating is, own draw added back, Shelly unavailable;
@@ -198,7 +202,8 @@ electrical plan): passive heating would continue and nothing would need saving o
 
 ## Status
 
-- Planned, waiting for the owner's approval and D5. Nothing implemented.
+- Plan approved by the owner, D1–D5 decided. Next: phase 1 (steps 1–5, on the live system).
+  Nothing implemented.
 - [TODO] 1–5 facts
 - [TODO] 6–9 implementation and tests
 - [TODO] 10–11 rollout
