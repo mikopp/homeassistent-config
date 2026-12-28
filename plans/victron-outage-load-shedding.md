@@ -151,8 +151,8 @@ electrical plan): passive heating would continue and nothing would need saving o
 2. [DONE] Bus writes: `hwc/OperatingMode` off / auto accepted (device VWS-46, T71),
    `mc/TempDesiredLow` writes work (owner, T72). Left for step 11: a running charge (H3), frost
    protection at 15 °C (H2).
-3. [IN_PROGRESS] evcc publishes `evcc/loadpoints/1/mode` = `smart` over MQTT (seen 2026-12-28).
-   Left: one `/set` of the current mode. evcc clears its retained topics on shutdown: an empty
+3. [DONE] evcc publishes `evcc/loadpoints/1/mode` = `smart` over MQTT (seen 2026-12-28).
+   `/set` works (owner, used in other automations). For step 7: evcc clears its retained topics on shutdown: an empty
    payload must read as unavailable, never as a mode to capture.
 4. [TODO] EVU check over eBUS, together with `plans/heating-cycling-from-ehp.md` step 18: log
    `ebusctl read -f -c ehp PowerCut` every 5 min for about a week, including lunch time, and read
@@ -203,7 +203,7 @@ electrical plan): passive heating would continue and nothing would need saving o
 
 ## Status
 
-- Plan approved by the owner, D1–D5 decided. Step 2 done, 3 and 5 far enough to build on.
+- Plan approved by the owner, D1–D5 decided. Steps 2 and 3 done, 5 far enough to build on.
   Next: step 6, on the owner's go. Nothing implemented.
 - [TODO] 1–5 facts
 - [TODO] 6–9 implementation and tests
