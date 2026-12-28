@@ -24,6 +24,7 @@ catalog [CAT], checked against a full `ebusctl` dump of this bus [T2] [T3].
 | | `mc/TempDesiredLow` | setback room setpoint = frost floor (VWS-6) | 20.0 at the last read [T53] | rw | [CAT] [IA p.46] [T53] |
 | | `mc/HeatingCurve` | curve slope, `0e3500`, `UIN` ÷ 100 (payload e.g. `0.14`) | step 0.01; same `cfgheatsinktype=1` condition, answers here | rw | [CAT] [T15] |
 | | `mc/OperatingMode` | heating only ("Betriebsmodus Heizen") | `0=disabled 1=on 2=off 3=auto 4=eco 5=low`, arrives as the name (`low`, VWS-44); no cooling value | rw | [CAT] [T7] [T42] |
+| | `hwc/OperatingMode` | hot-water mode, `b509 0d2b00` (write `0e2b00`, no installer level) | `0=disabled 1=on 2=off 3=auto`; `auto` at the last read [T71] | rw | [CAT] [T71] |
 | | `mc/CfgHeatSinkType` | circuit type | `mixer` (raw 1) here, a misleading label: the panel's C2 "Art" shows Brennerkreis for it (direct circuit) | r | [T3] [T12] |
 | | `Broadcast/Outsidetemp` | outdoor broadcast, `fe b516 01`, `D2B` °C (payload e.g. `3.750`) | passive only (VWS-40) | broadcast | [CAT] [T14] |
 | | `mc/FlowTempMax`, `mc/FloorProtectionLimit` | flow cap, floor-protection limit, °C (VWS-7, VWS-8) | `behaviour.md` Settings | r | [CAT] [T4] |

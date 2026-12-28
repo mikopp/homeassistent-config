@@ -22,7 +22,7 @@ Researched against HA 2026.12.3 (`ci/versions/ha/Dockerfile`). Entity ids were n
 | # | Decision |
 |---|---|
 | D1 | `mc/TempDesiredLow` is lowered while heating is shed and set back afterwards: below 3 °C outdoor mode `off` still heats towards it, compressor included (device VWS-6). An approved exception to the heating note's "no HA logic" rule. |
-| D2 | evcc is not connected to HA yet; it will be, over MQTT, one loadpoint. Prerequisite: step 3. |
+| D2 | evcc over MQTT, one loadpoint (step 3). |
 | D3 | While the grid is away, heating and hot water run again only through the sun exception or the recovered battery (D5). evcc stays `off` until the grid is back. |
 | D4 | Phone message on shed, on restore and when a write is not confirmed. |
 | D5 | Battery recovered to ≥ 80 % (parameter) while the grid is away: heating, frost floor and hot water go back to their saved values; below the 50 % threshold they are shed again at once. Why: with a nearly full battery an island system throttles PV, so the measured surplus looks too small although the sun would suffice. |
@@ -70,8 +70,8 @@ not. The Victron package has no dashboard, so none is created.
 | Item | Read | Write while shed | Status of the lever |
 |---|---|---|---|
 | Heating | `sensor.geotherm_heating_hvac_mode` (exists) | `ebusd/mc/OperatingMode/set` `off` | writes accepted (device VWS-28); `off` stops compressor runs except for frost protection (owner; device VWS-6) |
-| Frost floor (D1) | new sensor on `mc/TempDesiredLow` | `ebusd/mc/TempDesiredLow/set`, parameter | read works; write in the catalog without installer level, untested here: H2 |
-| Hot water | new sensor on `hwc/OperatingMode` | `ebusd/hwc/OperatingMode/set` `off` | its own mode switch in the catalog (`disabled/on/off/auto`, read and write without installer level), separate from the time program (`hwc/Timer_<day>`), which stays untouched; never tried here: H3 |
+| Frost floor (D1) | new sensor on `mc/TempDesiredLow` | `ebusd/mc/TempDesiredLow/set`, parameter | writes work (owner, device T72); effect in frost: H2 |
+| Hot water | new sensor on `hwc/OperatingMode` | `ebusd/hwc/OperatingMode/set` `off` | its own mode switch in the catalog (`disabled/on/off/auto`, read and write without installer level), separate from the time program (`hwc/Timer_<day>`), which stays untouched; writes accepted (device VWS-46), effect on a charge: H3 |
 | evcc | new sensor on `evcc/loadpoints/1/mode` (retained) | `evcc/loadpoints/1/mode/set` `off` | evcc source `server/mqtt.go`; the captured mode is written back as received, because newer evcc versions replace `pv`/`minpv` by `smart` |
 
 With `off` the circulation pump probably stops as well (~9 W standby), so there is less passive
@@ -139,27 +139,28 @@ electrical plan): passive heating would continue and nothing would need saving o
 
 ## Hypotheses (UNPROVEN)
 
-- H2: `mc/TempDesiredLow` accepts a bus write, and at 15 °C frost protection does not start the
+- H2: with `mc/TempDesiredLow` at 15 °C frost protection does not start the
   compressor on a warm slab (formula in device `heating-curve.md`: ≈ 20.6 °C flow at −10 °C).
-- H3: `hwc/OperatingMode` accepts `off`, stops a running charge and prevents new ones.
+- H3: `hwc/OperatingMode` `off` stops a running charge and prevents new ones.
 - H4: the GX reports `240` in a real outage, and the read request is answered with the value.
 
 ## Steps
 
 ### Phase 1: facts (no code)
 1. [TODO] Check live that all consumed entity ids exist.
-2. [TODO] Unit tests on the heat pump, each with the owner's consent and the original value
-   written back. Record as T rows (`device-knowledge` skill):
-   - `ebusctl read -f -c hwc OperatingMode`, write `off`, read, restore; once during a charge (H3);
-   - `mc/TempDesiredLow` write and read-back (H2, write part).
-3. [TODO] Owner: connect evcc to HA's broker (evcc MQTT settings, topic `evcc`), then check
-   `evcc/loadpoints/1/mode` and one `/set` with the current mode. evcc clears its retained topics
-   on shutdown: an empty payload must read as unavailable, never as a mode to capture.
+2. [DONE] Bus writes: `hwc/OperatingMode` off / auto accepted (device VWS-46, T71),
+   `mc/TempDesiredLow` writes work (owner, T72). Left for step 11: a running charge (H3), frost
+   protection at 15 °C (H2).
+3. [IN_PROGRESS] evcc publishes `evcc/loadpoints/1/mode` = `smart` over MQTT (seen 2026-12-28).
+   Left: one `/set` of the current mode. evcc clears its retained topics on shutdown: an empty
+   payload must read as unavailable, never as a mode to capture.
 4. [TODO] EVU check over eBUS, together with `plans/heating-cycling-from-ehp.md` step 18: log
    `ebusctl read -f -c ehp PowerCut` every 5 min for about a week, including lunch time, and read
    `ehp ElectricWiringDiagram` and `uih EhpTimeOfPredictedPowerCut` once. Blocks no other step.
-5. [TODO] Listen to `system/0/Ac/ActiveIn/Source`: normal value, answer to a read request, and
-   if the owner agrees a short test with the mains breaker off (H4).
+5. [IN_PROGRESS] `system/0/Ac/ActiveIn/Source` is published and reads `1` with the grid present
+   (seen 2026-12-28). Left: `240` with the mains breaker off, answer to a read request (H4); can
+   be done with step 11. Open before step 7: do this `N/` topic and its `R/` read request pass
+   between the GX and HA's broker (a bridge may only allow listed topics)?
 
 ### Phase 2: implementation (after approval)
 6. [TODO] `packages/heating.yaml`: sensors for `hwc/OperatingMode` and `mc/TempDesiredLow`, poll
@@ -189,7 +190,7 @@ electrical plan): passive heating would continue and nothing would need saving o
      - check that `topic ebusd/mc/OperatingMode/set out 0` exists;
    - prove each new `/set` line by writing the current value;
    - set the parameters, arm the switch last.
-11. [TODO] Live check: threshold temporarily above the SOC, delays at 1 min, mains breaker off;
+11. [TODO] Live check (settles H2 in a frost spell, H3 during a hot-water charge, H4): threshold temporarily above the SOC, delays at 1 min, mains breaker off;
    compare all values before and after. Put the parameters back.
 12. [TODO] Close: done per `doc/KNOWLEDGE.md#K-6`.
 
@@ -202,8 +203,8 @@ electrical plan): passive heating would continue and nothing would need saving o
 
 ## Status
 
-- Plan approved by the owner, D1–D5 decided. Next: phase 1 (steps 1–5, on the live system).
-  Nothing implemented.
+- Plan approved by the owner, D1–D5 decided. Step 2 done, 3 and 5 far enough to build on.
+  Next: step 6, on the owner's go. Nothing implemented.
 - [TODO] 1–5 facts
 - [TODO] 6–9 implementation and tests
 - [TODO] 10–11 rollout
