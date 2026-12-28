@@ -159,8 +159,8 @@ electrical plan): passive heating would continue and nothing would need saving o
    `ehp ElectricWiringDiagram` and `uih EhpTimeOfPredictedPowerCut` once. Blocks no other step.
 5. [IN_PROGRESS] `system/0/Ac/ActiveIn/Source` is published and reads `1` with the grid present
    (seen 2026-12-28). Left: `240` with the mains breaker off, answer to a read request (H4); can
-   be done with step 11. Open before step 7: do this `N/` topic and its `R/` read request pass
-   between the GX and HA's broker (a bridge may only allow listed topics)?
+   be done with step 11. The value was read on the GX's own
+   broker; the bridge to HA's broker forwards listed topics only (owner), so step 10 adds both.
 
 ### Phase 2: implementation (after approval)
 6. [TODO] `packages/heating.yaml`: sensors for `hwc/OperatingMode` and `mc/TempDesiredLow`, poll
@@ -188,6 +188,11 @@ electrical plan): passive heating would continue and nothing would need saving o
      - `topic ebusd/mc/TempDesiredLow in 0`, `topic ebusd/mc/TempDesiredLow/get out 0`,
        `topic ebusd/mc/TempDesiredLow/set out 0`
      - check that `topic ebusd/mc/OperatingMode/set out 0` exists;
+   - Victron bridge, seen from HA's broker (only these two exact topics, no wildcard):
+     - `topic N/<portal-id>/system/0/Ac/ActiveIn/Source in 0`
+     - `topic R/<portal-id>/system/0/Ac/ActiveIn/Source out 0`
+     - check: `mosquitto_sub` on HA's broker shows the value within a minute of the deploy;
+   - evcc: `evcc/loadpoints/1/mode` and its `/set` must reach HA's broker (directly or bridged);
    - prove each new `/set` line by writing the current value;
    - set the parameters, arm the switch last.
 11. [TODO] Live check (settles H2 in a frost spell, H3 during a hot-water charge, H4): threshold temporarily above the SOC, delays at 1 min, mains breaker off;
