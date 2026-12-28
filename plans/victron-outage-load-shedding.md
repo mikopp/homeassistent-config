@@ -168,10 +168,15 @@ electrical plan): passive heating would continue and nothing would need saving o
    interlock in the comfort control, with tests. The latch
    `input_boolean.victron_outage_shedding_active` was already created here, in
    `packages/victron.yaml` (the interlock needs it to exist); nothing sets it yet.
-7. [TODO] `packages/victron.yaml`: grid source, read request, `binary_sensor.victron_grid_outage`,
-   the remaining helpers (all but the latch, step 6), sun sensors, evcc mode (with
-   `default_entity_id`, VIC-12). Depends on 1, 3, 5.
-8. [TODO] `packages/victron.yaml`: the reconcile automation and messages. Depends on 6, 7.
+7. [DONE] `packages/victron.yaml`: `sensor.victron_grid_source`, its read request,
+   `binary_sensor.victron_grid_outage`, the remaining helpers, the two sun sensors and
+   `sensor.victron_outage_evcc_mode`, with tests; design VIC-14. Built before step 1 (live ids)
+   and H4 are settled. Nothing acts on it yet.
+8. [TODO] `packages/victron.yaml`: the reconcile automation and messages. Depends on 6, 7. From step 7:
+   - the saved-value helpers read `unknown` until first written: same meaning as `none`;
+   - an unset number stands at its `min` (recovered 0 % is always reached): refuse to shed unless
+     recovered > threshold;
+   - `last_changed` of the outage sensor restarts after every GX gap, so a gap restarts the 15 / 5 min.
 9. [TODO] Tests in `tests/ha/test_victron.py` and `test_heating_comfort.py`:
    - thresholds: 14 vs 15 min, SOC 50 vs 49.9, SOC falling after the 15 min, 4 vs 5 min back;
    - capture and exact restore of every item; item already `off`; value changed by hand;
@@ -212,9 +217,11 @@ electrical plan): passive heating would continue and nothing would need saving o
 ## Status
 
 - Plan approved by the owner, D1–D5 decided. Steps 2 and 3 done, 5 far enough to build on.
-  Step 6 done (heating package prepared, not deployed). Next: step 7, on the owner's go.
+  Step 6 done (heating package prepared, not deployed). Step 7 done (signals and helpers,
+  not deployed). Next: step 8, on the owner's go.
 - [TODO] 1–5 facts
 - [DONE] 6 heating package
-- [TODO] 7–9 implementation and tests
+- [DONE] 7 signals and helpers
+- [TODO] 8–9 reconcile automation and tests
 - [TODO] 10–11 rollout
 - [TODO] 12 Close

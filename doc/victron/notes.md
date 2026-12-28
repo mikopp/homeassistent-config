@@ -18,6 +18,8 @@ Current facts of the Victron package. Design (accounting model, formulas, sign t
   (+ = charging) have opposite signs; conversion loss = `max(-(ac_net + dc), 0)` (VIC-8).
 - `victron_multiplus_conversion_efficiency` always renders a number: never add `availability:` to it,
   it already returns the 100 % bootstrap when an input is missing (VIC-7).
+- `binary_sensor.victron_grid_outage`: act on `on` and `off` only. Unknown/unavailable is neither an
+  outage nor grid back (VIC-14).
 - Expired PV sensors and an expired Multi current mean 0, not an outage; the "GX alive" signals
   are AC load and grid (VIC-10).
 
@@ -68,10 +70,14 @@ comments in the YAML. A YAML reload does not fire `start`; to force one snapshot
 publish an empty payload to `R/c0619ab4c19e/keepalive`.
 
 ### expire_after policy
-- Every sensor has `expire_after` (restart restore needs it: `ha-mqtt` skill), sized per topic
+- Every GX sensor has `expire_after` (restart restore needs it: `ha-mqtt` skill), sized per topic
   longer than the value can stay constant (values and reasons in the YAML comments). Without it a
   sensor stays `unknown` until the GX publishes it: the `start` snapshot fills it, but not after a
   YAML reload (and restore on a reload is unverified).
+- `sensor.victron_grid_source`: 300 s although the value can stay constant for months: a read
+  request every minute asks for a re-publish (dbus-flashmq README). Only here is expired meant as "GX
+  not reachable"; that this GX answers is UNPROVEN (plan, H4). If not, the source expires after 5 min.
+- The evcc mode has none: its topic is retained, and evcc clears it on shutdown (→ unavailable).
 - `sensor.victron_vebus_dc_current`: 600 s. `victron_multiplus_dc_power` reads an expired current
   as 0 A, which would book the whole AC load as conversion loss while charging. A non-zero current
   changes about every second (no constant non-zero reading for 2+ min in ~5 days of history), so it
@@ -99,7 +105,26 @@ publish an empty payload to `R/c0619ab4c19e/keepalive`.
 | `sensor.victron_battery_ac_power` | power-domain battery residual (live / power graph; the dashboard's battery energy slot uses `battery_energy_in/out`) |
 | `sensor.victron_battery_energy_in`, `_out` | energy-domain battery residual (Energy Dashboard battery) |
 | `sensor.victron_solar_yield_dc_baseline_kwh`, `victron_ac_pv_energy_baseline_kwh` | previous counter readings |
-| `sensor.victron_pv_net_power`, `_pv_surplus_power` | whole-house PV balance (no consumer in this repo) |
+| `sensor.victron_pv_net_power`, `_pv_surplus_power` | whole-house PV balance; net feeds the outage sun sensors |
+| `sensor.victron_grid_source`, `binary_sensor.victron_grid_outage` | raw code of the active AC input; decoded: `on` = no grid |
+| `binary_sensor.victron_outage_sun_covers_heating`, `_hot_water` | sun covers that heat pump run; always `on`/`off`, a missing input is `off` |
+| `sensor.victron_outage_evcc_mode` | evcc loadpoint 1 mode as received |
+
+## Outage helpers
+Load shedding is only prepared: nothing reads the grid, sun and evcc signals yet, and nothing sets
+the latch (`plans/victron-outage-load-shedding.md`). All ids start with `victron_outage_`. The owner
+sets the numbers after the deploy; until then each stands at its `min`.
+
+| Helper | Owner value | First start |
+|---|---|---|
+| `input_number…soc_threshold` / `soc_recovered` | 50 % / 80 % (recovered above threshold) | 0 / 0 |
+| `input_number…shed_delay` / `restore_delay` | 15 / 5 min | 1 / 1 |
+| `input_number…frost_floor` | 15 °C | 10 |
+| `input_number…sun_heating_power` / `sun_hot_water_power` | 2200 / 3600 W | 1000 / 1000 |
+| `input_number…sun_on_delay` / `sun_off_delay` | 10 / 20 min | 1 / 1 |
+| `input_boolean…shedding_enabled` | armed last | off |
+| `input_boolean…shedding_active`, `…battery_recovered` | HA only | off |
+| `input_text…saved_{heating_mode,hot_water_mode,frost_floor,evcc_mode}` | HA only; `none` = nothing saved | `unknown`, also nothing saved |
 
 ## Decisions in force
 - AC-referenced accounting, η as long-run ratio, counter-delta solar, two exact domains, AC PV on
@@ -150,5 +175,6 @@ docstring of `tests/e2e/test_restart.py` (grid import total survives a real rest
 
 ## Related
 - `ha-energy-metering` skill (platform moves, registry reclaim), `ha-mqtt` skill.
-- Consumers: `packages/pergola.yaml` (DC W, load total); no heating consumer of the PV net or
-  surplus sensors remains.
+- Consumers: `packages/pergola.yaml` (DC W, load total); `packages/heating.yaml` (outage latch).
+- Input from another package: the heat pump's draw, `sensor.technikraum_heizung_heizung_power`
+  (`packages/energy.yaml`).

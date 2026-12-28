@@ -65,7 +65,7 @@ MQTT entities here have no `default_entity_id` (#146), so their ids are not deri
 |---|---|---|
 | `sensor.wallbox_power` / `sensor.wallbox_energy` | `wallbox_power` / `wallbox_energy` | template wrappers, no device; the Energy Dashboard's wallbox entities |
 | `sensor.go_echarger_homekopp_power_total` (W, no `state_class`), `sensor.go_echarger_homekopp_total_energy_charged` (Wh, `total_increasing`) | (discovery) | wallbox wrapper sources |
-| `sensor.technikraum_heizung_heizung_power` / `_energy` | `shelly_pro3em_heizung_power` / `_energy` | power: `heating` and the heating dashboard; energy: source of `heating`'s `heating_electricity_daily` / `_by_mode` |
+| `sensor.technikraum_heizung_heizung_power` / `_energy` | `shelly_pro3em_heizung_power` / `_energy` | power: `heating`, the `victron` outage sun sensors and the heating dashboard; energy: source of `heating`'s `heating_electricity_daily` / `_by_mode` |
 | `sensor.pool_pool_pump_pool_pump_{power,energy,voltage,current}`, `binary_sensor.pool_pool_pump_pool_pump_switch` | `shelly_pool_pump_*` | same ids on a fresh registry (tests, #146) |
 | `sensor.garden_rain_water_pump_rain_water_pump_{power,energy,voltage,current}`, `binary_sensor.garden_rain_water_pump_rain_water_pump_switch` | `shelly_rainwater_pump_*` | |
 | `sensor.technikraum_washer_washer_{power,energy}` | `loxone_washer_*` | power kW, energy kWh |

@@ -9,6 +9,9 @@ formulas). Every case first publishes a reset vector and checks that the derived
 sensors show it, then publishes the case's inputs and checks its expectations; all failures are
 collected into one assert that names each failing case.
 
+The outage signals (last section): grid source and read request, evcc mode, helpers on first start,
+sun sensors with the real Shelly input of packages/energy.yaml.
+
 The accumulator tests (section "Accumulators driven by real minute ticks"): ONE fresh HA each
 real ticks on the frozen clock, nothing seeded.
 
@@ -30,12 +33,16 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 from datetime import timedelta
+import logging
 
-from homeassistant.core import HomeAssistant
+import pytest
+from homeassistant.core import HomeAssistant, State
+from pytest_homeassistant.common import mock_restore_cache_with_extra_data
 
 from conftest import (
     Broker,
     Clock,
+    MqttWarnings,
     at_least,
     check_states,
     entity_id,
@@ -664,3 +671,330 @@ async def test_battery_energy_residual(ha: HomeAssistant, broker: Broker, clock:
                                  "mppt_baseline": near(51.0), "acpv_baseline": near(20.2),
                                  "eta": near(100)})
     t.done()
+
+
+# ── Outage load shedding: signals and helpers ────────────────────────────────────────────
+# Grid source, read request, sun sensors, evcc mode and the first-start state of the helpers.
+_SOURCE = "system/0/Ac/ActiveIn/Source"
+_EVCC = "evcc/loadpoints/1/mode"
+_SHELLY = "shelly/shellypro3em-heizung/status/em:0"  # packages/energy.yaml, "Heizung Power"
+_UNKNOWN = is_state("unknown")
+_ON, _OFF = is_state("on"), is_state("off")
+
+
+def _outage_ids(hass: HomeAssistant) -> dict[str, str]:
+    """Entity ids of the outage signals, looked up by unique_id."""
+    return {
+        "source": entity_id(hass, "sensor", "mqtt", "victron_grid_source"),
+        "outage": entity_id(hass, "binary_sensor", "template", "victron_grid_outage"),
+        "evcc": entity_id(hass, "sensor", "mqtt", "victron_outage_evcc_mode"),
+        "pv_net": entity_id(hass, "sensor", "template", "victron_pv_net_power"),
+        "heating": entity_id(hass, "binary_sensor", "template", "victron_outage_sun_covers_heating"),
+        "hot_water": entity_id(
+            hass, "binary_sensor", "template", "victron_outage_sun_covers_hot_water"),
+    }
+
+
+async def test_outage_entity_ids_are_pinned(ha: HomeAssistant) -> None:
+    """A fresh registry gives the ids other steps read (`default_entity_id`, VIC-12)."""
+    ids = _outage_ids(ha)
+    assert {k: ids[k] for k in ("source", "outage", "evcc", "heating", "hot_water")} == {
+        "source": "sensor.victron_grid_source",
+        "outage": "binary_sensor.victron_grid_outage",
+        "evcc": "sensor.victron_outage_evcc_mode",
+        "heating": "binary_sensor.victron_outage_sun_covers_heating",
+        "hot_water": "binary_sensor.victron_outage_sun_covers_hot_water",
+    }
+
+
+async def test_grid_source_decode(ha: HomeAssistant, broker: Broker) -> None:
+    """Every source code; a value that is no known code is neither an outage nor grid back.
+
+    Before each case the source is set to an opposite known code, so a kept old value shows.
+    """
+    ids = _outage_ids(ha)
+    topic = f"{_GX}/{_SOURCE}"
+    await wait_subscribed(ha, broker, topic)
+    failures = check_states(ha, ids, {"source": _UNAV, "outage": _UNAV}, "never received")
+    warnings = MqttWarnings()
+    logger = logging.getLogger("homeassistant.components.mqtt")
+    logger.addHandler(warnings)
+    try:
+        for payload, source, outage in [
+            ({"value": 240}, is_state("240"), _ON),
+            ({"value": 1}, is_state("1"), _OFF),
+            ({"value": 2}, is_state("2"), _OFF),
+            ({"value": 3}, is_state("3"), _OFF),
+            ({"value": 240.0}, is_state("240"), _ON),
+            ({"value": 0}, is_state("0"), _UNKNOWN),
+            ({"value": 7}, is_state("7"), _UNKNOWN),
+            ({"value": None}, _UNKNOWN, _UNAV),
+            ({"value": []}, _UNKNOWN, _UNAV),
+            ("", _UNKNOWN, _UNAV),
+            ("garbage", _UNKNOWN, _UNAV),
+        ]:
+            for before, state in ((240, _ON), (1, _OFF)):
+                where = warnings.step = f"{payload!r} after {before}"
+                await publish(ha, broker, topic, {"value": before})
+                await mqtt_sync(ha, broker)
+                failures += check_states(ha, ids, {"outage": state}, f"{where} (reset)")
+                await publish(ha, broker, topic, payload)
+                await mqtt_sync(ha, broker)
+                failures += check_states(ha, ids, {"source": source, "outage": outage}, where)
+    finally:
+        logger.removeHandler(warnings)
+    assert not failures + warnings.hits, "\n".join(failures + warnings.hits)
+
+
+async def test_grid_source_expires_unless_answered(
+    ha: HomeAssistant, broker: Broker, clock: Clock
+) -> None:
+    """Silent GX: unavailable after 300 s, not before; an answer with the same value re-arms it."""
+    ids = _outage_ids(ha)
+    topic = f"{_GX}/{_SOURCE}"
+    await wait_subscribed(ha, broker, topic)
+
+    async def answer() -> None:
+        await publish(ha, broker, topic, {"value": 240})
+        await mqtt_sync(ha, broker)
+
+    failures: list[str] = []
+    await clock.hold(600, answer)
+    failures += check_states(ha, ids, {"source": is_state("240"), "outage": _ON}, "answered 10 min")
+    await answer()
+    await clock.advance(298)
+    failures += check_states(ha, ids, {"outage": _ON}, "298 s silent")
+    await clock.advance(3)
+    failures += check_states(ha, ids, {"source": _UNAV, "outage": _UNAV}, "301 s silent")
+    await answer()
+    failures += check_states(ha, ids, {"outage": _ON}, "GX back")
+    assert not failures, "\n".join(failures)
+
+
+async def test_grid_source_read_request_every_minute(
+    ha: HomeAssistant, broker: Broker, clock: Clock
+) -> None:
+    """One empty read request per minute, and it asks for the topic the sensor reads."""
+    await clock.align()
+    topic = f"R/{_GX[2:]}/{_SOURCE}"
+    for _ in range(3):
+        await mqtt_sync(ha, broker)
+        mark = len(broker.received)
+        await clock.advance(60)
+        await ha.async_add_executor_job(broker.wait_received, topic, "", mark)
+        await mqtt_sync(ha, broker)
+        assert [m for m in broker.received[mark:] if m[0] == topic] == [(topic, "")]
+
+
+async def test_evcc_mode(ha: HomeAssistant, broker: Broker) -> None:
+    """The mode passes as received; an empty payload (evcc shut down) is unavailable."""
+    ids = _outage_ids(ha)
+    await wait_subscribed(ha, broker, _EVCC)
+    failures = check_states(ha, ids, {"evcc": _UNAV}, "never received")
+    seen: list[str] = []
+    ha.bus.async_listen(
+        "state_changed",
+        lambda e: seen.append(e.data["new_state"].state)
+        if e.data["entity_id"] == ids["evcc"] and e.data["new_state"] else None,
+    )
+    modes = ("off", "pv", "minpv", "now", "smart", "somethingnew")
+    for mode in modes:
+        await publish(ha, broker, _EVCC, mode)
+        await mqtt_sync(ha, broker)
+        failures += check_states(ha, ids, {"evcc": is_state(mode)}, mode)
+        await publish(ha, broker, _EVCC, "")
+        await mqtt_sync(ha, broker)
+        failures += check_states(ha, ids, {"evcc": _UNAV}, f"cleared after {mode}")
+    # Nothing else in between either: no empty state a consumer could capture as a mode.
+    assert set(seen) == {*modes, "unavailable"}, seen
+    assert not failures, "\n".join(failures)
+
+
+async def test_outage_helpers_on_first_start(ha: HomeAssistant) -> None:
+    """No `initial:`: numbers start at their minimum, switches off, saved values `unknown`."""
+    expected = {
+        "input_boolean.victron_outage_shedding_enabled": "off",
+        "input_boolean.victron_outage_shedding_active": "off",
+        "input_boolean.victron_outage_battery_recovered": "off",
+        "input_number.victron_outage_soc_threshold": "0.0",
+        "input_number.victron_outage_soc_recovered": "0.0",
+        "input_number.victron_outage_shed_delay": "1.0",
+        "input_number.victron_outage_restore_delay": "1.0",
+        "input_number.victron_outage_frost_floor": "10.0",
+        "input_number.victron_outage_sun_heating_power": "1000.0",
+        "input_number.victron_outage_sun_hot_water_power": "1000.0",
+        "input_number.victron_outage_sun_on_delay": "1.0",
+        "input_number.victron_outage_sun_off_delay": "1.0",
+        "input_text.victron_outage_saved_heating_mode": "unknown",
+        "input_text.victron_outage_saved_hot_water_mode": "unknown",
+        "input_text.victron_outage_saved_frost_floor": "unknown",
+        "input_text.victron_outage_saved_evcc_mode": "unknown",
+    }
+    found = {
+        s.entity_id: s.state
+        for s in ha.states.async_all(("input_boolean", "input_number", "input_text"))
+        if s.entity_id.split(".")[1].startswith("victron_outage_")
+    }
+    assert found == expected
+
+
+class _Sun:
+    """Drives the sun sensors: PV and load over the Victron topics, the draw over the Shelly's."""
+
+    def __init__(self, hass: HomeAssistant, broker: Broker, clock: Clock) -> None:
+        self.hass, self.broker, self.clock = hass, broker, clock
+        self.ids = _outage_ids(hass)
+        self.failures: list[str] = []
+        self.pv = self.load = 0.0
+        self.draw: float | None = 0.0
+
+    async def start(self) -> None:
+        """Set the owner's values, subscribe, and get both sensors to a real `off`."""
+        for key, value in {"sun_heating_power": 2200, "sun_hot_water_power": 3600,
+                           "sun_on_delay": 10, "sun_off_delay": 20}.items():
+            await self.hass.services.async_call(
+                "input_number", "set_value",
+                {"entity_id": f"input_number.victron_outage_{key}", "value": value}, blocking=True)
+        await wait_subscribed(
+            self.hass, self.broker, _SHELLY, *(f"{_GX}/{t}" for t, _ in _INPUTS.values()))
+        await self.clock.align()
+        await self.hold(21 * 60)
+        self.check("start", _OFF, _OFF)
+
+    async def send(self) -> None:
+        """Publish the current inputs, as the devices do continuously (draw None: Shelly silent)."""
+        await _publish_inputs(
+            self.hass, self.broker, _DEFAULTS | {"dc_pv": self.pv, "ac_l1": self.load})
+        if self.draw is not None:
+            await publish(self.hass, self.broker, _SHELLY, {"total_act_power": self.draw})
+        await mqtt_sync(self.hass, self.broker)
+
+    async def hold(self, seconds: float, **inputs: float | None) -> None:
+        """Set inputs (pv, load, draw in W) and keep them for `seconds`."""
+        for key, value in inputs.items():
+            setattr(self, key, value)
+        await self.clock.hold(seconds, self.send)
+
+    def check(self, where: str, heating: Any, hot_water: Any) -> None:
+        """Collect a failure for each sensor that does not match."""
+        self.failures += check_states(
+            self.hass, self.ids, {"heating": heating, "hot_water": hot_water}, where)
+
+    def done(self) -> None:
+        """One assert listing every failed check."""
+        assert not self.failures, "\n".join(self.failures)
+
+
+@pytest.mark.package("energy")
+async def test_sun_thresholds_and_delays(ha: HomeAssistant, broker: Broker, clock: Clock) -> None:
+    """Threshold edges per sensor, 10 min on, 20 min off, and interruptions shorter than both."""
+    sun = _Sun(ha, broker, clock)
+    await sun.start()
+    # 1 W short of heating for longer than the on delay.
+    await sun.hold(15 * 60, pv=2699, load=500)
+    sun.check("2199 W", _OFF, _OFF)
+    # Exactly the heating threshold: on after 10 min, not at 9:50. Hot water stays off.
+    await sun.hold(590, pv=2700)
+    sun.check("2200 W for 9:50", _OFF, _OFF)
+    await sun.hold(15)
+    sun.check("2200 W for 10:05", _ON, _OFF)
+    # Hot water: 1 W short, then exactly its threshold.
+    await sun.hold(15 * 60, pv=4099)
+    sun.check("3599 W", _ON, _OFF)
+    await sun.hold(605, pv=4100)
+    sun.check("3600 W for 10:05", _ON, _ON)
+    # A cloud shorter than the off delay changes nothing and does not count towards the next.
+    await sun.hold(19 * 60, pv=0)
+    sun.check("19 min cloud", _ON, _ON)
+    await sun.hold(60, pv=4100)
+    await sun.hold(19 * 60 + 50, pv=0)
+    sun.check("19:50 of the second cloud", _ON, _ON)
+    await sun.hold(15)
+    sun.check("20:05 of the second cloud", _OFF, _OFF)
+    # A gap in the sun restarts the on delay.
+    await sun.hold(9 * 60, pv=4100)
+    await sun.hold(60, pv=0)
+    await sun.hold(9 * 60, pv=4100)
+    sun.check("9 min after a gap", _OFF, _OFF)
+    await sun.hold(65)
+    sun.check("10:05 after a gap", _ON, _ON)
+    sun.done()
+
+
+@pytest.mark.package("energy")
+async def test_sun_adds_own_draw_and_follows_helpers(
+    ha: HomeAssistant, broker: Broker, clock: Clock
+) -> None:
+    """A running heat pump keeps its permission; without its draw added back it would lose it."""
+    sun = _Sun(ha, broker, clock)
+    await sun.start()
+    # 2300 W left; then the compressor takes 1800 W: net 500 W + draw 1800 W, still 2300 W.
+    await sun.hold(605, pv=2800, load=500)
+    sun.check("before the run", _ON, _OFF)
+    await sun.hold(25 * 60, load=2300, draw=1800)
+    sun.failures += check_states(ha, sun.ids, {"pv_net": near(500)}, "during the run")
+    sun.check("25 min into the run", _ON, _OFF)
+    # A parameter change is evaluated: hot water covered from 2300 W after a 2 min delay.
+    for key, value in (("sun_on_delay", 2), ("sun_hot_water_power", 2300)):
+        await ha.services.async_call(
+            "input_number", "set_value",
+            {"entity_id": f"input_number.victron_outage_{key}", "value": value}, blocking=True)
+    await sun.hold(115)
+    sun.check("1:55 after the change", _ON, _OFF)
+    await sun.hold(10)
+    sun.check("2:05 after the change", _ON, _ON)
+    sun.done()
+
+
+@pytest.mark.package("energy")
+async def test_sun_missing_input_is_not_covered(
+    ha: HomeAssistant, broker: Broker, clock: Clock
+) -> None:
+    """Shelly or GX expired: off at once, no 20 min grace; back: the full on delay again."""
+    sun = _Sun(ha, broker, clock)
+    await sun.start()
+    await sun.hold(605, pv=5000)
+    sun.check("covered", _ON, _ON)
+    # Shelly silent: its sensor expires 120 s after its last message.
+    await sun.hold(125, draw=None)
+    sun.check("Shelly expired", _OFF, _OFF)
+    await sun.hold(9 * 60, draw=0)
+    sun.check("Shelly back for 9 min", _OFF, _OFF)
+    # It expires again while the on delay runs: the pending permission is dropped.
+    await sun.hold(125, draw=None)
+    await sun.hold(9 * 60, draw=0)
+    sun.check("Shelly back again for 9 min", _OFF, _OFF)
+    await sun.hold(65)
+    sun.check("Shelly back for 10:05", _ON, _ON)
+    # GX silent: PV net is unavailable, the Shelly keeps sending.
+    for _ in range(3):
+        await publish(ha, broker, _SHELLY, {"total_act_power": 0})
+        await mqtt_sync(ha, broker)
+        await clock.advance(50)
+    sun.failures += check_states(ha, sun.ids, {"pv_net": _UNAV}, "GX silent")
+    sun.check("GX expired", _OFF, _OFF)
+    sun.done()
+
+
+@pytest.fixture
+def restored_sun_permission(recorder_mock: Any, hass: HomeAssistant) -> None:
+    """The state before a restart: heating covered. Request it BEFORE `ha`, which boots HA.
+
+    Both sensors' inputs stay silent. `recorder_mock` first: its database fixture must be set up before `hass`.
+    """
+    # The extra data a template binary sensor stores; without it HA restores nothing.
+    mock_restore_cache_with_extra_data(hass, [
+        (State("binary_sensor.victron_outage_sun_covers_heating", "on"), {"auto_off_time": None}),
+    ])
+
+
+async def test_restored_sun_permission_drops_without_inputs(
+    restored_sun_permission: None, ha: HomeAssistant
+) -> None:
+    """Restart with GX and Shelly silent: the restored `on` is dropped, not held for 20 min.
+
+    No `clock`: freezing fires every boot-time timer, which would end a wrong 20 min grace too.
+    """
+    ids = _outage_ids(ha)
+    assert ha.states.get(ids["pv_net"]).state == "unavailable"
+    assert ha.states.get(ids["heating"]).state == "off"

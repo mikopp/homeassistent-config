@@ -4,7 +4,7 @@
 # GX c0619ab4c19e: MPPT 279 (DC solar), AC-coupled PV inverter 20, MultiPlus-II 276, BMS.
 # Solar and battery are AC-referenced for the Energy Dashboard; power and energy domains each
 # close exactly. Grid always uses the signed L1+L2+L3 sum (Austrian billing sums the phases).
-# Sign table, formulas, identities: → doc/victron/design.md (VIC-1..VIC-13).
+# Sign table, formulas, identities: → doc/victron/design.md (VIC-1..VIC-14).
 # Hardware quirks, expire_after policy, entity map: → doc/victron/notes.md
 # ──────────────────────────────────────────────────────────────────────────────
 
@@ -218,14 +218,167 @@ mqtt:
       device: *victron_device
       value_template: "{% if value_json is defined and value_json.value is not none %}{{ value_json.value | round(0) }}{% endif %}"
 
+    # ── Grid source (outage signal) ───────────────────────────────────────────
+    # Raw code of the active AC input: 240 = none (island), 1 = grid, 2 = generator, 3 = shore,
+    # 0 = not available. Decoded by binary_sensor.victron_grid_outage. → doc/victron/design.md#VIC-14
+    - name: "Victron Grid Source"
+      unique_id: "victron_grid_source"
+      default_entity_id: sensor.victron_grid_source
+      state_topic: "N/c0619ab4c19e/system/0/Ac/ActiveIn/Source"
+      # 300 s = five unanswered read requests (automation below): expired means "GX not reachable".
+      expire_after: 300
+      icon: mdi:transmission-tower
+      device: *victron_device
+      # None (→ unknown), not '': a missing value must not leave the last grid state standing.
+      value_template: "{% if value_json is defined and value_json.value is number %}{{ value_json.value | int }}{% else %}None{% endif %}"
 
-# ── Helpers ────────────────────────────────────────────────────────────────────
+    # ── evcc: charge mode of loadpoint 1 (retained topic) ─────────────────────
+    # Passed through as received (off, pv, minpv, now, smart, …), so it can be written back
+    # unchanged. No expire_after: retained and published on change only.
+    - name: "Victron Outage evcc Mode"
+      unique_id: "victron_outage_evcc_mode"
+      default_entity_id: sensor.victron_outage_evcc_mode
+      state_topic: "evcc/loadpoints/1/mode"
+      icon: mdi:ev-station
+      # evcc clears its retained topics on shutdown: an empty payload is "unavailable", not a mode.
+      availability_topic: "evcc/loadpoints/1/mode"
+      availability_template: "{{ 'offline' if value | trim == '' else 'online' }}"
+      value_template: "{{ value | trim }}"
+
+
+# ── Helpers: outage load shedding ──────────────────────────────────────────────
+# Without `initial:` a number starts at its `min` on the first start; the owner sets the values
+# named here once after the deploy. → doc/victron/notes.md "Outage helpers"
 input_boolean:
+  # Arming switch, operated by the owner.
+  victron_outage_shedding_enabled:
+    name: "Victron Outage Shedding Enabled"
+    icon: mdi:shield-home
+
   # Outage load shedding latch: set by HA only, never by hand. While on, the heating comfort
   # control writes nothing. → doc/heating/design.md#HPB-1
   victron_outage_shedding_active:
     name: "Victron Outage Shedding Active"
     icon: mdi:transmission-tower-off
+
+  # Battery recovered during an outage: set by HA only, never by hand.
+  victron_outage_battery_recovered:
+    name: "Victron Outage Battery Recovered"
+    icon: mdi:battery-check
+
+input_number:
+  # Shed below this state of charge. Set to 50 %; the first-start value 0 never sheds.
+  victron_outage_soc_threshold:
+    name: "Victron Outage SOC Threshold"
+    min: 0
+    max: 100
+    step: 1
+    unit_of_measurement: "%"
+    mode: box
+    icon: mdi:battery-50
+
+  # Battery counts as recovered from here on. Set to 80 %, always above the threshold.
+  victron_outage_soc_recovered:
+    name: "Victron Outage SOC Recovered"
+    min: 0
+    max: 100
+    step: 1
+    unit_of_measurement: "%"
+    mode: box
+    icon: mdi:battery-80
+
+  # How long the grid must be away before shedding. Set to 15 min.
+  victron_outage_shed_delay:
+    name: "Victron Outage Shed Delay"
+    min: 1
+    max: 120
+    step: 1
+    unit_of_measurement: "min"
+    mode: box
+    icon: mdi:timer-sand
+
+  # How long the grid must be back before restoring. Set to 5 min.
+  victron_outage_restore_delay:
+    name: "Victron Outage Restore Delay"
+    min: 1
+    max: 60
+    step: 1
+    unit_of_measurement: "min"
+    mode: box
+    icon: mdi:timer-refresh
+
+  # Setback room setpoint (frost floor) while heating is shed. Set to 15 °C.
+  victron_outage_frost_floor:
+    name: "Victron Outage Frost Floor"
+    min: 10
+    max: 20
+    step: 0.5
+    unit_of_measurement: "°C"
+    mode: box
+    icon: mdi:snowflake-thermometer
+
+  # Power the sun must leave for a heating run. Set to 2200 W, above the heat pump's draw.
+  victron_outage_sun_heating_power:
+    name: "Victron Outage Sun Heating Power"
+    min: 1000
+    max: 10000
+    step: 100
+    unit_of_measurement: "W"
+    mode: box
+    icon: mdi:solar-power
+
+  # Power the sun must leave for a hot-water charge. Set to 3600 W, above the heat pump's draw.
+  victron_outage_sun_hot_water_power:
+    name: "Victron Outage Sun Hot Water Power"
+    min: 1000
+    max: 10000
+    step: 100
+    unit_of_measurement: "W"
+    mode: box
+    icon: mdi:solar-power
+
+  # How long the sun must suffice before it counts. Set to 10 min.
+  victron_outage_sun_on_delay:
+    name: "Victron Outage Sun On Delay"
+    min: 1
+    max: 60
+    step: 1
+    unit_of_measurement: "min"
+    mode: box
+    icon: mdi:timer-play-outline
+
+  # How long the sun may fall short before it stops counting. Set to 20 min.
+  victron_outage_sun_off_delay:
+    name: "Victron Outage Sun Off Delay"
+    min: 1
+    max: 120
+    step: 1
+    unit_of_measurement: "min"
+    mode: box
+    icon: mdi:timer-stop-outline
+
+# Values from before the shedding, set by HA only: `none` = nothing to restore. They read `unknown`
+# until first written, which also means nothing saved.
+input_text:
+  victron_outage_saved_heating_mode:
+    name: "Victron Outage Saved Heating Mode"
+    max: 32
+    icon: mdi:content-save-outline
+
+  victron_outage_saved_hot_water_mode:
+    name: "Victron Outage Saved Hot Water Mode"
+    max: 32
+    icon: mdi:content-save-outline
+
+  victron_outage_saved_frost_floor:
+    name: "Victron Outage Saved Frost Floor"
+    max: 32
+    icon: mdi:content-save-outline
+
+  victron_outage_saved_evcc_mode:
+    name: "Victron Outage Saved evcc Mode"
+    max: 32
+    icon: mdi:content-save-outline
 
 
 # ── Grid energy (Riemann-sum integral of grid power, not a fixed-clock sample) ──
@@ -629,6 +782,65 @@ template:
         state_class: total_increasing
         state: "{{ ((this.state | float(0)) + (states('sensor.victron_multiplus_conversion_loss_power') | float(0) / 60000)) | round(3) }}"
 
+  # ── Outage load shedding: signals ──────────────────────────────────────────
+  # On = the house runs without the grid (source 240), off = an AC input is active (1-3). Every
+  # other code is unknown and an expired source unavailable: neither an outage nor grid back.
+  # → doc/victron/design.md#VIC-14
+  - binary_sensor:
+      - name: "Victron Grid Outage"
+        unique_id: victron_grid_outage
+        default_entity_id: binary_sensor.victron_grid_outage
+        device_class: problem
+        icon: mdi:transmission-tower-off
+        availability: "{{ states('sensor.victron_grid_source') not in ['unavailable', 'unknown'] }}"
+        state: >
+          {% set source = states('sensor.victron_grid_source') %}
+          {{ true if source == '240' else false if source in ['1', '2', '3'] else none }}
+
+  # Sun covers a heat pump run: PV net + the heat pump's own draw (added back, else a running
+  # compressor cancels its own permission) reaches the threshold, debounced by the two delays.
+  # No availability on purpose: a missing input is "not covered", at once (delay_off 0), and the
+  # on delay then starts anew. Trigger-based: a state-based sensor applies a changed delay one render late.
+  # → doc/victron/design.md#VIC-14
+  - trigger:
+      # Any input or threshold changed (PV net also changes at every HA start).
+      - platform: state
+        entity_id:
+          - sensor.victron_pv_net_power
+          - sensor.technikraum_heizung_heizung_power
+          - input_number.victron_outage_sun_heating_power
+          - input_number.victron_outage_sun_hot_water_power
+    binary_sensor:
+      - name: "Victron Outage Sun Covers Heating"
+        unique_id: victron_outage_sun_covers_heating
+        default_entity_id: binary_sensor.victron_outage_sun_covers_heating
+        icon: mdi:solar-power
+        state: >
+          {% set net  = states('sensor.victron_pv_net_power') %}
+          {% set draw = states('sensor.technikraum_heizung_heizung_power') %}
+          {{ net | is_number and draw | is_number
+             and (net | float + draw | float) >= (states('input_number.victron_outage_sun_heating_power') | float) }}
+        delay_on: "{{ states('input_number.victron_outage_sun_on_delay') | int * 60 }}"
+        delay_off: >
+          {{ states('input_number.victron_outage_sun_off_delay') | int * 60
+             if states('sensor.victron_pv_net_power') | is_number
+                and states('sensor.technikraum_heizung_heizung_power') | is_number else 0 }}
+
+      - name: "Victron Outage Sun Covers Hot Water"
+        unique_id: victron_outage_sun_covers_hot_water
+        default_entity_id: binary_sensor.victron_outage_sun_covers_hot_water
+        icon: mdi:solar-power
+        state: >
+          {% set net  = states('sensor.victron_pv_net_power') %}
+          {% set draw = states('sensor.technikraum_heizung_heizung_power') %}
+          {{ net | is_number and draw | is_number
+             and (net | float + draw | float) >= (states('input_number.victron_outage_sun_hot_water_power') | float) }}
+        delay_on: "{{ states('input_number.victron_outage_sun_on_delay') | int * 60 }}"
+        delay_off: >
+          {{ states('input_number.victron_outage_sun_off_delay') | int * 60
+             if states('sensor.victron_pv_net_power') | is_number
+                and states('sensor.technikraum_heizung_heizung_power') | is_number else 0 }}
+
 
 # ── Automations ───────────────────────────────────────────────────────────────
 # Venus OS keep-alive (dbus-flashmq): the GX publishes only while it gets a keep-alive at
@@ -669,5 +881,20 @@ automation:
       - service: mqtt.publish
         data:
           topic: "R/c0619ab4c19e/keepalive"
+          payload: ""
+    mode: single
+
+  # Read request for the grid source: asks the GX to re-publish the value although it did not
+  # change, so that an expired source means the GX is not reachable. → doc/victron/design.md#VIC-14
+  - alias: "Victron Grid Source Read Request"
+    description: "Ask the GX for the active AC input every minute (it publishes on change only)"
+    id: victron_grid_source_read_request
+    trigger:
+      - platform: time_pattern
+        minutes: "/1"
+    action:
+      - service: mqtt.publish
+        data:
+          topic: "R/c0619ab4c19e/system/0/Ac/ActiveIn/Source"
           payload: ""
     mode: single

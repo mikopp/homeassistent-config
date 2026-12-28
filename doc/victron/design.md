@@ -256,3 +256,27 @@ Used by `victron_solar_yield_total_kwh` (`state + max(Δ, 0) × η`) and the bat
 - Midday: `solar_yield_watts` < `victron_dc_pv_total_power`.
 - `mp_dc` ≈ `system/0/Dc/Battery/Power` within the other DC loads, same sign; never ≈ `mp_ac_net`.
 - η ≈ 85 % (VIC-7).
+
+## VIC-14 Outage load shedding
+
+Scope so far: the input signals. The decision that sheds and restores is not built
+(`plans/victron-outage-load-shedding.md`).
+
+- **Grid signal = the GX's active AC input, not grid watts:** 0 W is also normal with the grid
+  present. Three outcomes: outage (no input active), grid present (an input active), no statement
+  (any other code, GX not reachable). A consumer holds its state on "no statement".
+- **Read request:** the GX publishes on change only and does not retain, so a silent value cannot
+  be told from a dead GX. HA asks for it every minute; the expiry spans several requests, which
+  gives "expired" the meaning "not reachable" for this one value. Whether this GX answers, and
+  reports the island code in a real outage: UNPROVEN, hypothesis H4 of the plan.
+- **Sun covers a run:** `PV net + heat pump draw ≥ threshold`, one threshold each for heating and
+  hot water. The draw is added back because PV net already contains it: without it a running
+  compressor would withdraw its own permission.
+- **Asymmetric delays:** a permission needs continuous sun for the on delay and survives clouds
+  shorter than the off delay. While both inputs are present, on plus off delay is the least
+  distance between two starts the sun sensor alone can cause.
+- **A missing input is "not covered", at once:** no off delay, and the on delay starts anew.
+  Chosen over `unavailable`, which keeps the old permission and gives it back without a delay
+  (deviation from the availability rule, like VIC-10).
+- **evcc mode:** passed through uninterpreted, so a captured mode can be written back even if evcc
+  introduces new names. A cleared topic is unavailable, never a mode.

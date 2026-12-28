@@ -91,6 +91,8 @@ BASELINE_STATES: dict[str, tuple[str, dict]] = {
     "sensor.victron_ac_load_l3": ("0", _ATTRS_W),
     "sensor.victron_ac_inverter_power": ("0", _ATTRS_W),
     "sensor.victron_battery_soc": ("50", {"unit_of_measurement": "%", "device_class": "battery", "state_class": "measurement"}),
+    # Active AC input 1 = grid: no outage (binary_sensor.victron_grid_outage off).
+    "sensor.victron_grid_source": ("1", {}),
     # Raw DC lifetime counter — feeds the repointed sensor.victron_solar_yield_total_kwh
     # (AC-referenced) via counter-delta, and the battery energy residual's mppt_src.
     "sensor.victron_solar_yield_dc_total_kwh": ("0.0", {"unit_of_measurement": "kWh", "device_class": "energy", "state_class": "total_increasing"}),
