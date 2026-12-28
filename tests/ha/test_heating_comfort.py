@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
 
+import pytest
 from homeassistant.core import HomeAssistant
 
 from conftest import (
@@ -38,6 +39,7 @@ _MEAN = "sensor.wheatherstation_outdoor_temperature_48h_mean"
 _INDICATOR = "sensor.heating_cooling_indicator"
 _WARM = "binary_sensor.loxone_heating_heating_loxone_warm_enough"
 _MASTER = "input_boolean.heating_comfort_control_enabled"
+_LATCH = "input_boolean.victron_outage_shedding_active"
 _STAMP = "input_datetime.heating_mode_last_written"
 _WANTED = "sensor.heating_wanted_operating_mode"
 _MODE_SET = "ebusd/mc/OperatingMode/set"
@@ -233,6 +235,33 @@ async def test_no_write_while_ebusd_offline(ha: HomeAssistant, broker: Broker, c
     # ebusd is back (a fresh status): the online trigger evaluates again and the writes follow.
     await _inputs(ha, broker, mode="off", temp="21.0", warm=None)
     assert await _fence(ha, broker, index) == [(_MODE_SET, "on")]
+
+
+@pytest.mark.package("victron")
+async def test_no_write_while_outage_latch_on(
+    ha: HomeAssistant, broker: Broker, clock: Clock
+) -> None:
+    """Outage latch on: no write although armed and different from wanted; latch off: it writes.
+
+    The latch is the real helper of packages/victron.yaml. Only the latch changes before the final
+    write, so that write also proves the latch is a trigger.
+    """
+    await _helpers(ha)
+    await wait_subscribed(ha, broker, *_INPUT_TOPICS)
+    await _season(ha, "neutral")
+    await _inputs(ha, broker, mode="off", temp="21.0", warm="OFF")  # wanted on
+    await _end_hold(ha)
+    await _call(ha, "input_boolean", "turn_on", entity_id=_LATCH)
+    index = len(broker.received)
+    await _master(ha, True)
+    assert await _fence(ha, broker, index) == [], "wrote on arming while the latch was on"
+    # A moving read-back evaluates again: still nothing.
+    await _inputs(ha, broker, mode="low", temp="21.0", warm="OFF")
+    await _inputs(ha, broker, mode="off", temp="21.0", warm="OFF")
+    assert await _fence(ha, broker, index) == [], "wrote on a read-back while the latch was on"
+    assert (ha.states.get(_WANTED).state, ha.states.get(_LATCH).state) == ("on", "on")
+    await _call(ha, "input_boolean", "turn_off", entity_id=_LATCH)
+    assert await _fence(ha, broker, index) == [(_MODE_SET, "on")], "latch off did not write"
 
 
 async def test_mode_hold_defers_change(

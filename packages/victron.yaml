@@ -219,6 +219,15 @@ mqtt:
       value_template: "{% if value_json is defined and value_json.value is not none %}{{ value_json.value | round(0) }}{% endif %}"
 
 
+# ── Helpers ────────────────────────────────────────────────────────────────────
+input_boolean:
+  # Outage load shedding latch: set by HA only, never by hand. While on, the heating comfort
+  # control writes nothing. → doc/heating/design.md#HPB-1
+  victron_outage_shedding_active:
+    name: "Victron Outage Shedding Active"
+    icon: mdi:transmission-tower-off
+
+
 # ── Grid energy (Riemann-sum integral of grid power, not a fixed-clock sample) ──
 # Integrates the import/export half-waves (template: below) on every source change, i.e. at the
 # GX's 1-2 s cadence instead of one sample per minute. Energy Dashboard grid source.

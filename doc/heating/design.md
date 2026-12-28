@@ -19,6 +19,9 @@ setpoint: `mc/TempDesired` is the owner's by hand. First matching row wins (owne
 
 - The mode is only `on` or `off`, never `auto`/`low`: the unit's time program is ignored and
   Loxone owns the schedule through `warm_enough`. A lost signal heats, never stops (owner).
+- Gate: while `input_boolean.victron_outage_shedding_active` (`packages/victron.yaml`) is on, nothing
+  is written, so the mode writer cannot undo a shed mode; the law is evaluated again when it goes
+  off. Nothing sets the latch yet (`plans/victron-outage-load-shedding.md`).
 - `mc/TempDesiredLow` is not an input (the unit's frost floor): below 3 °C outdoor `off` still
   heats towards it. Rests on: (device VWS-6)
 - Every mode change respects the 30 min hold (longer than the unit's minimum time between

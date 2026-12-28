@@ -163,11 +163,14 @@ electrical plan): passive heating would continue and nothing would need saving o
    broker; the bridge to HA's broker forwards listed topics only (owner), so step 10 adds both.
 
 ### Phase 2: implementation (after approval)
-6. [TODO] `packages/heating.yaml`: sensors for `hwc/OperatingMode` and `mc/TempDesiredLow`, poll
-   registrations, group; interlock in the comfort control. Update `_POLLS` in
-   `tests/ha/test_heating_ebusd_registers.py`. Depends on 2.
+6. [DONE] `packages/heating.yaml`: `sensor.geotherm_hot_water_mode` (`hwc/OperatingMode`) and
+   `sensor.geotherm_heating_temp_desired_low` (`mc/TempDesiredLow`), polls (`?7`), group;
+   interlock in the comfort control, with tests. The latch
+   `input_boolean.victron_outage_shedding_active` was already created here, in
+   `packages/victron.yaml` (the interlock needs it to exist); nothing sets it yet.
 7. [TODO] `packages/victron.yaml`: grid source, read request, `binary_sensor.victron_grid_outage`,
-   helpers, sun sensors, evcc mode (with `default_entity_id`, VIC-12). Depends on 1, 3, 5.
+   the remaining helpers (all but the latch, step 6), sun sensors, evcc mode (with
+   `default_entity_id`, VIC-12). Depends on 1, 3, 5.
 8. [TODO] `packages/victron.yaml`: the reconcile automation and messages. Depends on 6, 7.
 9. [TODO] Tests in `tests/ha/test_victron.py` and `test_heating_comfort.py`:
    - thresholds: 14 vs 15 min, SOC 50 vs 49.9, SOC falling after the 15 min, 4 vs 5 min back;
@@ -209,8 +212,9 @@ electrical plan): passive heating would continue and nothing would need saving o
 ## Status
 
 - Plan approved by the owner, D1–D5 decided. Steps 2 and 3 done, 5 far enough to build on.
-  Next: step 6, on the owner's go. Nothing implemented.
+  Step 6 done (heating package prepared, not deployed). Next: step 7, on the owner's go.
 - [TODO] 1–5 facts
-- [TODO] 6–9 implementation and tests
+- [DONE] 6 heating package
+- [TODO] 7–9 implementation and tests
 - [TODO] 10–11 rollout
 - [TODO] 12 Close

@@ -49,9 +49,11 @@ the curve, `TempDesired` or the outdoor offset (targets, sensors, house mean h).
   no automatic `TempDesired` writer and the setter writes only on a change by hand, never on a
   read-back. Armed, the mode writer overwrites a `mc/OperatingMode` set at the wall once the
   30 min hold allows (the hold's end re-triggers).
-- **`mc/TempDesiredLow` gets no HA logic** (not read, derived from or written): it is the
-  machine's frost floor (device VWS-6), set by hand at the panel. Deriving comfort from
-  it would force it to comfort level and make `off` ineffective below 3 °C.
+- **`mc/TempDesiredLow` is read only** (`sensor.geotherm_heating_temp_desired_low`): HA neither
+  writes it nor derives anything from it. It is the machine's frost floor (device VWS-6), set by
+  hand. Deriving comfort from it would force it to comfort level and make `off` ineffective below
+  3 °C. One exception is approved (owner) but not implemented: lowering it while an outage sheds
+  heating (`plans/victron-outage-load-shedding.md` D1).
 - **No hysteresis or toggle faster than 20 min** (device VWS-10).
 
 ## Hardware and integration quirks
@@ -128,6 +130,8 @@ the curve, `TempDesired` or the outdoor offset (targets, sensors, house mean h).
 |---|---|
 | `sensor.geotherm_heating_hvac_action` | `ehp/Status` field 3 (what the generator does now) |
 | `sensor.geotherm_heating_hvac_mode` | `mc/OperatingMode` (configured setting) |
+| `sensor.geotherm_heating_temp_desired_low` | `mc/TempDesiredLow`, setback setpoint = frost floor (read only) |
+| `sensor.geotherm_hot_water_mode` | `hwc/OperatingMode` (configured hot-water setting, read only) |
 | `sensor.geotherm_heating_circuit_flow_temp` | `ehp/Status` field 0; liveness reference (`force_update`) |
 | `sensor.geotherm_heating_flow_temp_vf2` | `ehp/FlowTemp`, VF2: the controller's flow input |
 | `sensor.geotherm_heating_circuit_return_temp` | `ehp/HcReturnTemp`, slab saturation signal |
@@ -153,6 +157,7 @@ the curve, `TempDesired` or the outdoor offset (targets, sensors, house mean h).
 | `sensor.heating_wanted_operating_mode` | wanted mode: `on` / `off` / `none` (unknown season: write nothing); reads no actual register |
 | `automation.heating_comfort_control` | the only automatic writer: `ebusd/mc/OperatingMode/set` only |
 | `input_boolean.heating_comfort_control_enabled` | master switch of the mode writer (no `initial:`; off = no write at all) |
+| `input_boolean.victron_outage_shedding_active` | outage latch, defined in `packages/victron.yaml`; on = the mode writer writes nothing (nothing sets it yet) |
 | `input_datetime.heating_mode_last_written` | when HA last wrote the mode: start of the 30 min hold |
 | `sensor.ebusd_heating_ebusd_scan_status`, `binary_sensor.ebusd_heating_ebusd_running` | `ebusd/global/scan`, `/running` |
 
@@ -162,8 +167,9 @@ the curve, `TempDesired` or the outdoor offset (targets, sensors, house mean h).
   never `auto`/`low` (the geoTHERM time program is ignored; Loxone owns the schedule). Heating
   season (`active_heating`, `neutral`): Loxone warm enough → `off`, otherwise → `on`; unknown,
   unavailable or a 24 h silent Loxone heats. Cooling season → `off` (cooling unaffected). Unknown
-  season indicator → no write. At most one mode change per 30 min. Full table: design HPB-1. Below
-  3 °C outdoor `off` still heats to `TempDesiredLow` (device VWS-6).
+  season indicator → no write. Outage latch on → no write, re-evaluated when it goes off.
+  At most one mode change per 30 min. Full table: design HPB-1. Below 3 °C outdoor `off` still
+  heats to `TempDesiredLow` (device VWS-6).
 - **Hold = `input_datetime.heating_mode_last_written`**, never the mode sensor's `last_changed`
   (that restarts the hold on every HA restart); a hand change at the wall does not touch it. A
   fresh helper (no `initial:`) reads today 00:00 local (CONFIRMED, `input_datetime/entity.py` at

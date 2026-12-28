@@ -1,7 +1,8 @@
 # --- HEATING (geoTHERM via ebusd) ---
 # Telemetry, interlocks, run statistics, energy modes and SPF, plus one automatic writer:
 # automation.heating_comfort_control sends mc/OperatingMode (on/off) from Loxone warm_enough, and
-# only while input_boolean.heating_comfort_control_enabled is on. number.geotherm_heating_temp_desired
+# only while input_boolean.heating_comfort_control_enabled is on and
+# input_boolean.victron_outage_shedding_active is off. number.geotherm_heating_temp_desired
 # writes mc/TempDesired only when the owner sets it; nothing else writes it.
 # → doc/heating/notes.md (facts, invariants), doc/heating/design.md; register decodes in
 #   doc/devices/vaillant-vws-83-2/interface.md.
@@ -133,6 +134,36 @@ mqtt:
         {% elif raw in ['3', 'auto'] %}auto
         {% elif raw in ['4', 'eco'] %}eco
         {% elif raw in ['5', 'low'] %}low
+        {% else %}unknown{% endif %}
+
+    # mc/TempDesiredLow: the setback room setpoint, the machine's frost floor. Read only: nothing in
+    # HA writes it or derives from it. → doc/heating/notes.md "Invariants"
+    - name: "Heating Temp Desired Low"
+      unique_id: heating_temp_desired_low
+      default_entity_id: sensor.geotherm_heating_temp_desired_low
+      state_topic: "ebusd/mc/TempDesiredLow"
+      unit_of_measurement: "°C"
+      device_class: temperature
+      state_class: measurement
+      icon: mdi:thermometer-low
+      device: *ebusd_geotherm
+      value_template: "{% if value | trim | float(none) is not none %}{{ value | float | round(1) }}{% endif %}"
+
+    # hwc/OperatingMode: the configured hot-water SETTING, separate from the heating mode above and
+    # from the hot-water time program. Read only. Enum: 0=disabled 1=on 2=off 3=auto, normalised to
+    # names. → doc/devices/vaillant-vws-83-2/registers-mc-uih.md
+    - name: "Hot Water Mode"
+      unique_id: hot_water_mode
+      default_entity_id: sensor.geotherm_hot_water_mode
+      state_topic: "ebusd/hwc/OperatingMode"
+      icon: mdi:water-boiler
+      device: *ebusd_geotherm
+      value_template: >-
+        {% set raw = value | trim | lower %}
+        {% if raw in ['0', 'disabled'] %}disabled
+        {% elif raw in ['1', 'on'] %}on
+        {% elif raw in ['2', 'off'] %}off
+        {% elif raw in ['3', 'auto'] %}auto
         {% else %}unknown{% endif %}
 
     # ── Compressor cycling: observation only ──────────────────────────────────
@@ -1075,7 +1106,8 @@ automation:
         data:
           topic: "ebusd/uih/CoolingActive/get"
           payload: "?5"
-      # Tier 3 (priority 7) — read-backs of the mode HA writes and the setpoint the owner sets (change rarely).
+      # Tier 3 (priority 7) — read-backs of the mode HA writes and of the setpoints and
+      # modes set by hand (change rarely).
       - action: mqtt.publish
         data:
           topic: "ebusd/mc/TempDesired/get"
@@ -1083,6 +1115,14 @@ automation:
       - action: mqtt.publish
         data:
           topic: "ebusd/mc/OperatingMode/get"
+          payload: "?7"
+      - action: mqtt.publish
+        data:
+          topic: "ebusd/mc/TempDesiredLow/get"
+          payload: "?7"
+      - action: mqtt.publish
+        data:
+          topic: "ebusd/hwc/OperatingMode/get"
           payload: "?7"
       # Tier 4 (priority 5) — compressor-cycling observation:
       # the energy integral and demand move every minute, the flow setpoint with the weather curve.
@@ -1218,11 +1258,12 @@ automation:
   # ── Comfort control: the only automatic writer, mc/OperatingMode only ─────
   # Writes the wanted mode (on/off by name, never an echo) when it differs from the read-back:
   # one change per 30 min, deferred not dropped. The stamp is written BEFORE the publish: a missed
-  # write beats a repeated one. It never writes mc/TempDesired.
+  # write beats a repeated one. It never writes mc/TempDesired. Nothing is
+  # written while the outage latch is on: the shed mode must stay.
   # → doc/heating/design.md#HPB-1, doc/heating/notes.md "Decisions in force"
   - alias: "Heating: comfort control"
     id: heating_comfort_control
-    description: "Write mc/OperatingMode (on/off, 30 min hold) from the wanted mode; never mc/TempDesired"
+    description: "Write mc/OperatingMode (on/off, 30 min hold) from the wanted mode; not during outage load shedding; never mc/TempDesired"
     triggers:
       # Any input of the comparison changed.
       - trigger: state
@@ -1230,6 +1271,7 @@ automation:
           - sensor.heating_wanted_operating_mode
           - sensor.geotherm_heating_hvac_mode
           - input_boolean.heating_comfort_control_enabled
+          - input_boolean.victron_outage_shedding_active
           - binary_sensor.heating_ebusd_online
       # The 30 min hold ends (false → true; re-evaluated each minute because of now()).
       - trigger: template
@@ -1239,6 +1281,10 @@ automation:
       - condition: state
         entity_id: input_boolean.heating_comfort_control_enabled
         state: "on"
+      # Outage latch, defined in packages/victron.yaml. → doc/heating/design.md#HPB-1
+      - condition: state
+        entity_id: input_boolean.victron_outage_shedding_active
+        state: "off"
       - condition: state
         entity_id: binary_sensor.heating_ebusd_online
         state: "on"
@@ -1286,6 +1332,8 @@ group:
       - sensor.geotherm_heating_circuit_return_temp
       - sensor.geotherm_heating_temp_desired
       - sensor.geotherm_heating_hvac_mode
+      - sensor.geotherm_heating_temp_desired_low
+      - sensor.geotherm_hot_water_mode
       - sensor.ebusd_heating_ebusd_scan_status
       # ebusd interlock inputs
       - binary_sensor.geotherm_heating_cooling_demand

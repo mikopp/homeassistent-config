@@ -46,6 +46,8 @@ _ENTITIES = {
     "heating_flow_temp_vf2": "sensor",
     "heating_temp_desired": "sensor",
     "heating_hvac_mode": "sensor",
+    "heating_temp_desired_low": "sensor",
+    "hot_water_mode": "sensor",
     "heating_circuit_flow_temp_desired": "sensor",
     "heating_outdoor_temp": "sensor",
     "heating_rc_room_temp": "sensor",
@@ -209,6 +211,28 @@ TOPICS = [
         "6") + [
         Msg("", {"heating_hvac_mode": is_state("unknown")}, "empty payload is not a mode"),
         Msg("auto", {"heating_hvac_mode": is_state("auto")}),
+    ]),
+    # mc/TempDesiredLow: same form as mc/TempDesired. First value from the owner's forced read
+    # (device T53), not the 2026-11-12 capture.
+    Topic("ebusd/mc/TempDesiredLow", [
+        Msg("20.0", {"heating_temp_desired_low": near(20.0)}, "owner read"),
+        Msg("15.04", {"heating_temp_desired_low": near(15.0)}, "rounded to one decimal"),
+        Msg("-", {"heating_temp_desired_low": near(15.0)}, "ebusd '-' ignored"),
+        Msg("n/a", {"heating_temp_desired_low": near(15.0)}, "garbage ignored"),
+        Msg("", {"heating_temp_desired_low": near(15.0)}, "empty ignored"),
+        Msg("21.5", {"heating_temp_desired_low": near(21.5)}),
+    ]),
+    # hwc/OperatingMode (the hot-water SETTING): 0..3 as name or number; first value from the
+    # owner's read (device T71). The heating-only values 4/eco and 5/low are not in this enum.
+    Topic("ebusd/hwc/OperatingMode", _mode_msgs(
+        "hot_water_mode",
+        {"auto": "auto", "on": "on", "off": "off", "disabled": "disabled",
+         "0": "disabled", "1": "on", "2": "off", "3": "auto",
+         " AUTO ": "auto", "Off": "off", "eco": "unknown", "low": "unknown", "5": "unknown"},
+        "4") + [
+        Msg("on", {"hot_water_mode": is_state("on")}),
+        Msg("", {"hot_water_mode": is_state("unknown")}, "empty payload is not a mode"),
+        Msg("auto", {"hot_water_mode": is_state("auto")}),
     ]),
     # uih/FlowTempDesired: D2C in the catalog; the whole-degree floor of mc/FlowTempDesired
     # (owner forced reads 2026-11-22: 27.0 while mc read 27.5). A fraction is kept, not floored.
@@ -381,6 +405,7 @@ _POLLS = {
     "ebusd/ehp/CompDemand/get": "?5", "ebusd/uih/FlowTempDesired/get": "?5",
     "ebusd/mc/FlowTempDesired/get": "?5",
     "ebusd/mc/TempDesired/get": "?7", "ebusd/mc/OperatingMode/get": "?7",
+    "ebusd/mc/TempDesiredLow/get": "?7", "ebusd/hwc/OperatingMode/get": "?7",
     "ebusd/ehp/CompIntegral/get": "?9", "ebusd/ehp/CompHysteresis/get": "?9",
     "ebusd/mc/HeatingCurve/get": "?9",
     "ebusd/ehp/CompStartsHc/get": "?9", "ebusd/ehp/CompStartsHwc/get": "?9",
