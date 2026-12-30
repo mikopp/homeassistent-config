@@ -5,6 +5,7 @@ paths:
   - "dashboards/Pergola-management.yaml"
   - "dashboards/elements/pergola_card.yaml"
   - "doc/pergola/design.md"
+  - "doc/pergola/img/**"
 ---
 # Pergola package notes (`packages/pergola.yaml`)
 
@@ -17,6 +18,13 @@ state). Design (state machine, formulas, deadband, verification table):
 This note holds what you must not break.
 
 ## Invariants
+- **Formula sync.** A change to any slat formula or its constants (A_eff, moe, mow, LB, heating
+  floor, cooling targets, geometry baselines, SAFETY / LB_BUFFER / DB use) updates, in the same
+  change: `packages/pergola.yaml` (source of truth) and its comments, `_Ref` / `_PG48` in the
+  tests, the formula sections of `doc/pergola/design.md` (PG-3.2, PG-4.1–4.4, PG-4.8), and the
+  constants and functions in `doc/pergola/img/gen_svgs.py`; then regenerate the SVGs
+  (`python3 -I doc/pergola/img/gen_svgs.py`), look at each and commit them. Side views: looking
+  south, east left (owner convention).
 - **Group + card sync.** Every new or removed pergola `input_*`, `sensor` or `binary_sensor` is
   added to or removed from `group.pergola_dach` (bottom of the YAML) AND
   `dashboards/elements/pergola_card.yaml` in the same change. Explicitly in neither (internal):

@@ -179,9 +179,10 @@ input_number:
 
   pergola_wall_azimuth:
     name: Pergola Wall Azimuth
-    # Compass bearing the terrasse faces; 204° (SSW, measured on site).
+    # Compass bearing the terrasse faces (view out of the window); 204° (SSW, measured on site).
+    # The wall runs perpendicular to it, the slat pivot axes along it (A_eff reference).
     # Sun window wall_azimuth ± 90 (114°–294°): outside it the sun cannot reach the
-    # terrasse. Also the reference direction of A_eff. Formulas derive from it, never hardcode.
+    # terrasse. Formulas derive from it, never hardcode.
     # → doc/pergola/design.md#PG-1, #PG-4.1
     min: 0
     max: 359
@@ -192,8 +193,8 @@ input_number:
 
 
   # ── Slat geometry (w, d, t) ──────────────────────────────────────────────────────
-  # Feed R = sqrt(d² + t²) / w and PHI = degrees(atan(t / d)), computed inline in
-  # moe, mow and COOLING_LOWER_BOUND, plus the heating floor; all re-derive on change.
+  # Feed D_RATIO = d / sqrt(w² + t²) and BETA = degrees(atan(t / w)), computed inline in
+  # moe, mow and COOLING_LOWER_BOUND; the heating floor reads the same helpers; all re-derive on change.
   # → doc/pergola/design.md#PG-3.2
 
   pergola_slat_width:
@@ -369,7 +370,7 @@ template:
 
       # ── MaxOpenEast Morning Cooling Angle ─────────────────────────────────────────
       # moe: minimum back-face slat angle that still gives 100 % shade from eastern sun,
-      # A_eff + PHI + asin(R × sin(A_eff)). Raw, no buffer: the slat formula adds DB / the
+      # A_eff − BETA + asin(D_RATIO × sin(A_eff)). Raw, no buffer: the slat formula adds DB / the
       # max_tilt − 5 guard. Computed in both cooling sub-modes. → doc/pergola/design.md#PG-4.2
       - name: "Pergola Max Open East Morning Cooling Angle"
         unique_id: pergola_max_open_east_morning_cooling_angle
@@ -383,16 +384,16 @@ template:
           {% set w   = states('input_number.pergola_slat_width') | float(22) %}
           {% set d   = states('input_number.pergola_slat_pivot_spacing') | float(20) %}
           {% set t   = states('input_number.pergola_slat_thickness') | float(3) %}
-          {% set R   = ((d**2 + t**2) ** 0.5) / w %}
-          {% set PHI = atan(t / d) * (180 / pi) %}
-          {{ (A + PHI + asin(R * sin(A * pi / 180)) * (180 / pi)) | round(1) }}
+          {% set D_RATIO = d / ((w**2 + t**2) ** 0.5) %}
+          {% set BETA    = atan(t / w) * (180 / pi) %}
+          {{ (A - BETA + asin(D_RATIO * sin(A * pi / 180)) * (180 / pi)) | round(1) }}
         unit_of_measurement: "°"
         icon: mdi:angle-obtuse
 
       # ── MaxOpenWest Cooling Angle ─────────────────────────────────────────────────
       # mow: maximum front-face slat angle that still gives 100 % shade,
-      # A_eff + PHI − asin(R × sin(A_eff)) (sign +PHI). Raw, no buffer or cap; the optimized
-      # formula uses mow − 5. Continuous at A_eff = 90 (31.7°). → doc/pergola/design.md#PG-4.2
+      # A_eff + BETA − asin(D_RATIO × sin(A_eff)). Raw, no buffer or cap; the optimized
+      # formula uses mow − 5. Continuous at A_eff = 90 (33.5°). → doc/pergola/design.md#PG-4.2
       - name: "Pergola Max Open West Cooling Angle"
         unique_id: pergola_max_open_west_cooling_angle
         availability: >
@@ -405,9 +406,9 @@ template:
           {% set w   = states('input_number.pergola_slat_width') | float(22) %}
           {% set d   = states('input_number.pergola_slat_pivot_spacing') | float(20) %}
           {% set t   = states('input_number.pergola_slat_thickness') | float(3) %}
-          {% set R   = ((d**2 + t**2) ** 0.5) / w %}
-          {% set PHI = atan(t / d) * (180 / pi) %}
-          {{ (A + PHI - asin(R * sin(A * pi / 180)) * (180 / pi)) | round(1) }}
+          {% set D_RATIO = d / ((w**2 + t**2) ** 0.5) %}
+          {% set BETA    = atan(t / w) * (180 / pi) %}
+          {{ (A + BETA - asin(D_RATIO * sin(A * pi / 180)) * (180 / pi)) | round(1) }}
         unit_of_measurement: "°"
         icon: mdi:angle-acute
 
@@ -547,9 +548,9 @@ template:
 
   # ── Internal sensor: Cooling Lower Bound ─────────────────────────────────────────
   # LB, the standard-cooling floor: mow at the flip point a_flip = largest integer A_eff
-  # in 1…90 with moe(a) ≤ max_tilt − 5 (fixed SAFETY_BUFFER), rounded to 0 decimals.
-  # Baseline geometry: a_flip 57, LB 15°. Re-derives on any geometry/max_tilt change;
-  # never hardcode 15. → doc/pergola/design.md#PG-4.2
+  # in 1…90 with moe(a) ≤ max_tilt − 5 (fixed SAFETY), minus LB_BUFFER (2°), floored to 0 decimals.
+  # Baseline geometry: a_flip 68, LB 17°. Re-derives on any geometry/max_tilt change;
+  # never hardcode 17. → doc/pergola/design.md#PG-4.2
   - sensor:
       - name: "Pergola Cooling Lower Bound"
         unique_id: pergola_cooling_lower_bound
@@ -563,18 +564,19 @@ template:
           {% set w        = states('input_number.pergola_slat_width') | float(22) %}
           {% set d        = states('input_number.pergola_slat_pivot_spacing') | float(20) %}
           {% set t        = states('input_number.pergola_slat_thickness') | float(3) %}
-          {% set R   = ((d**2 + t**2) ** 0.5) / w %}
-          {% set PHI = atan(t / d) * (180 / pi) %}
+          {% set D_RATIO = d / ((w**2 + t**2) ** 0.5) %}
+          {% set BETA    = atan(t / w) * (180 / pi) %}
           {% set SAFETY = 5 %}
+          {% set LB_BUFFER = 2 %}
           {% set ns = namespace(flip=1) %}
           {% for a in range(1, 91) %}
-            {% set max_open_east = a + PHI + asin(R * sin(a * pi / 180)) * (180 / pi) %}
+            {% set max_open_east = a - BETA + asin(D_RATIO * sin(a * pi / 180)) * (180 / pi) %}
             {% if max_open_east <= max_tilt - SAFETY %}
               {% set ns.flip = a %}
             {% endif %}
           {% endfor %}
           {% set a_flip = ns.flip %}
-          {{ (a_flip + PHI - asin(R * sin(a_flip * pi / 180)) * (180 / pi)) | round(0) }}
+          {{ (a_flip + BETA - asin(D_RATIO * sin(a_flip * pi / 180)) * (180 / pi) - LB_BUFFER) | round(0, 'floor') }}
         unit_of_measurement: "°"
         icon: mdi:angle-acute
 

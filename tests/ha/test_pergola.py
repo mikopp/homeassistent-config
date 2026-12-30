@@ -135,13 +135,14 @@ def _threshold(elevation: float) -> float:
 class _Ref:
     """The PG-4 formulas at the baseline geometry (wall 204°, max tilt 122°, DB 5°, w/d/t 22/20/3).
 
-    Every value is rounded where the YAML sensor rounds it (A_eff, moe, mow to 0.1°; LB to 1°),
+    Every value is rounded where the YAML sensor rounds it (A_eff, moe, mow to 0.1°; LB floored to 1°),
     because the next formula reads the rounded sensor state.
     """
 
     WALL, MT, DB, W, D, T = 204.0, 122.0, 5.0, 22.0, 20.0, 3.0
-    R = math.hypot(D, T) / W  # overlap ratio
-    PHI = math.degrees(math.atan(T / D))  # thickness angle offset
+    D_RATIO = D / math.hypot(W, T)  # pivot spacing over the slat's bounding-rectangle diagonal
+    BETA = math.degrees(math.atan(T / W))  # thickness angle offset (shadow widening)
+    LB_BUFFER = 2.0  # PG-4.2: margin of the standard-cooling floor inside the shade limit
 
     @classmethod
     def a_eff(cls, elevation: float, azimuth: float) -> float:
@@ -152,22 +153,42 @@ class _Ref:
         return round(height, 1) if azimuth < cls.WALL else round(180 - height, 1)
 
     @classmethod
+    def _terms(cls, a: float, w: float, d: float, t: float) -> tuple[float, float]:
+        """(β, asin(D_RATIO · sin A)) in degrees for a slat geometry."""
+        return (math.degrees(math.atan(t / w)),
+                math.degrees(math.asin(d / math.hypot(w, t) * math.sin(math.radians(a)))))
+
+    @classmethod
+    def _moe_raw(cls, a: float, w: float = W, d: float = D, t: float = T) -> float:
+        """PG-4.2 moe before the sensor's rounding: A − β + asin(D_RATIO · sin A)."""
+        beta, gap = cls._terms(a, w, d, t)
+        return a - beta + gap
+
+    @classmethod
+    def _mow_raw(cls, a: float, w: float = W, d: float = D, t: float = T) -> float:
+        """PG-4.2 mow before the sensor's rounding: A + β − asin(D_RATIO · sin A)."""
+        beta, gap = cls._terms(a, w, d, t)
+        return a + beta - gap
+
+    @classmethod
     def moe(cls, a: float) -> float:
         """PG-4.2 MaxOpenEast: minimum back-face angle for full shade."""
-        return round(a + cls.PHI + math.degrees(math.asin(cls.R * math.sin(math.radians(a)))), 1)
+        return round(cls._moe_raw(a), 1)
 
     @classmethod
     def mow(cls, a: float) -> float:
         """PG-4.2 MaxOpenWest: maximum front-face angle for full shade."""
-        return round(a + cls.PHI - math.degrees(math.asin(cls.R * math.sin(math.radians(a)))), 1)
+        return round(cls._mow_raw(a), 1)
+
+    @classmethod
+    def a_flip(cls) -> int:
+        """PG-4.2: the largest integer A_eff (1..90) whose raw moe ≤ max_tilt − 5."""
+        return max(a for a in range(1, 91) if cls._moe_raw(a) <= cls.MT - 5)
 
     @classmethod
     def lower_bound(cls) -> float:
-        """PG-4.2 LB: mow at the largest integer A_eff (1..90) whose raw moe ≤ max_tilt − 5."""
-        flip = max(a for a in range(1, 91) if a + cls.PHI + math.degrees(
-            math.asin(cls.R * math.sin(math.radians(a)))) <= cls.MT - 5)
-        return round(flip + cls.PHI - math.degrees(
-            math.asin(cls.R * math.sin(math.radians(flip)))), 0)
+        """PG-4.2 LB: floor(mow(a_flip) − LB_BUFFER), on the raw (unrounded) mow."""
+        return float(math.floor(cls._mow_raw(cls.a_flip()) - cls.LB_BUFFER))
 
     @classmethod
     def min_heat(cls) -> float:
@@ -212,16 +233,16 @@ class _Ref:
 # doc/pergola/design.md PG-4.8, literally: (azimuth, elevation, A_eff, moe, mow,
 # standard slat, standard tilt, optimized slat, optimized tilt, heating slat, heating tilt).
 _PG48 = [
-    (115, 20, 20.0, 46.9, 10.2, 110.0, 90, 90.0, 74, 33.5, 32),
-    (150, 30, 35.5, 76.3, 11.8, 122, 100, 90.0, 74, 35.5, 34),
-    (140, 40, 43.0, 90.4, 12.7, 122, 100, 95.4, 78, 43.0, 40),
-    (165, 50, 62.2, 125.1, 16.3, 15, 18, 11.3, 15, 62.2, 56),
-    (180, 40, 64.1, 128.4, 16.8, 15, 18, 11.8, 15, 64.1, 58),
-    (180, 55, 74.1, 144.8, 20.5, 15, 18, 15.5, 18, 74.1, 61),
-    (204, 57, 90.0, 165.3, 31.7, 15, 18, 26.7, 27, 90.0, 74),
-    (220, 45, 105.4, 176.3, 51.5, 15.4, 18, 46.5, 43, 105.4, 86),
-    (240, 40, 125.0, 182.4, 84.7, 35.0, 34, 79.7, 65, 122, 100),
-    (260, 30, 145.1, 185.4, 121.9, 55.1, 50, 90.0, 74, 122, 100),
+    (115, 20, 20.0, 30.2, 9.8, 110.0, 90, 90.0, 74, 33.5, 32),
+    (150, 30, 35.5, 59.3, 11.7, 122, 100, 90.0, 74, 35.5, 34),
+    (140, 40, 43.0, 73.1, 12.9, 122, 100, 90.0, 74, 43.0, 40),
+    (165, 50, 62.2, 107.3, 17.1, 122, 100, 112.3, 92, 62.2, 56),
+    (180, 40, 64.1, 110.5, 17.7, 122, 100, 115.5, 95, 64.1, 58),
+    (180, 55, 74.1, 126.4, 21.8, 17, 19, 16.8, 19, 74.1, 61),
+    (204, 57, 90.0, 146.5, 33.5, 17, 19, 28.5, 28, 90.0, 74),
+    (220, 45, 105.4, 157.9, 52.9, 17, 19, 47.9, 44, 105.4, 86),
+    (240, 40, 125.0, 164.8, 85.2, 35.0, 34, 80.2, 66, 122, 100),
+    (260, 30, 145.1, 168.4, 121.8, 55.1, 50, 90.0, 74, 122, 100),
 ]
 
 
@@ -242,16 +263,89 @@ def test_reference_model() -> None:
         if got != want:
             failures.append(f"PG-4.8 az {az} el {el}: got {got}, want {want}")
     # PG-4.2 / PG-4.4 baseline constants; PG-4.6 baseline tilt values (8° → 12, 15° → 18, ...).
-    for got, want, what in [(_Ref.lower_bound(), 15.0, "LB"), (_Ref.min_heat(), 33.5, "θ_min")] + [
+    for got, want, what in [(_Ref.lower_bound(), 17.0, "LB"), (_Ref.a_flip(), 68, "a_flip"), (_Ref.min_heat(), 33.5, "θ_min")] + [
         (_Ref.tilt(s), t, f"tilt({s})") for s, t in ((8, 12), (15, 18), (90, 74), (122, 100))
     ]:
         if got != want:
             failures.append(f"{what}: {got}, want {want}")
-    # Anchor A_eff = 67.9° (optimized 13.0, standard 15.0, heating 67.9).
-    for mode, want in (("opt", 13.0), ("std", 15.0), ("heat", 67.9)):
+    # Anchor A_eff = 67.9° (just before the flip: optimized 121.7, standard 122.0, heating 67.9).
+    for mode, want in (("opt", 121.7), ("std", 122.0), ("heat", 67.9)):
         if (got := _Ref.slat(mode, 67.9)[0]) != want:
             failures.append(f"anchor 67.9 {mode}: {got}, want {want}")
     assert not failures, "\n".join(failures)
+
+
+# ── Independent anchor: 2D ray cast through a row of rectangular slats (no HA) ────────────
+def _gap_free(a: float, theta: float, n: int = 9) -> bool:
+    """True if parallel rays at angle `a` find no light gap between the middle slats of a row.
+
+    Slats are w × t rectangles pivoting at their centre, pivots `d` apart on the x axis, tilted
+    by `theta`; angles on the PG-3.1 line (0° east horizon, 90° zenith, 180° west; slat 0° =
+    flat). Built from the slat corners only, not from the closed-form shadow of PG-4.2: project
+    every corner onto the axis perpendicular to the rays, n = (−sin a, cos a); a ray at offset
+    u is blocked when some slat's projected interval contains u, so the row is opaque over the
+    interior iff those intervals cover the span between the two middle pivots without a gap.
+    """
+    ar, tr = math.radians(a), math.radians(theta)
+    nx, ny = -math.sin(ar), math.cos(ar)
+    ux, uy = math.cos(tr), math.sin(tr)  # slat's long axis (width w)
+    vx, vy = -math.sin(tr), math.cos(tr)  # slat's short axis (thickness t)
+    intervals = []
+    for i in range(n):
+        cx = i * _Ref.D
+        proj = [(cx + sw * _Ref.W / 2 * ux + st * _Ref.T / 2 * vx) * nx
+                + (sw * _Ref.W / 2 * uy + st * _Ref.T / 2 * vy) * ny
+                for sw in (-1, 1) for st in (-1, 1)]
+        intervals.append((min(proj), max(proj)))
+    mid = n // 2
+    lo, hi = sorted((mid * _Ref.D * nx, (mid + 1) * _Ref.D * nx))  # the span between two pivots
+    covered = lo  # sweep the span left to right through the intervals
+    for start, end in sorted(intervals):
+        if start > covered + 1e-9:
+            break
+        covered = max(covered, end)
+    return covered >= hi - 1e-9
+
+
+# Baseline sun positions: below, at and past the flip, the zenith and the west.
+_RAY_A = (30.0, 43.0, 57.0, 68.0, 74.1, 90.0, 105.4)
+
+
+@pytest.mark.parametrize("a", _RAY_A)
+def test_ray_cast_shade_limits(a: float) -> None:
+    """Full shade at moe and mow, a light gap just outside them (PG-4.2, baseline geometry).
+
+    The 0.05° margin absorbs only float noise; the 0.5° outside case would pass a formula that
+    is off by that much.
+    """
+    moe, mow = _Ref._moe_raw(a), _Ref._mow_raw(a)
+    assert _gap_free(a, moe + 0.05), f"A {a}: light gap at moe {moe:.2f}"
+    assert not _gap_free(a, moe - 0.5), f"A {a}: no gap just below moe {moe:.2f}"
+    assert _gap_free(a, mow - 0.05), f"A {a}: light gap at mow {mow:.2f}"
+    assert not _gap_free(a, mow + 0.5), f"A {a}: no gap just above mow {mow:.2f}"
+
+
+def test_ray_cast_lower_bound_shades_past_the_flip() -> None:
+    """Standard mode holds the slats at LB after the flip: shade for every A_eff up to 90°."""
+    lb = _Ref.lower_bound()
+    gaps = [a for a in range(_Ref.a_flip() + 1, 91) if not _gap_free(float(a), lb)]
+    assert not gaps, f"light gap at LB {lb} for A_eff {gaps}"
+
+
+def test_shade_limits_consistency_anchors() -> None:
+    """t = 0 reduces to A ± asin((d/w)·sin A); mow(90°) is the zenith gap angle.
+
+    Not independent of the formulas (the ray cast above is): the t = 0 case and the zenith
+    angle (PG-4.4, same physics as sensor min heating angle) only catch a wrong β sign or ratio.
+    """
+    w, d = _Ref.W, _Ref.D
+    for a in (10.0, 43.0, 90.0, 140.0):
+        asin = math.degrees(math.asin(d / w * math.sin(math.radians(a))))
+        assert math.isclose(_Ref._moe_raw(a, t=0.0), a + asin), a
+        assert math.isclose(_Ref._mow_raw(a, t=0.0), a - asin), a
+    zenith = math.degrees(math.acos(d / math.hypot(w, _Ref.T))) + math.degrees(math.atan(_Ref.T / w))
+    assert math.isclose(_Ref._mow_raw(90.0), zenith, abs_tol=1e-9), (_Ref._mow_raw(90.0), zenith)
+    assert math.isclose(_Ref._moe_raw(90.0), 180 - zenith, abs_tol=1e-9)
 
 
 def test_automation_set_is_complete() -> None:
@@ -631,7 +725,7 @@ FORMULAS = [
     Formula("optimized_afternoon_cap_90", (3, 7), (16, 2), "opt", "cap_90"),
     Formula("standard_morning_a_plus_90", (3, 8), (9, 32), "std", "a_plus_90"),
     Formula("standard_morning_dead_zone_max_tilt", (3, 9), (10, 32), "std", "max_tilt"),
-    Formula("standard_flip_lower_bound", (3, 10), (12, 32), "std", "lower_bound"),
+    Formula("standard_flip_lower_bound", (3, 10), (12, 42), "std", "lower_bound"),
     Formula("standard_afternoon_a_minus_90", (3, 11), (15, 2), "std", "a_minus_90"),
     Formula("heating_floor_min_heating_angle", (3, 12), (9, 32), "heat", "floor"),
     Formula("heating_follows_the_sun", (3, 13), (12, 32), "heat", "follow"),
