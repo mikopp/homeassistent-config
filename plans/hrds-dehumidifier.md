@@ -86,7 +86,7 @@ All confirmed by the owner. Numbers are the original ones; missing numbers were 
 | 25 | Medium also in Away: the controller lifts Away explicitly for the run (latch) and restores it. The house still counts as Away meanwhile. Away set by hand during a run is lifted again and restored |
 | 27 | The HRDS also runs with the airflow automation off; the hold still applies and the Q350 gets its previous state back |
 | 28 | Steps 3-7 are built before the measurements; the automation stays off until step 2 has passed |
-| 29 | Supply air too cold: throttle the brine branch **and** stop runs on a supply air sensor, which has to be fitted |
+| 29 | Supply air too cold: throttle the brine branch **and** stop runs on a supply air sensor, which has to be fitted: a Home Assistant temperature sensor in the duct, not a probe on the unit |
 | 30 | **Precondition for running the HRDS at all: integration #98 is fixed**, so the branch keeps its flow while the heat pump's brine pump runs. Passive cooling runs almost constantly in summer, so pausing for it is no option |
 
 Starting values: draw 500 W, minimum runtime 45 min, stop hysteresis 0.5 °C. Proposed, not yet confirmed:
@@ -94,8 +94,6 @@ supply air margin 2 °C.
 
 ## Open questions for the owner
 - **Q1 Battery floor value** (percent). An owner-set helper, so only needed at deploy.
-- **Q2 Supply air sensor.** Which one: a Home Assistant temperature sensor in the duct (proposed), or a
-  probe on the HRDS itself (optional, NTC 10 kΩ B3435; needs an input allocated in the unit's menu).
 
 ## Design
 
@@ -221,7 +219,7 @@ for step 6: a, c, d. Blocking for step 4: b.
 - e. **HRDS draw** (not blocking): a clamp or plug reading during a run, else keep 500 W.
 
 ### 2. Brine flow fix and supply air [TODO]
-Owner, at the unit. Needs the supply air sensor (Q2), fitted right after
+Owner, at the unit. Needs the supply air sensor (decision 29), fitted right after
 the unit in the insulated part, before the first wall duct. Settles R1 and R2. Blocks switching the
 automation on, not the build (decision 28). Results go to the integration repo (#98, #123).
 
@@ -247,7 +245,7 @@ Design points 3-7. Depends on 1b, 3. Update the decision table and the notes in 
 Depends on nothing; the value (Q1) is set at deploy.
 
 ### 6. HRDS package [TODO]
-Depends on 1, 3-5, Q2. With note, symlink rule and `tests/ha/test_hrds_dehumidifier.py`.
+Depends on 1, 3-5 and the supply air sensor's entity id. With note, symlink rule and `tests/ha/test_hrds_dehumidifier.py`.
 
 ### 7. Dashboard [TODO]
 Depends on 6.
