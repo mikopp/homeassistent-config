@@ -13,8 +13,8 @@ be a separate plan. Also out: changing the HRDS fan band, dehumidifying in winte
 window at home, PV priority between loads, moving the humidity settings out of the airflow package.
 
 ## Status
-Checked against `master` and integration 0.10.1 on 2026-12-31. **No code yet; waits for the owner's
-approval and the answers under [Open questions](#open-questions-for-the-owner).**
+Checked against `master` and integration 0.10.1 on 2026-12-31. **No code yet. Owner, 2026-12-31: build before
+measuring, but not now; the start needs a separate go-ahead.**
 
 | Step | State |
 |---|---|
@@ -67,7 +67,7 @@ All confirmed by the owner. Numbers are the original ones; missing numbers were 
 
 | # | Decision |
 |---|---|
-| 1, 18 | PV gate built in the HRDS package. One battery floor for all PV-surplus loads, in `packages/energy.yaml` (see Q1) |
+| 1, 18 | PV gate built in the HRDS package. One battery floor for all PV-surplus loads, in `packages/energy.yaml`, kept shared although the HRDS is its first consumer |
 | 2 | No extra outdoor-humidity guard on the Q350's flush or boost; their dew gates suffice |
 | 9 | Own stop hysteresis for the HRDS |
 | 10 | At home only inside the boost window, also above max. A run inside its minimum runtime finishes it. Ignored in Away |
@@ -76,7 +76,7 @@ All confirmed by the owner. Numbers are the original ones; missing numbers were 
 | 14 | At home, a pending drying boost goes first below max; above max the HRDS goes first and the boost is suspended |
 | 15 | The package never switches the unit on or off. It acts only while the unit is on **and** its own enable switch is on. Unit switched off mid-run: clear our request, end the run |
 | 16 | No run in `active_heating` |
-| 17 | Hot water pauses a run at once, also inside the minimum runtime; afterwards it restarts with a fresh one, silently |
+| 17 | **Any heat pump compressor run** (hot water or heating) pauses a run at once, also inside the minimum runtime; afterwards it restarts with a fresh one, silently. Permanent, not only until #98 is solved. Signal: heat pump power above 1000 W, nothing from ebusd (extended 2026-12-31) |
 | 19 | Free cooling does not stop the HRDS |
 | 20 | `airflow_*` names stay; the HRDS depends on the airflow package. Only the boost window becomes a shared sensor |
 | 21 | One notification at the start and one at the end of a run. The airflow package is silent during a run and for 3 min after |
@@ -85,23 +85,19 @@ All confirmed by the owner. Numbers are the original ones; missing numbers were 
 | 24 | Away: no boost window; run above target when there is free PV **or** the ventilation flushes. Above max alone is no Away reason; a pending boost does not hold it back |
 | 25 | Medium also in Away: the controller lifts Away explicitly for the run (latch) and restores it. The house still counts as Away meanwhile. Away set by hand during a run is lifted again and restored |
 | 27 | The HRDS also runs with the airflow automation off; the hold still applies and the Q350 gets its previous state back |
+| 28 | Steps 3-7 are built before the measurements; the automation stays off until step 2 has passed |
+| 29 | Supply air too cold: throttle the brine branch **and** stop runs on a supply air sensor, which has to be fitted |
 
-Starting values: draw 500 W, minimum runtime 45 min, stop hysteresis 0.5 °C.
+Starting values: draw 500 W, minimum runtime 45 min, stop hysteresis 0.5 °C. Proposed, not yet confirmed:
+supply air margin 2 °C.
 
 ## Open questions for the owner
-- **Q1 Battery floor.** Decision 18 meant to replace a floor of the heating PV boost. That package no
-  longer exists on master, so there is nothing to replace or carry over and the HRDS is the only
-  consumer for now (PR #90, pool pump, could be the next). Keep it in `energy.yaml`, and which value?
-- **Q2 Hot water while ebusd is silent.** Decision 17 used a compressor sensor on the Shelly clamp that
-  no longer exists. Proposed: ebusd offline and heat pump power above 1000 W counts as hot water
-  (passive cooling draws about 150 W, compressor operation 1.8 kW or more; device VWS-1). OK?
-- **Q3 Pause for more than hot water.** Until #98 is solved, any compressor run can stop the branch
-  flow, and heating is still allowed in the `neutral` season. Proposed: pause on every compressor run
-  until step 2 shows enough flow. If passive cooling also stops the flow, should the HRDS wait for it?
-  That would block most of the summer, so then the hydraulics come first.
-- **Q4 Order.** Should steps 3-7 wait for the result of step 2, or be built with the automation left off?
-- **Q5 Cold supply air.** If step 2 shows supply air at or below the indoor dew point: throttle the
-  branch (first choice of the integration's guide), or also stop runs on a supply air sensor?
+- **Q1 Battery floor value** (percent). An owner-set helper, so only needed at deploy.
+- **Q2 Passive cooling.** If step 2a shows that passive cooling also stops the branch flow, 1000 W does
+  not catch it (about 150 W, device VWS-1). Proposed: fix the hydraulics first, because pausing for
+  passive cooling would block most of the summer.
+- **Q3 Supply air sensor.** Which one: a Home Assistant temperature sensor in the duct (proposed), or a
+  probe on the HRDS itself (optional, NTC 10 kΩ B3435; needs an input allocated in the unit's menu).
 
 ## Design
 
@@ -111,8 +107,9 @@ their name in the integration; their ids are looked up in check 1, never derived
 must not collide with ids the integration already registered.
 
 **Helpers:** `input_boolean.hrds_automatic_enabled`; `input_number.hrds_power_demand` (W),
-`hrds_off_dew_diff` (°C), `hrds_min_runtime` (min); `timer.hrds_min_runtime`;
-`input_boolean.hrds_run_open` (internal: a run between its two notifications).
+`hrds_off_dew_diff` (°C), `hrds_min_runtime` (min), `hrds_supply_air_margin` (°C); `timer.hrds_min_runtime`;
+`input_boolean.hrds_run_open` (internal: a run between its two notifications);
+`input_boolean.hrds_supply_air_lockout` (set by a cold stop, cleared by the owner).
 
 **Sensors:**
 - `sensor.hrds_pv_surplus`: `sensor.victron_pv_net_power` (signed) plus `hrds_power_demand` while
@@ -121,10 +118,14 @@ must not collide with ids the integration already registered.
 - `binary_sensor.hrds_indoor_above_max`, `_above_target`: trigger-based Schmitt on
   `sensor.airflow_min_indoor_dew_5min` against `sensor.airflow_dew_point_max` / `_target`; off at
   threshold − `hrds_off_dew_diff`.
-- `binary_sensor.hrds_paused_for_heat_pump` (state-based): `sensor.heating_energy_mode` is
-  `water_heating`; or `binary_sensor.heating_ebusd_online` is off and the clamp shows a compressor run
-  (Q2); plus any compressor run while Q3 says so. The liveness sensor is needed because the ebusd
-  values have no expiry and would freeze. No change to `heating.yaml`.
+- `binary_sensor.hrds_paused_for_heat_pump` (state-based): `sensor.technikraum_heizung_heizung_power`
+  above 1000 W, at once; off after 5 min below, so a compressor restart does not flap the HRDS. Passive
+  cooling draws about 150 W, a compressor run 1.8 kW or more (device VWS-1). No power value counts as
+  running: pausing is the safe side. No change to `heating.yaml`.
+- `binary_sensor.hrds_supply_air_too_cold`: supply air sensor below indoor dew point
+  (`sensor.airflow_min_indoor_dew_5min`, despite its name the house average) + `hrds_supply_air_margin`
+  for 10 min. Judged only once the compressor has been on for 10 min: before that cold brine already
+  flows without reheat, and that phase is looked at in step 2c.
 - `binary_sensor.hrds_dehumidify_wanted` (state-based), the reasons without the pause:
   ```
   base     = airflow decision, attribute base_state        # absent or 'off': no boost, no flush
@@ -135,11 +136,13 @@ must not collide with ids the integration already registered.
   wanted   = unit is on and season != active_heating
              and (away_run if airflow_away_active else home)
   ```
-- `binary_sensor.hrds_dehumidify_needed` (state-based): wanted and not paused.
+- `binary_sensor.hrds_dehumidify_needed` (state-based): wanted, not paused, no lockout, and the supply
+  air sensor has a value (no unattended run without it).
 - `binary_sensor.hrds_dehumidify_active` (state-based), what the airflow decision reads: *Dehumidify
   request* **or** *Recirculation active* on, so also a run started by hand. Unknown → off.
 - `sensor.hrds_state`: `off`, `unit_off`, `outside_window`, `idle`, `dehumidify_max`, `dehumidify_pv`,
-  `dehumidify_away_pv`, `dehumidify_away_flush`, `min_runtime`, `paused_heat_pump`, `blocked`.
+  `dehumidify_away_pv`, `dehumidify_away_flush`, `min_runtime`, `paused_heat_pump`,
+  `supply_air_cold` (lockout), `no_supply_air_sensor`, `blocked`.
 
 **Automation** `hrds_dehumidify_controller` (queued; writes only on a difference to the read-back; the
 read-back lags a write by up to about 30 s, T39):
@@ -151,6 +154,8 @@ read-back lags a write by up to about 30 s, T39):
 | Request refused by the integration | State `blocked`, end the run ("refused"); no retry loop |
 | Not needed, not paused, timer idle | Request off, end the run |
 | Wanted clears while paused | End the run |
+| Supply air too cold | Request off at once, also inside the minimum runtime; set the lockout, end the run ("supply air too cold"). No automatic restart: the cause is the brine setting, so the owner throttles and clears it |
+| Supply air sensor lost for 10 min during a run | Request off, end the run; no lockout |
 | Unit or automation switched off | Request off, cancel the timer, end the run |
 | Compressor off while the request is on (T34) | Nothing |
 
@@ -190,7 +195,7 @@ one decision, consumers read only the decision, the decision never reads a devic
 
 ### Energy package
 `input_number.energy_pv_min_battery_soc` and state-based `binary_sensor.energy_pv_battery_ok`
-(`sensor.victron_battery_soc` ≥ floor, availability on the SoC). Subject to Q1.
+(`sensor.victron_battery_soc` ≥ floor, availability on the SoC).
 
 ### Dashboard (new, `dashboards/hrds-dashboard.yaml`, registered in `configuration.yaml`)
 Unit (climate); automation state, reasons, pause and timer; what the unit does (request, compressor,
@@ -212,19 +217,24 @@ for step 6: a, c, d. Blocking for step 4: b.
   boost, not Away; also low). Pass 130-170. Otherwise medium has to be set on the Q350 itself.
 - c. **Write path:** unit on, *Allow operational requests* on, *Enable dehumidify (DEU) via Modbus* on,
   brine guard not blocking, *Setup check* `ok`.
-- d. **Hot-water signal:** over a week, `sensor.heating_energy_mode` is `water_heating` in every charge
-  and not outside; typical length and number of charges; clamp power in each mode (Q2).
+- d. **Compressor signal:** over a week, `sensor.technikraum_heizung_heizung_power` is above 1000 W in
+  every compressor run (hot water, heating) and never in passive cooling; how fast it reports a start
+  (in T38 the water was at 31 °C within a minute); typical length and number of runs.
 - e. **HRDS draw** (not blocking): a clamp or plug reading during a run, else keep 500 W.
 
 ### 2. Brine flow and supply air [TODO]
-Owner, at the unit. Settles R1, R2 and Q3-Q5. Results go to the integration repo (#98, #123).
+Owner, at the unit. Needs the supply air sensor (Q3), fitted right after
+the unit in the insulated part, before the first wall duct. Settles R1, R2 and Q2. Blocks switching the
+automation on, not the build (decision 28). Results go to the integration repo (#98, #123).
 
 - a. **Flow in the HRDS branch** at each of the three pump steps, unit compressor off: small pump alone;
-  heat pump in **passive cooling**; heat pump compressor on. The unit needs 1.5-3.0 l/min.
-- b. **Dehumidify run with both pumps:** water below 25 °C, evaporator settling at 5-7 °C after 10 min, no
+  heat pump in **passive cooling** (the deciding one: compressor runs are paused anyway); heat pump
+  compressor on, for #98. The unit needs 1.5-3.0 l/min.
+- b. **Dehumidify run in passive cooling, both pumps running:** water below 25 °C, evaporator settling at 5-7 °C after 10 min, no
   AL12. End the request if the water passes 25 °C.
 - c. **Supply air** temperature after the unit through a whole run, also with the Q350 at its lowest
-  level, next to the indoor dew point. A dew point sensor in the wall cavity is not needed for this.
+  level, next to the indoor dew point, including the 6.5-8 min before
+  the compressor starts. Throttle until it stays above dew point + margin, within 1.5-3.0 l/min. A dew point sensor in the wall cavity is not needed for this.
 
 ### 3. Airflow: boost window and moisture test [TODO]
 Design points 1 and 2. Depends on nothing. Gate: `ci-local.sh --package airflow_cooling` unchanged
@@ -234,18 +244,18 @@ and green, plus tests for both sensors.
 Design points 3-7. Depends on 1b, 3. Update the decision table and the notes in the same change.
 
 ### 5. Battery floor [TODO]
-Depends on Q1.
+Depends on nothing; the value (Q1) is set at deploy.
 
 ### 6. HRDS package [TODO]
-Depends on 1, 3-5, Q2-Q4. With note, symlink rule and `tests/ha/test_hrds_dehumidifier.py`.
+Depends on 1, 3-5, Q3. With note, symlink rule and `tests/ha/test_hrds_dehumidifier.py`.
 
 ### 7. Dashboard [TODO]
 Depends on 6.
 
 ### 8. Deploy and dry run [TODO]
 By hand; instructions in the PR. Restart needed (macro, helpers, dashboard). The automation stays off
-until the checks pass. Dry run: `hrds_state`, preset and profile, about 150 + 150 m³/h, both
-notifications, one hot-water pause, one run longer than 95 min, Away lifted and restored, supply air
+until step 2 and the checks pass. Dry run: `hrds_state`, preset and profile, about 150 + 150 m³/h, both
+notifications, one compressor pause, one run longer than 95 min, Away lifted and restored, supply air
 against the indoor dew point. Bypass: during a run with dry intake air, does the bypass estimate follow
 `warm` / `cool`? If not, decision 13 is best effort. Rollback: switch the automation off.
 
@@ -260,8 +270,9 @@ Close: done per doc/KNOWLEDGE.md#K-6. Knowledge homes to update:
 In-process (`tests/ha`), the integration's entities as seeded states.
 
 - **HRDS:** window, max, target + PV, pending boost, `active_heating`, both Away reasons, free cooling no
-  gate; Schmitt bands; minimum runtime; PV add-back and floor; pause for hot water, ebusd offline with
-  high and low power, Q3 rule; compressor off with the request on changes nothing; exactly one start and
+  gate; Schmitt bands; minimum runtime; PV add-back and floor; pause at 1000 W, 5 min
+  release, no power value; cold supply air: stop, lockout, no restart, not judged before the compressor
+  has run 10 min; supply air sensor missing at start and lost mid-run; compressor off with the request on changes nothing; exactly one start and
   one end notification per run, also across a pause; refused request; unit or automation off mid-run;
   *Unit on/off request* and the integration request never written.
 - **Airflow:** every existing decision row unchanged with the HRDS off, and kept as `base_state` with it
@@ -276,10 +287,12 @@ In-process (`tests/ha`), the integration's entities as seeded states.
   supply air can fall to about the brine temperature. In October the brine read 14.3-15.3 °C while
   flowing (T17); above max the indoor dew point is about 13.4 °C or more (table above), 15.3 °C at
   23.5 °C and 60 %. The margin can so be nil on the uninsulated ducts in the walls. Rock wool does not
-  stop water vapour. It is hidden and slow to notice, so measure before unattended runs (step 2c).
+  stop water vapour. It is hidden and slow to notice, so measure before unattended runs (step 2c) and stop on the
+  sensor afterwards (decision 29). One sensor against the house average: a more humid room is covered only
+  by the margin.
   Throttling the branch raises the supply air; too little flow leads to AL12.
-- **R2 Branch flow with the heat pump running.** Open prerequisite (step 2a, 2b). The two states that
-  matter are passive cooling, most of the summer, and compressor operation. The unit protects itself
+- **R2 Branch flow with the heat pump running.** Open prerequisite (step 2a, 2b). Compressor runs are
+  paused (decision 17), so passive cooling, most of the summer, is the state that decides (Q2). The unit protects itself
   (AL12, AL03), but AL12 more than 5 times an hour needs a manual reset.
 - **R3 #153:** an input that is briefly unavailable makes the decision pass `medium` and restarts a
   boost. The HRDS reads `base_state`, so it can see the same flap; the minimum runtime absorbs it.
