@@ -1,0 +1,1363 @@
+# --- HEATING (geoTHERM via ebusd) ---
+# Telemetry, interlocks, run statistics, energy modes and SPF, plus one automatic writer:
+# automation.heating_comfort_control sends mc/OperatingMode (on/off) from Loxone warm_enough, and
+# only while input_boolean.heating_comfort_control_enabled is on. number.geotherm_heating_temp_desired
+# writes mc/TempDesired only when the owner sets it; nothing else writes it.
+# → doc/heating/notes.md (facts, invariants), doc/heating/design.md; register decodes in
+#   doc/devices/vaillant-vws-83-2/interface.md.
+#
+# ebusd payloads are plain ';'-separated values (--mqttjson must stay off: Loxone reads the same
+# topics), so multi-field messages are parsed positionally; field lists are inline at each sensor.
+# Every enum read accepts BOTH a decoded name and a raw number (which one arrives is unpredictable).
+
+mqtt:
+  sensor:
+    # ── geoTHERM: generator state ─────────────────────────────────────────────
+    # ehp/Status field 3 (hcmode) is what the generator is doing RIGHT NOW — off / cooling /
+    # heat / water, changing as the compressor cycles. In HA climate-entity terms this is
+    # HVAC ACTION (hvac_action), not HVAC mode: it is read-only telemetry of current activity,
+    # never a setting anyone chooses. Do not confuse it with sensor.geotherm_heating_hvac_mode below,
+    # which reads mc/OperatingMode, the configured setting (HVAC MODE).
+    #
+    # ehp/Status fields: 0 temp (T6) °C | 1 press bar | 2 press_1 bar | 3 hcmode | 4 raw hex
+    # hcmode enum: 0=off 1=cooling 3=heat 4=water; names arrive here, numbers accepted as insurance.
+    # → doc/devices/vaillant-vws-83-2/registers-ehp.md
+    - name: "Heating HVAC Action"
+      unique_id: heating_hvac_action
+      default_entity_id: sensor.geotherm_heating_hvac_action
+      state_topic: "ebusd/ehp/Status"
+      icon: mdi:heat-pump
+      device: &ebusd_geotherm
+        identifiers:
+          - ebusd_geotherm
+        name: "geoTHERM"
+        manufacturer: "Vaillant"
+        model: "geoTHERM EHP00"
+        suggested_area: "Technikraum"
+      value_template: >-
+        {% set f = value.split(';') %}
+        {% if f | count > 3 %}
+          {% set raw = f[3] | trim | lower %}
+          {% if raw in ['0', 'off'] %}off
+          {% elif raw in ['1', 'cool', 'cooling'] %}cooling
+          {% elif raw in ['3', 'heat'] %}heat
+          {% elif raw in ['4', 'water'] %}water
+          {% else %}unknown{% endif %}
+        {% else %}unknown{% endif %}
+        {# A payload without field 3 renders unknown: a text sensor (no device_class) stores '' as its state. #}
+
+    # ehp/Status field 0 = temp (T6, the value of ehp/HcFlowTemp), the heating CIRCUIT's flow temperature ("circuit"
+    # because ehp/FlowTemp (VF2), the system-wide flow sensor, is a different register).
+    # Freshness reference for binary_sensor.heating_ebusd_online: force_update keeps last_updated
+    # moving while an idle system republishes the same value, or liveness would read "offline".
+    - name: "Heating Circuit Flow Temp"
+      unique_id: heating_circuit_flow_temp
+      default_entity_id: sensor.geotherm_heating_circuit_flow_temp
+      state_topic: "ebusd/ehp/Status"
+      unit_of_measurement: "°C"
+      device_class: temperature
+      state_class: measurement
+      force_update: true
+      device: *ebusd_geotherm
+      value_template: >-
+        {% set f = value.split(';') %}
+        {% if f | count > 0 and f[0] | trim | float(none) is not none %}{{ f[0] | float | round(2) }}{% endif %}
+
+    # ── The return temperature ────────────────────────────────────────────
+    # ehp/HcReturnTemp (register 0A00, internal return sensor T5). Fields: 0 temp °C | 1 sensor
+    # status (ok/circuit/cutoff). Readings are only emitted when the sensor reports "ok", so a
+    # faulted probe holds the last good value rather than publishing a garbage temperature.
+    # Polled via automation.heating_ebusd_poll_registration (priority 3).
+    - name: "Heating Circuit Return Temp"
+      unique_id: heating_circuit_return_temp
+      default_entity_id: sensor.geotherm_heating_circuit_return_temp
+      state_topic: "ebusd/ehp/HcReturnTemp"
+      unit_of_measurement: "°C"
+      device_class: temperature
+      state_class: measurement
+      device: *ebusd_geotherm
+      value_template: >-
+        {% set f = value.split(';') %}
+        {% if f | count > 1 and f[1] | trim | lower == 'ok' %}{{ f[0] | float | round(2) }}{% endif %}
+
+    # ehp/FlowTemp — flow temperature at the external sensor VF2. The controller's energy integral
+    # and floor protection use VF2, not the internal T6 above (→ doc/devices/vaillant-vws-83-2/runs.md).
+    # Same temp;sensor-status fields and "ok" rule as the return sensor. Polled at priority 3.
+    - name: "Heating Flow Temp VF2"
+      unique_id: heating_flow_temp_vf2
+      default_entity_id: sensor.geotherm_heating_flow_temp_vf2
+      state_topic: "ebusd/ehp/FlowTemp"
+      unit_of_measurement: "°C"
+      device_class: temperature
+      state_class: measurement
+      device: *ebusd_geotherm
+      value_template: >-
+        {% set f = value.split(';') %}
+        {% if f | count > 1 and f[1] | trim | lower == 'ok' %}{{ f[0] | float | round(2) }}{% endif %}
+
+    # ── Current machine state, for observation and later write verification ───
+    # Read-only views; the comfort control compares its wanted mode against the mode read-back and
+    # writes through mqtt.publish on the /set topic. The hand setter for mc/TempDesired is the MQTT
+    # number below (number.geotherm_heating_temp_desired).
+    - name: "Heating Temp Desired"
+      unique_id: heating_temp_desired
+      default_entity_id: sensor.geotherm_heating_temp_desired
+      state_topic: "ebusd/mc/TempDesired"
+      unit_of_measurement: "°C"
+      device_class: temperature
+      state_class: measurement
+      icon: mdi:thermometer
+      device: *ebusd_geotherm
+      value_template: "{% if value | trim | float(none) is not none %}{{ value | float | round(1) }}{% endif %}"
+
+    # mc/OperatingMode is the configured heating SETTING — HVAC MODE (hvac_mode) in HA
+    # climate-entity terms, as opposed to sensor.geotherm_heating_hvac_action above, which is the
+    # generator's real-time activity (HVAC action). The comfort control writes only "on" or "off",
+    # never "auto"/"low"; this sensor is the read-back it compares against
+    # (→ doc/heating/notes.md "Decisions in force").
+    #
+    # Governs HEATING only — upstream comment is "Betriebsmodus Heizen". Cooling is a separate
+    # axis (mc/CoolingOperatingModeHc2), so writing this will never disturb cooling.
+    # Enum: 0=disabled 1=on 2=off 3=auto 4=eco 5=low. Normalised to names.
+    - name: "Heating HVAC Mode"
+      unique_id: heating_hvac_mode
+      default_entity_id: sensor.geotherm_heating_hvac_mode
+      state_topic: "ebusd/mc/OperatingMode"
+      icon: mdi:radiator
+      device: *ebusd_geotherm
+      value_template: >-
+        {% set raw = value | trim | lower %}
+        {% if raw in ['0', 'disabled'] %}disabled
+        {% elif raw in ['1', 'on'] %}on
+        {% elif raw in ['2', 'off'] %}off
+        {% elif raw in ['3', 'auto'] %}auto
+        {% elif raw in ['4', 'eco'] %}eco
+        {% elif raw in ['5', 'low'] %}low
+        {% else %}unknown{% endif %}
+
+    # ── Compressor cycling: observation only ──────────────────────────────────
+    # Read-only views for diagnosing short compressor runs
+    # → doc/heating/notes.md "Decisions in force".
+    # Register names and decodes are taken from the live catalog (08.ehp.csv / 50.ehp.mc.csv on
+    # ebus.github.io). All nine answered a forced `ebusctl read` on this unit (owner),
+    # in the payload shapes parsed below; MQTT delivery depends on the bridge lines.
+    #
+    # Each of these needs two Mosquitto bridge lines (state `in`, `/get` `out`) — the bridge is
+    # an explicit allowlist, see doc/heating/notes.md "Invariants".
+    #
+    # Single-value payloads use the empty-render guard: an unparsable payload renders '' and HA
+    # keeps the last value instead of raising (see .claude/skills/ha-mqtt/SKILL.md).
+
+    # ehp/Integral — the running energy integral: summed (flow actual − flow desired) per minute,
+    # in °min. Goes negative while the floor draws heat; the compressor starts when it reaches
+    # ehp/CompIntegral. Watching where it sits when a run ENDS shows whether the run ended
+    # because the deficit was paid back (≈ 0) or because the hysteresis cut it short.
+    - name: "Heating Energy Integral"
+      unique_id: heating_energy_integral
+      default_entity_id: sensor.geotherm_heating_energy_integral
+      state_topic: "ebusd/ehp/Integral"
+      unit_of_measurement: "°min"
+      state_class: measurement
+      icon: mdi:sigma
+      device: *ebusd_geotherm
+      value_template: "{{ '' if value | trim | float(none) is none else value | float | round(0) }}"
+
+    # uih/FlowTempDesired — the flow setpoint the system controller hands to the generator: the
+    # whole-degree floor of mc/FlowTempDesired, and the value ehp/Integral counts against
+    # (→ doc/devices/vaillant-vws-83-2/registers-mc-uih.md). 0 during hot water, like
+    # mc/FlowTempDesired. Was mc/Status0a field 4 (same value, lagging); same entity, so its
+    # history continues.
+    - name: "Heating System Flow Temp Desired"
+      unique_id: heating_circuit_flow_temp_desired
+      default_entity_id: sensor.geotherm_heating_circuit_flow_temp_desired
+      state_topic: "ebusd/uih/FlowTempDesired"
+      unit_of_measurement: "°C"
+      device_class: temperature
+      state_class: measurement
+      icon: mdi:thermometer-chevron-up
+      device: *ebusd_geotherm
+      value_template: "{{ '' if value | trim | float(none) is none else value | float | round(1) }}"
+
+    # mc/FlowTempDesired — the circuit's weather-curve output in 0.5 K steps (uih above passes on
+    # its whole-degree floor). Read to check the curve against the formula in
+    # doc/devices/vaillant-vws-83-2/heating-curve.md (with the outdoor temp and the curve below).
+    - name: "Heating Circuit Flow Temp Desired Fine"
+      unique_id: heating_circuit_flow_temp_desired_fine
+      default_entity_id: sensor.geotherm_heating_circuit_flow_temp_desired_fine
+      state_topic: "ebusd/mc/FlowTempDesired"
+      unit_of_measurement: "°C"
+      device_class: temperature
+      state_class: measurement
+      icon: mdi:thermometer-chevron-up
+      device: *ebusd_geotherm
+      value_template: "{{ '' if value | trim | float(none) is none else value | float | round(1) }}"
+
+    # Broadcast/Outsidetemp — the geoTHERM's own outdoor sensor value (the weatherstation is a
+    # different sensor). Read to compare the two against the flow setpoint
+    # (plans/heating-curve-tuning.md). A broadcast: published unasked, never polled
+    # (→ doc/heating/notes.md "Invariants", entity map).
+    - name: "Heating Outdoor Temp"
+      unique_id: heating_outdoor_temp
+      default_entity_id: sensor.geotherm_heating_outdoor_temp
+      state_topic: "ebusd/Broadcast/Outsidetemp"
+      unit_of_measurement: "°C"
+      device_class: temperature
+      state_class: measurement
+      icon: mdi:thermometer
+      device: *ebusd_geotherm
+      value_template: "{{ '' if value | trim | float(none) is none else value | float | round(2) }}"
+
+    # mc/RcRoomTemp — the VR 90's dining-room temperature, as the VR 90 sends it to mc (corrected
+    # value). Read to judge the heating curve against a room (plans/heating-curve-tuning.md).
+    # A passive message: published when the VR 90 writes it, never polled
+    # (→ doc/heating/notes.md "Invariants", entity map).
+    - name: "Heating VR 90 Room Temp"
+      unique_id: heating_rc_room_temp
+      default_entity_id: sensor.geotherm_heating_rc_room_temp
+      state_topic: "ebusd/mc/RcRoomTemp"
+      unit_of_measurement: "°C"
+      device_class: temperature
+      state_class: measurement
+      icon: mdi:home-thermometer
+      device: *ebusd_geotherm
+      value_template: "{{ '' if value | trim | float(none) is none else value | float | round(2) }}"
+
+    # ── Tuning settings (installer level, changed by hand at the Vaillant panel) ──
+    # Read so every tuning step is visible in HA history next to its effect.
+
+    # ehp/CompIntegral — "Komp. Start in": the integral (°min) at which the compressor starts.
+    # Only sets WHEN a run starts, not how long it lasts.
+    - name: "Heating Compressor Start Integral"
+      unique_id: heating_compressor_start_integral
+      default_entity_id: sensor.geotherm_heating_compressor_start_integral
+      state_topic: "ebusd/ehp/CompIntegral"
+      unit_of_measurement: "°min"
+      entity_category: diagnostic
+      icon: mdi:ray-start-arrow
+      device: *ebusd_geotherm
+      value_template: "{{ '' if value | trim | float(none) is none else value | float | round(0) }}"
+
+    # ehp/CompHysteresis — forced start below setpoint − hysteresis, forced STOP above
+    # setpoint + hysteresis (no buffer: hydraulic plan 6 on the exclusiv — this house). The main
+    # lever for run length at a low (flat-curve) setpoint.
+    - name: "Heating Compressor Hysteresis"
+      unique_id: heating_compressor_hysteresis
+      default_entity_id: sensor.geotherm_heating_compressor_hysteresis
+      state_topic: "ebusd/ehp/CompHysteresis"
+      unit_of_measurement: "K"
+      entity_category: diagnostic
+      icon: mdi:arrow-expand-vertical
+      device: *ebusd_geotherm
+      value_template: "{{ '' if value | trim | float(none) is none else value | float | round(1) }}"
+
+    # mc/HeatingCurve — slope of the weather curve (e.g. 0.14), set at the panel. Read so each
+    # curve change shows in history next to the room temperatures (plans/heating-curve-tuning.md).
+    # state_class keeps long-term statistics: the tuning compares settings over weeks.
+    - name: "Heating Curve"
+      unique_id: heating_curve
+      default_entity_id: sensor.geotherm_heating_curve
+      state_topic: "ebusd/mc/HeatingCurve"
+      state_class: measurement
+      entity_category: diagnostic
+      icon: mdi:chart-bell-curve-cumulative
+      device: *ebusd_geotherm
+      value_template: "{{ '' if value | trim | float(none) is none else value | float | round(2) }}"
+
+    # ── Lifetime counters (machine-side, survive HA restarts) ─────────────────
+    # ehp/CompStartsHc — compressor starts in HEATING mode only (DHW has its own counter), so
+    # its daily delta is the authoritative "heating starts per day".
+    - name: "Heating Compressor Starts"
+      unique_id: heating_compressor_starts
+      default_entity_id: sensor.geotherm_heating_compressor_starts
+      state_topic: "ebusd/ehp/CompStartsHc"
+      state_class: total_increasing
+      # Unit needed so the daily utility_meter and long-term statistics are not unitless.
+      unit_of_measurement: "count"
+      icon: mdi:counter
+      device: *ebusd_geotherm
+      value_template: "{{ '' if value | trim | float(none) is none else value | int }}"
+
+    # ehp/CompStartsHwc — compressor starts in HOT-WATER mode only; the counterpart of
+    # CompStartsHc, so the two daily deltas split all starts by mode.
+    - name: "Hot Water Compressor Starts"
+      unique_id: hot_water_compressor_starts
+      default_entity_id: sensor.geotherm_hot_water_compressor_starts
+      state_topic: "ebusd/ehp/CompStartsHwc"
+      state_class: total_increasing
+      unit_of_measurement: "count"
+      icon: mdi:counter
+      device: *ebusd_geotherm
+      value_template: "{{ '' if value | trim | float(none) is none else value | int }}"
+
+    # ehp/CompHoursHc — compressor operating hours in heating mode.
+    - name: "Heating Compressor Hours"
+      unique_id: heating_compressor_hours
+      default_entity_id: sensor.geotherm_heating_compressor_hours
+      state_topic: "ebusd/ehp/CompHoursHc"
+      unit_of_measurement: "h"
+      device_class: duration
+      state_class: total_increasing
+      icon: mdi:timer-cog-outline
+      device: *ebusd_geotherm
+      value_template: "{{ '' if value | trim | float(none) is none else value | int }}"
+
+    # ehp/YieldTotal — lifetime environmental yield: heat taken from the ground (kWh, heating + hot
+    # water), not delivered heat. Whole kWh, so its daily delta is coarse. (device VWS-29)
+    - name: "Heating Environmental Yield Total"
+      unique_id: heating_yield_total
+      default_entity_id: sensor.geotherm_heating_yield_total
+      state_topic: "ebusd/ehp/YieldTotal"
+      unit_of_measurement: "kWh"
+      device_class: energy
+      state_class: total_increasing
+      icon: mdi:fire
+      device: *ebusd_geotherm
+      value_template: "{{ '' if value | trim | float(none) is none else value | int }}"
+
+    # ── ebusd bridge status (the ebusd process itself, not the geoTHERM hardware) ─────────────
+    # ebusd's own bus/device scan status: "OK", "running", or "finished" (retained). A poll
+    # priority registered while this reads "running" targets a message catalog that may still be
+    # incomplete (ebusd is mid-discovery of what's on the bus) and is unreliable.
+    # automation.heating_ebusd_poll_registration gates on this being anything other than
+    # "running" before it (re-)registers polling — see that automation and doc/heating/notes.md.
+    - name: "Heating ebusd Scan Status"
+      unique_id: heating_ebusd_scan_status
+      default_entity_id: sensor.ebusd_heating_ebusd_scan_status
+      state_topic: "ebusd/global/scan"
+      icon: mdi:magnify-scan
+      device: &ebusd_bridge
+        identifiers:
+          - ebusd_bridge
+        name: "ebusd"
+        suggested_area: "Technikraum"
+
+  binary_sensor:
+    # ── Cooling interlock inputs ──────────────────────────────────────────────
+    # Standalone single-field registers are used in preference to multi-field messages: they carry
+    # no field-order or field-naming exposure and so survive an ebusd config update untouched.
+    #
+    # mc/CoolingOperatingModeHc2 is deliberately NOT used as an interlock. It is a writable
+    # *setting* (reads "On" in September), not evidence that cooling is happening; blocking on it
+    # would disable the interlock permanently if it is not maintained seasonally.
+    - name: "Heating Cooling Demand"
+      unique_id: heating_cooling_demand
+      default_entity_id: binary_sensor.geotherm_heating_cooling_demand
+      state_topic: "ebusd/uih/CoolingDemand"
+      icon: mdi:snowflake-alert
+      device: *ebusd_geotherm
+      value_template: "{{ 'ON' if value | trim | lower in ['1', 'on', 'yes', 'true'] else 'OFF' }}"
+
+    # Circuit-specific cooling request — upstream: "abhängig von der Kühlungsbetriebsart,
+    # Zeitfenstern und Effizienzfunktionen", i.e. the gated, actually-triggered signal.
+    - name: "Heating Cooling Request"
+      unique_id: heating_cooling_request
+      default_entity_id: binary_sensor.geotherm_heating_cooling_request
+      state_topic: "ebusd/mc/CoolingRequestHc2"
+      icon: mdi:snowflake-alert
+      device: *ebusd_geotherm
+      value_template: "{{ 'ON' if value | trim | lower in ['1', 'on', 'yes', 'true'] else 'OFF' }}"
+
+    # uih/CoolingActive — the UIH's own "is cooling actually on" flag (Vaillant's own comment:
+    # "Kühlung aktiv" — cooling active). Suffixed _uih to avoid colliding with the derived
+    # interlock binary_sensor.heating_cooling_active below, which ORs this together with the
+    # other two cooling signals. Not seen in the observed topic sample; stays unavailable if the
+    # register is not published, in which case the two signals above carry the interlock alone.
+    - name: "Heating Cooling Active (UIH)"
+      unique_id: heating_cooling_active_uih
+      default_entity_id: binary_sensor.geotherm_heating_cooling_active_uih
+      state_topic: "ebusd/uih/CoolingActive"
+      icon: mdi:snowflake
+      device: *ebusd_geotherm
+      value_template: "{{ 'ON' if value | trim | lower in ['1', 'on', 'yes', 'true'] else 'OFF' }}"
+
+    # ── DHW circuit state (display only) ──────────────────────────────────────
+    # hwc/Status fields: 0 desired °C | 1 on/off | 2 actual °C | 3 desired °C.
+    # Field 1 is the DHW circuit state — an unnamed generic "onoff" subfield in the ebusd
+    # definitions, so there is no register-given name to inherit. Named "active" rather than
+    # "running" to match the convention used for the cooling signals above. Only the dashboard
+    # reads it: what the machine runs is decided by the energy mode, not by this flag.
+    - name: "Heating Hwc Active"
+      unique_id: heating_hwc_active
+      default_entity_id: binary_sensor.geotherm_heating_hwc_active
+      state_topic: "ebusd/hwc/Status"
+      icon: mdi:water-boiler
+      device: *ebusd_geotherm
+      value_template: >-
+        {% set f = value.split(';') %}
+        {% if f | count > 1 %}{{ 'ON' if f[1] | trim | lower in ['1', 'on', 'yes', 'true'] else 'OFF' }}{% endif %}
+
+    # ── Compressor and heating-circuit pump (the inputs of the energy mode) ──
+    # ehp/Comp and ehp/Hc1Pump are plain on/off registers ("AN/AUS"). Unlike the Shelly clamp
+    # they have no expire_after, so a run is never split by a measurement dropout. Anything that
+    # is not a recognised on/off renders '' and is ignored (last value kept).
+    # → doc/heating/notes.md "Energy modes"
+    - name: "Heating Compressor Running"
+      unique_id: heating_compressor_running
+      default_entity_id: binary_sensor.geotherm_heating_compressor_running
+      state_topic: "ebusd/ehp/Comp"
+      device_class: running
+      icon: mdi:heat-pump
+      device: *ebusd_geotherm
+      value_template: >-
+        {% set v = value | trim | lower %}
+        {{ 'ON' if v in ['1', 'on', 'yes', 'true'] else 'OFF' if v in ['0', 'off', 'no', 'false'] else '' }}
+
+    - name: "Heating Circuit Pump"
+      unique_id: heating_circuit_pump
+      default_entity_id: binary_sensor.geotherm_heating_circuit_pump
+      state_topic: "ebusd/ehp/Hc1Pump"
+      device_class: running
+      icon: mdi:pump
+      device: *ebusd_geotherm
+      value_template: >-
+        {% set v = value | trim | lower %}
+        {{ 'ON' if v in ['1', 'on', 'yes', 'true'] else 'OFF' if v in ['0', 'off', 'no', 'false'] else '' }}
+
+    # ── Compressor demand (observation only) ──────────────────────────────────
+    # ehp/CompDemand — "regulation wants to start the heat source" (enum 0=no 1=yes). Rises when
+    # the integral reaches the start point; compared with the ehp/Comp run
+    # (binary_sensor.geotherm_heating_compressor_running) it shows whether a run was requested by the regulation or forced by the hysteresis.
+    - name: "Heating Compressor Demand"
+      unique_id: heating_compressor_demand
+      default_entity_id: binary_sensor.geotherm_heating_compressor_demand
+      state_topic: "ebusd/ehp/CompDemand"
+      icon: mdi:heat-pump-outline
+      device: *ebusd_geotherm
+      value_template: "{{ 'ON' if value | trim | lower in ['1', 'on', 'yes', 'true'] else 'OFF' }}"
+
+    # ── Loxone: the single comfort signal ─────────────────────────────────────
+    # Loxone owns human comfort and publishes one boolean, retained and re-sent every hour.
+    # expire_after 24 h: a silent Loxone goes unavailable, which the comfort control reads as
+    # "not warm enough" (heat). It also restores the last value across an HA restart.
+    # → doc/heating/notes.md "Owner-side configuration"
+    - name: "Heating Loxone Warm Enough"
+      unique_id: heating_loxone_warm_enough
+      default_entity_id: binary_sensor.loxone_heating_heating_loxone_warm_enough
+      state_topic: "loxone/heating/warm_enough"
+      expire_after: 86400
+      icon: mdi:home-thermometer
+      device:
+        identifiers:
+          - loxone_heating
+        name: "Loxone Heating"
+        manufacturer: "Loxone"
+        suggested_area: "Technikraum"
+      value_template: "{{ 'ON' if value | trim | lower in ['1', 'on', 'yes', 'true'] else 'OFF' }}"
+
+    # ── ebusd bridge liveness (distinct from bus-data liveness) ────────────────
+    # ebusd's own MQTT status topic — retained, and set to "false" as an MQTT last-will when
+    # ebusd disconnects, "true" again once it reconnects. Signals that the ebusd PROCESS itself
+    # restarted (and therefore lost any runtime-set poll priorities — confirmed, not assumed:
+    # they do not survive a restart). Deliberately separate from binary_sensor.heating_ebusd_online
+    # below, which instead answers "is the bus DATA still fresh" (also trips on a dead serial/ebus
+    # link even with ebusd itself healthy). By itself this is NOT sufficient to know it is safe to
+    # register poll priorities — see sensor.ebusd_heating_ebusd_scan_status above.
+    - name: "Heating ebusd Running"
+      unique_id: heating_ebusd_running
+      default_entity_id: binary_sensor.ebusd_heating_ebusd_running
+      state_topic: "ebusd/global/running"
+      device_class: connectivity
+      device: *ebusd_bridge
+      value_template: "{{ 'ON' if value | trim | lower in ['1', 'on', 'yes', 'true'] else 'OFF' }}"
+
+  number:
+    # ── Direct setpoint: set mc/TempDesired by hand from HA ────────────────────
+    # A hand write like the panel: shows the read-back, publishes only when the owner changes it;
+    # no automation writes mc/TempDesired (→ doc/heating/notes.md "Invariants").
+    # 0.5 K steps: the register is D1C (half degrees).
+    - name: "Heating Temp Desired Set"
+      unique_id: heating_temp_desired_set
+      default_entity_id: number.geotherm_heating_temp_desired
+      state_topic: "ebusd/mc/TempDesired"
+      command_topic: "ebusd/mc/TempDesired/set"
+      command_template: "{{ value | float | round(1) }}"
+      min: 18
+      max: 25
+      step: 0.5
+      mode: box
+      unit_of_measurement: "°C"
+      device_class: temperature
+      icon: mdi:thermometer-lines
+      device: *ebusd_geotherm
+      value_template: "{% if value | trim | float(none) is not none %}{{ value | float | round(1) }}{% endif %}"
+
+# ── HELPERS ─────────────────────────────────────────────────────────────────────
+# No initial: values anywhere — HA resets to initial on every restart and would overwrite a tuned
+# value. Set these once in the UI after deploy.
+input_boolean:
+  # Arming switch: while off, automation.heating_comfort_control writes nothing.
+  # Arm it once, after the /set bridge lines exist (→ doc/heating/notes.md "Invariants").
+  heating_comfort_control_enabled:
+    name: "Heating Comfort Control Enabled"
+    icon: mdi:thermostat-auto
+
+input_datetime:
+  # When HA last wrote mc/OperatingMode: the start of the 30 min hold. A helper survives restarts
+  # (the mode sensor's last_changed would not); no initial:, a fresh helper reads today 00:00.
+  # → doc/heating/notes.md "Decisions in force"
+  heating_mode_last_written:
+    name: "Heating Mode Last Written"
+    has_date: true
+    has_time: true
+    icon: mdi:clock-check-outline
+
+# ── COMPRESSOR CYCLING STATISTICS ───────────────────────────────────────────────
+# Observation only (→ doc/heating/notes.md "Decisions in force"). Everything is about the compressor
+# itself, whatever the mode: runtime, duty cycle and last run read ehp/Comp
+# (binary_sensor.geotherm_heating_compressor_running), so a run that rolls heating → hot water →
+# heating without the compressor stopping is one continuous run. Starts are the machine's
+# counters (sensor.heating_compressor_starts_daily + sensor.hot_water_compressor_starts_daily,
+# which add up to the Comp starts). → doc/heating/notes.md "Energy modes"
+sensor:
+  - platform: history_stats
+    name: "Heating Compressor Runtime Today"
+    unique_id: heating_compressor_runtime_today
+    entity_id: binary_sensor.geotherm_heating_compressor_running
+    state: "on"
+    type: time
+    start: "{{ today_at() }}"
+    end: "{{ now() }}"
+
+  # Share of the last 24 h the compressor ran. Short-cycling shows as many starts at a low duty
+  # cycle; the goal is fewer, longer runs for the same (weather-driven) duty cycle.
+  - platform: history_stats
+    name: "Heating Compressor Duty Cycle 24h"
+    unique_id: heating_compressor_duty_cycle_24h
+    entity_id: binary_sensor.geotherm_heating_compressor_running
+    state: "on"
+    type: ratio
+    end: "{{ now() }}"
+    duration:
+      hours: 24
+
+# Daily deltas of the machine-side counters and the Shelly heating energy, reset at midnight.
+# "Yield" here is always the environmental yield (ground heat, device VWS-29), not delivered heat.
+# A meter without mode buckets takes its entity id from `name:` at first registration, so key and
+# name slug are kept equal: sensor.heating_compressor_starts_daily etc.
+utility_meter:
+  heating_compressor_starts_daily:
+    name: "Heating Compressor Starts Daily"
+    unique_id: heating_compressor_starts_daily
+    source: sensor.geotherm_heating_compressor_starts
+    cycle: daily
+  hot_water_compressor_starts_daily:
+    name: "Hot Water Compressor Starts Daily"
+    unique_id: hot_water_compressor_starts_daily
+    source: sensor.geotherm_hot_water_compressor_starts
+    cycle: daily
+  heating_yield_daily:
+    name: "Heating Yield Daily"
+    unique_id: heating_yield_daily
+    source: sensor.geotherm_heating_yield_total
+    cycle: daily
+  # Shelly Pro 3EM "Heizung Energy" (packages/energy.yaml); live id → doc/energy/notes.md (Entity map).
+  heating_electricity_daily:
+    name: "Heating Electricity Daily"
+    unique_id: heating_electricity_daily
+    source: sensor.technikraum_heizung_heizung_energy
+    cycle: daily
+  # The same two sources split by energy mode: one bucket per mode, selected by
+  # automation.heating_energy_meters_follow_mode. Each increment is counted to the mode selected
+  # when it arrives. Ids: select.<key>, sensor.<key>_<mode>.
+  # → doc/heating/notes.md "Energy modes"
+  heating_electricity_by_mode:
+    name: "Heating Electricity By Mode"
+    unique_id: heating_electricity_by_mode
+    source: sensor.technikraum_heizung_heizung_energy
+    cycle: daily
+    tariffs:
+      - active_heating
+      - passive_heating
+      - water_heating
+      - cooling
+      - "off"
+  # Yield has one space_heating bucket for the active and passive heating cycle together:
+  # YieldTotal steps in whole kWh at the slowest poll, so an active cycle's last kWh often
+  # arrives after the switch to the passive cycle. Only space_heating and water_heating should
+  # grow; cooling and off are misbooking checks. → doc/heating/notes.md "Energy modes"
+  heating_yield_by_mode:
+    name: "Heating Yield By Mode"
+    unique_id: heating_yield_by_mode
+    source: sensor.geotherm_heating_yield_total
+    cycle: daily
+    tariffs:
+      - space_heating
+      - water_heating
+      - cooling
+      - "off"
+
+# ── ROLLING 30-DAY ENERGY SUMS (recorder long-term statistics) ──────────────────
+# kWh used/produced over the last 30 days, read from the hourly long-term statistics: they are
+# never purged (raw history is 14 days) and their `sum` runs across daily and device meter resets.
+# Per statistic id: MAX(sum) − MIN(sum) over rows starting at or after now − (30 d + 1 h); the ids
+# are summed. COALESCE keeps an empty window at 0 (a NULL result logs a warning every poll).
+# `days` (attribute) = span actually covered; up to ~1 h lag from the hourly compilation.
+# The six queries are identical except the IN list; none may name the states-table id column
+# (sql rejects that as a full-table scan). `sql:` has no default_entity_id: ids come from `name:`
+# (sensor.heating_yield_30d etc.); verify after deploy.
+# → doc/heating/notes.md "Energy modes"
+sql:
+  - name: "Heating Yield 30d"
+    unique_id: heating_yield_30d
+    unit_of_measurement: kWh
+    column: kwh
+    query: >
+      {%- set now_ts = now().timestamp() -%}
+      SELECT COALESCE(SUM(d.delta), 0) AS kwh,
+             COALESCE(ROUND(({{ now_ts }} - MIN(d.first_ts)) / 86400.0, 1), 0) AS days
+      FROM (
+        SELECT MAX(s.sum) - MIN(s.sum) AS delta, MIN(s.start_ts) AS first_ts
+        FROM statistics s
+        JOIN statistics_meta m ON m.id = s.metadata_id
+        WHERE m.statistic_id IN ('sensor.geotherm_heating_yield_total')
+          AND s.start_ts >= {{ now_ts - (30 * 86400 + 3600) }}
+        GROUP BY m.statistic_id
+      ) d
+
+  - name: "Heating Electricity 30d"
+    unique_id: heating_electricity_30d
+    unit_of_measurement: kWh
+    column: kwh
+    query: >
+      {%- set now_ts = now().timestamp() -%}
+      SELECT COALESCE(SUM(d.delta), 0) AS kwh,
+             COALESCE(ROUND(({{ now_ts }} - MIN(d.first_ts)) / 86400.0, 1), 0) AS days
+      FROM (
+        SELECT MAX(s.sum) - MIN(s.sum) AS delta, MIN(s.start_ts) AS first_ts
+        FROM statistics s
+        JOIN statistics_meta m ON m.id = s.metadata_id
+        WHERE m.statistic_id IN ('sensor.technikraum_heizung_heizung_energy')
+          AND s.start_ts >= {{ now_ts - (30 * 86400 + 3600) }}
+        GROUP BY m.statistic_id
+      ) d
+
+  # Lists the combined space_heating yield plus the active/passive heating cycle yield ids it
+  # replaced, so the window carries across that merge.
+  - name: "Space Heating Yield 30d"
+    unique_id: space_heating_yield_30d
+    unit_of_measurement: kWh
+    column: kwh
+    query: >
+      {%- set now_ts = now().timestamp() -%}
+      SELECT COALESCE(SUM(d.delta), 0) AS kwh,
+             COALESCE(ROUND(({{ now_ts }} - MIN(d.first_ts)) / 86400.0, 1), 0) AS days
+      FROM (
+        SELECT MAX(s.sum) - MIN(s.sum) AS delta, MIN(s.start_ts) AS first_ts
+        FROM statistics s
+        JOIN statistics_meta m ON m.id = s.metadata_id
+        WHERE m.statistic_id IN ('sensor.heating_yield_by_mode_space_heating',
+                                 'sensor.heating_yield_by_mode_active_heating',
+                                 'sensor.heating_yield_by_mode_passive_heating')
+          AND s.start_ts >= {{ now_ts - (30 * 86400 + 3600) }}
+        GROUP BY m.statistic_id
+      ) d
+
+  - name: "Space Heating Electricity 30d"
+    unique_id: space_heating_electricity_30d
+    unit_of_measurement: kWh
+    column: kwh
+    query: >
+      {%- set now_ts = now().timestamp() -%}
+      SELECT COALESCE(SUM(d.delta), 0) AS kwh,
+             COALESCE(ROUND(({{ now_ts }} - MIN(d.first_ts)) / 86400.0, 1), 0) AS days
+      FROM (
+        SELECT MAX(s.sum) - MIN(s.sum) AS delta, MIN(s.start_ts) AS first_ts
+        FROM statistics s
+        JOIN statistics_meta m ON m.id = s.metadata_id
+        WHERE m.statistic_id IN ('sensor.heating_electricity_by_mode_active_heating',
+                                 'sensor.heating_electricity_by_mode_passive_heating')
+          AND s.start_ts >= {{ now_ts - (30 * 86400 + 3600) }}
+        GROUP BY m.statistic_id
+      ) d
+
+  - name: "Hot Water Yield 30d"
+    unique_id: hot_water_yield_30d
+    unit_of_measurement: kWh
+    column: kwh
+    query: >
+      {%- set now_ts = now().timestamp() -%}
+      SELECT COALESCE(SUM(d.delta), 0) AS kwh,
+             COALESCE(ROUND(({{ now_ts }} - MIN(d.first_ts)) / 86400.0, 1), 0) AS days
+      FROM (
+        SELECT MAX(s.sum) - MIN(s.sum) AS delta, MIN(s.start_ts) AS first_ts
+        FROM statistics s
+        JOIN statistics_meta m ON m.id = s.metadata_id
+        WHERE m.statistic_id IN ('sensor.heating_yield_by_mode_water_heating')
+          AND s.start_ts >= {{ now_ts - (30 * 86400 + 3600) }}
+        GROUP BY m.statistic_id
+      ) d
+
+  - name: "Hot Water Electricity 30d"
+    unique_id: hot_water_electricity_30d
+    unit_of_measurement: kWh
+    column: kwh
+    query: >
+      {%- set now_ts = now().timestamp() -%}
+      SELECT COALESCE(SUM(d.delta), 0) AS kwh,
+             COALESCE(ROUND(({{ now_ts }} - MIN(d.first_ts)) / 86400.0, 1), 0) AS days
+      FROM (
+        SELECT MAX(s.sum) - MIN(s.sum) AS delta, MIN(s.start_ts) AS first_ts
+        FROM statistics s
+        JOIN statistics_meta m ON m.id = s.metadata_id
+        WHERE m.statistic_id IN ('sensor.heating_electricity_by_mode_water_heating')
+          AND s.start_ts >= {{ now_ts - (30 * 86400 + 3600) }}
+        GROUP BY m.statistic_id
+      ) d
+
+# ── DERIVED SENSORS AND THE DECISION ────────────────────────────────────────────
+template:
+  - sensor:
+      # ── Return temperature, masked during hot-water charging ──────────────
+      # While the heat pump is making hot water, its water temperatures reflect the DHW circuit
+      # rather than the heating circuit, so the return reading says nothing about the heating loop.
+      # The mask is binary_sensor.heating_return_temp_masked: the energy mode water_heating
+      # (compressor or pump run-on with hvac_action water), held 5 min after it ends: a package
+      # safety margin, the unit's return shows no tail after a charge
+      # (→ doc/devices/vaillant-vws-83-2/runs.md VWS-12).
+      # While masked this sensor goes UNAVAILABLE instead of publishing a misleading number, which
+      # means no DHW-cycle reading reaches a heating comparison — no sentinel value to
+      # remember, and it matches the repo rule on propagating unavailable.
+      - name: "Heating Circuit Return Temp Valid"
+        unique_id: heating_circuit_return_temp_valid
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        icon: mdi:thermometer-water
+        availability: >
+          {{ has_value('sensor.geotherm_heating_circuit_return_temp')
+             and is_state('binary_sensor.heating_return_temp_masked', 'off') }}
+        state: "{{ states('sensor.geotherm_heating_circuit_return_temp') | float | round(2) }}"
+
+      # ── The mode HA wants ──────────────────────────────
+      # Control-law rows 2-4 as on / off / none; reads no actual register, so a write cannot
+      # feed back into it. → doc/heating/design.md#HPB-1
+      - name: "Heating Wanted Operating Mode"
+        unique_id: heating_wanted_operating_mode
+        default_entity_id: sensor.heating_wanted_operating_mode
+        icon: mdi:radiator
+        availability: "{{ has_value('sensor.heating_cooling_indicator') }}"
+        state: >
+          {% set indicator = states('sensor.heating_cooling_indicator') %}
+          {% set warm = is_state('binary_sensor.loxone_heating_heating_loxone_warm_enough', 'on') %}
+          {% if indicator in ['passive_cooling', 'active_cooling'] %}off
+          {% elif indicator in ['active_heating', 'neutral'] %}{{ 'off' if warm else 'on' }}
+          {% else %}none{% endif %}
+
+      # ── Reason-based status, for the dashboard and for notifications ──────
+      # A derived view only; the sensors it reads remain the source of truth. Notifications
+      # fire off transitions of THIS sensor so a persistent fault reports once rather than
+      # repeating. Ordered most-specific first.
+      - name: "Heating Control State"
+        unique_id: heating_control_state
+        icon: >
+          {% set s = this.state %}
+          {% if s == 'ebusd_offline' %}mdi:lan-disconnect
+          {% elif s == 'cooling' %}mdi:snowflake
+          {% elif s == 'hot_water' %}mdi:water-boiler
+          {% elif s == 'heating' %}mdi:fire
+          {% elif s == 'off_season' %}mdi:weather-sunny
+          {% else %}mdi:radiator-disabled{% endif %}
+        state: >
+          {% if not is_state('binary_sensor.heating_ebusd_online', 'on') %}ebusd_offline
+          {% elif is_state('binary_sensor.heating_cooling_active', 'on') %}cooling
+          {% elif not is_state('binary_sensor.heating_season_active', 'on') %}off_season
+          {% elif is_state('sensor.heating_energy_mode', 'water_heating') %}hot_water
+          {% elif is_state('binary_sensor.loxone_heating_heating_loxone_warm_enough', 'on') %}warm_enough
+          {% else %}heating{% endif %}
+
+      # ── Compressor cycling: average run length today ──────────────────────
+      # Compressor on-time today ÷ compressor starts today (heating + hot-water counters). 0
+      # before the first start of the day (no starts yet, not "unknown"). Target: ≥ 20–30 min;
+      # ~5 min means short-cycling.
+      - name: "Heating Compressor Average Run Today"
+        unique_id: heating_compressor_average_run_today
+        unit_of_measurement: "min"
+        device_class: duration
+        state_class: measurement
+        icon: mdi:timer-outline
+        availability: >
+          {{ has_value('sensor.heating_compressor_starts_daily')
+             and has_value('sensor.hot_water_compressor_starts_daily')
+             and has_value('sensor.heating_compressor_runtime_today') }}
+        state: >
+          {% set starts = (states('sensor.heating_compressor_starts_daily') | int)
+                          + (states('sensor.hot_water_compressor_starts_daily') | int) %}
+          {% set hours = states('sensor.heating_compressor_runtime_today') | float %}
+          {{ (hours * 60 / starts) | round(1) if starts > 0 else 0 }}
+
+      # ── Compressor stop temperature (flow setpoint + hysteresis) ──────────
+      # Where ehp/CompHysteresis forces the compressor off: flow above setpoint + hysteresis
+      # (setpoint from uih/FlowTempDesired, whole °C: the integral's reference; that the stop
+      # line uses it too is UNPROVEN, → plans/heating-curve-tuning.md)
+      # (no buffer: hydraulic plan 6 on the exclusiv — this house). Unavailable while the setpoint
+      # is 0 (hot water): there is no heating stop line then, and 0 + 7 would plot a false 7 °C.
+      # Plotted next to the actual flow temp on the "Why runs end" graph: if the flow reaches this
+      # line exactly when a run ends, the hysteresis cut the run short. In cold weather it also shows how close the stop point comes to
+      # mc/FlowTempMax (35 °C): the cue to step the hysteresis back
+      # (→ doc/heating/notes.md "Cold weather").
+      - name: "Heating Compressor Stop Temp"
+        unique_id: heating_compressor_stop_temp
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        icon: mdi:thermometer-alert
+        availability: >
+          {{ has_value('sensor.geotherm_heating_circuit_flow_temp_desired')
+             and states('sensor.geotherm_heating_circuit_flow_temp_desired') | float > 0
+             and has_value('sensor.geotherm_heating_compressor_hysteresis') }}
+        state: >
+          {{ ((states('sensor.geotherm_heating_circuit_flow_temp_desired') | float)
+              + (states('sensor.geotherm_heating_compressor_hysteresis') | float)) | round(1) }}
+
+      # ── Daily SPF H4 ((environmental yield + electricity) ÷ electricity) ──
+      # YieldTotal and Shelly deltas since midnight, ALL modes together (per-mode split below).
+      # YieldTotal moves in whole kWh: a day-over-day trend, not an instantaneous COP.
+      # unknown until at least 1 kWh of electricity has been used today (too coarse before that).
+      # → doc/heating/design.md#HPB-2
+      - name: "Heating SPF Today"
+        unique_id: heating_efficiency_today
+        default_entity_id: sensor.heating_efficiency_today
+        state_class: measurement
+        icon: mdi:gauge
+        availability: >
+          {{ has_value('sensor.heating_yield_daily')
+             and has_value('sensor.heating_electricity_daily') }}
+        state: >
+          {% set heat = states('sensor.heating_yield_daily') | float %}
+          {% set elec = states('sensor.heating_electricity_daily') | float %}
+          {{ ((heat + elec) / elec) | round(2) if elec >= 1 else none }}
+
+      # ── Energy mode: which bucket the heat pump's energy goes to right now ──
+      # The single decision behind the per-mode meters and the heating run statistics.
+      # First match wins: compressor (hot water / heating), then pump only (hot-water run-on /
+      # passive cooling / passive heating), else off. Cooling uses hvac_action, i.e. what the
+      # machine does now, not the cooling interlock (that one also fires on a mere request).
+      # → doc/heating/design.md#HPB-2
+      - name: "Heating Energy Mode"
+        unique_id: heating_energy_mode
+        default_entity_id: sensor.heating_energy_mode
+        icon: >
+          {% set s = this.state %}
+          {% if s == 'active_heating' %}mdi:fire
+          {% elif s == 'passive_heating' %}mdi:pump
+          {% elif s == 'water_heating' %}mdi:water-boiler
+          {% elif s == 'cooling' %}mdi:snowflake
+          {% else %}mdi:power-standby{% endif %}
+        availability: >
+          {{ has_value('binary_sensor.geotherm_heating_compressor_running')
+             and has_value('binary_sensor.geotherm_heating_circuit_pump')
+             and has_value('sensor.geotherm_heating_hvac_action') }}
+        state: >
+          {% set action = states('sensor.geotherm_heating_hvac_action') %}
+          {% if is_state('binary_sensor.geotherm_heating_compressor_running', 'on') %}
+            {{ 'water_heating' if action == 'water' else 'active_heating' }}
+          {% elif is_state('binary_sensor.geotherm_heating_circuit_pump', 'on') %}
+            {{ 'water_heating' if action == 'water'
+               else 'cooling' if action == 'cooling' else 'passive_heating' }}
+          {% else %}off{% endif %}
+
+      # ── SPF H4 per mode (today) ────────────────────────────────────────────
+      # From the per-mode meters. Space heating = (space_heating yield + active and passive
+      # heating cycle electricity) ÷ that electricity. Same 1 kWh floor as the combined figure; no
+      # SPF for cooling or off (no yield). → doc/heating/design.md#HPB-2
+      - name: "Space Heating SPF Today"
+        unique_id: space_heating_efficiency_today
+        default_entity_id: sensor.space_heating_efficiency_today
+        state_class: measurement
+        icon: mdi:radiator
+        availability: >
+          {{ has_value('sensor.heating_yield_by_mode_space_heating')
+             and has_value('sensor.heating_electricity_by_mode_active_heating')
+             and has_value('sensor.heating_electricity_by_mode_passive_heating') }}
+        state: >
+          {% set heat = states('sensor.heating_yield_by_mode_space_heating') | float %}
+          {% set elec = (states('sensor.heating_electricity_by_mode_active_heating') | float)
+                      + (states('sensor.heating_electricity_by_mode_passive_heating') | float) %}
+          {{ ((heat + elec) / elec) | round(2) if elec >= 1 else none }}
+
+      - name: "Hot Water SPF Today"
+        unique_id: hot_water_efficiency_today
+        default_entity_id: sensor.hot_water_efficiency_today
+        state_class: measurement
+        icon: mdi:water-boiler
+        availability: >
+          {{ has_value('sensor.heating_yield_by_mode_water_heating')
+             and has_value('sensor.heating_electricity_by_mode_water_heating') }}
+        state: >
+          {% set heat = states('sensor.heating_yield_by_mode_water_heating') | float %}
+          {% set elec = states('sensor.heating_electricity_by_mode_water_heating') | float %}
+          {{ ((heat + elec) / elec) | round(2) if elec >= 1 else none }}
+
+      # ── SPF H4, rolling 30 days ────────────────────────────────────────────
+      # From the 30-day sums of the `sql:` block above (never a mean of daily ratios).
+      # unknown below 10 kWh electricity in the window: a whole-kWh yield step would move the
+      # ratio by more than ~2.5 %. Input ids come from the sql sensors' `name:`; verify after
+      # deploy. → doc/heating/notes.md "Energy modes"
+      - name: "Heating SPF 30d"
+        unique_id: heating_efficiency_30d
+        default_entity_id: sensor.heating_efficiency_30d
+        state_class: measurement
+        icon: mdi:gauge
+        availability: >
+          {{ has_value('sensor.heating_yield_30d')
+             and has_value('sensor.heating_electricity_30d') }}
+        state: >
+          {% set heat = states('sensor.heating_yield_30d') | float %}
+          {% set elec = states('sensor.heating_electricity_30d') | float %}
+          {{ ((heat + elec) / elec) | round(2) if elec >= 10 else none }}
+
+      - name: "Space Heating SPF 30d"
+        unique_id: space_heating_efficiency_30d
+        default_entity_id: sensor.space_heating_efficiency_30d
+        state_class: measurement
+        icon: mdi:radiator
+        availability: >
+          {{ has_value('sensor.space_heating_yield_30d')
+             and has_value('sensor.space_heating_electricity_30d') }}
+        state: >
+          {% set heat = states('sensor.space_heating_yield_30d') | float %}
+          {% set elec = states('sensor.space_heating_electricity_30d') | float %}
+          {{ ((heat + elec) / elec) | round(2) if elec >= 10 else none }}
+
+      - name: "Hot Water SPF 30d"
+        unique_id: hot_water_efficiency_30d
+        default_entity_id: sensor.hot_water_efficiency_30d
+        state_class: measurement
+        icon: mdi:water-boiler
+        availability: >
+          {{ has_value('sensor.hot_water_yield_30d')
+             and has_value('sensor.hot_water_electricity_30d') }}
+        state: >
+          {% set heat = states('sensor.hot_water_yield_30d') | float %}
+          {% set elec = states('sensor.hot_water_electricity_30d') | float %}
+          {{ ((heat + elec) / elec) | round(2) if elec >= 10 else none }}
+
+  - binary_sensor:
+      # ── Hot-water mask for the return temperature ─────────────────────────
+      # On while the energy mode is water_heating, and for 5 min after it ends (delay_off). No
+      # energy mode (unavailable/unknown) also counts as on: we cannot tell whether DHW runs.
+      # delay_off is FIXED (settling time of the return sensor after the DHW circuit closes).
+      # Consumed by sensor.heating_circuit_return_temp_valid.
+      - name: "Heating Return Temp Masked"
+        unique_id: heating_return_temp_masked
+        icon: mdi:water-boiler
+        delay_off: "00:05:00"
+        state: "{{ states('sensor.heating_energy_mode') in ['water_heating', 'unavailable', 'unknown'] }}"
+
+      # ── Season gate ───────────────────────────────────────────────────────
+      # Reuses the repo's existing 48-hour outdoor-mean classifier rather than inventing a
+      # date-based season. Both active_heating AND neutral permit heating (control state).
+      - name: "Heating Season Active"
+        unique_id: heating_season_active
+        icon: mdi:snowflake-thermometer
+        availability: "{{ has_value('sensor.heating_cooling_indicator') }}"
+        state: >
+          {{ states('sensor.heating_cooling_indicator') in ['active_heating', 'neutral'] }}
+
+      # ── Cooling interlock ─────────────────────────────────────────────────
+      # The same hydraulics serve heating and cooling, so nothing may push heat while the machine
+      # is cooling. Uses the machine's actual state, not its configured cooling mode.
+      # is_state() is used throughout so an unknown input reads as "not cooling" — the separate
+      # ebusd-online gate is what protects against acting on missing data.
+      - name: "Heating Cooling Active"
+        unique_id: heating_cooling_active
+        icon: mdi:snowflake-check
+        state: >
+          {{ is_state('binary_sensor.geotherm_heating_cooling_active_uih', 'on')
+             or is_state('binary_sensor.geotherm_heating_cooling_demand', 'on')
+             or is_state('binary_sensor.geotherm_heating_cooling_request', 'on')
+             or is_state('sensor.geotherm_heating_hvac_action', 'cooling') }}
+
+      # ── Liveness ──────────────────────────────────────────────────────────
+      # ebusd publishes ehp/Status every few seconds, so value age is a reliable liveness proxy
+      # and avoids putting expire_after on registers whose publish cadence is not yet known.
+      - name: "Heating ebusd Online"
+        unique_id: heating_ebusd_online
+        device_class: connectivity
+        state: >
+          {% set s = states.sensor.geotherm_heating_circuit_flow_temp %}
+          {{ s is not none and s.last_updated is not none
+             and (now() - s.last_updated).total_seconds() < 900 }}
+
+      # Loxone online = warm_enough has a value; it expires after 24 h without a message.
+      - name: "Heating Loxone Online"
+        unique_id: heating_loxone_online
+        device_class: connectivity
+        state: >
+          {{ has_value('binary_sensor.loxone_heating_heating_loxone_warm_enough') }}
+
+  # ── Compressor cycling: length of the last run ─────────────────────────────
+  # Fires when a run ends and measures it from the on→off transition itself, so it needs no
+  # stored start time. Any compressor run, whatever the mode (ehp/Comp). Keeps its value until
+  # the next run ends.
+  - trigger:
+      - trigger: state
+        entity_id: binary_sensor.geotherm_heating_compressor_running
+        from: "on"
+        to: "off"
+    sensor:
+      - name: "Heating Compressor Last Run"
+        unique_id: heating_compressor_last_run
+        unit_of_measurement: "min"
+        device_class: duration
+        state_class: measurement
+        icon: mdi:timer-check-outline
+        state: >
+          {{ ((trigger.to_state.last_changed - trigger.from_state.last_changed)
+              .total_seconds() / 60) | round(1) }}
+
+# ── AUTOMATIONS ─────────────────────────────────────────────────────────────────
+automation:
+  # ── ebusd MQTT poll-priority registration ─────────────────────────────────
+  # Publishes "?N" to every read register's ".../get" topic: a read now plus ongoing polling at
+  # relative priority N. ebusd forgets these on restart, so they are re-asserted on HA start,
+  # ebusd running, bus data back and scan finished/OK; never while the scan reads "running".
+  # → doc/heating/notes.md (Invariants); doc/devices/vaillant-vws-83-2/interface.md (Polling)
+  - alias: "Heating: ebusd poll registration"
+    id: heating_ebusd_poll_registration
+    description: "Register/refresh ebusd polling priorities once its bus scan is not in progress"
+    triggers:
+      - trigger: homeassistant
+        event: start
+      - trigger: state
+        entity_id: binary_sensor.ebusd_heating_ebusd_running
+        to: "on"
+      - trigger: state
+        entity_id: binary_sensor.heating_ebusd_online
+        to: "on"
+      - trigger: state
+        entity_id: sensor.ebusd_heating_ebusd_scan_status
+        to:
+          - "finished"
+          - "OK"
+    conditions:
+      - condition: template
+        value_template: "{{ states('sensor.ebusd_heating_ebusd_scan_status') != 'running' }}"
+    actions:
+      # Tier 1 (priority 3) — the return temperature and the signal that masks it
+      # during a DHW cycle, plus ehp/Status: flow temp, hvac_action, and the liveness reference
+      # (it goes quiet while the compressor idles, so it is registered too).
+      - action: mqtt.publish
+        data:
+          topic: "ebusd/ehp/Status/get"
+          payload: "?3"
+      - action: mqtt.publish
+        data:
+          topic: "ebusd/ehp/HcReturnTemp/get"
+          payload: "?3"
+      - action: mqtt.publish
+        data:
+          topic: "ebusd/ehp/FlowTemp/get"
+          payload: "?3"
+      - action: mqtt.publish
+        data:
+          topic: "ebusd/hwc/Status/get"
+          payload: "?3"
+      # The energy-mode inputs: their edges are the run edges and the meter mode switches.
+      - action: mqtt.publish
+        data:
+          topic: "ebusd/ehp/Comp/get"
+          payload: "?3"
+      - action: mqtt.publish
+        data:
+          topic: "ebusd/ehp/Hc1Pump/get"
+          payload: "?3"
+      # Tier 2 (priority 5) — cooling interlock inputs.
+      - action: mqtt.publish
+        data:
+          topic: "ebusd/mc/CoolingRequestHc2/get"
+          payload: "?5"
+      - action: mqtt.publish
+        data:
+          topic: "ebusd/uih/CoolingDemand/get"
+          payload: "?5"
+      - action: mqtt.publish
+        data:
+          topic: "ebusd/uih/CoolingActive/get"
+          payload: "?5"
+      # Tier 3 (priority 7) — read-backs of the mode HA writes and the setpoint the owner sets (change rarely).
+      - action: mqtt.publish
+        data:
+          topic: "ebusd/mc/TempDesired/get"
+          payload: "?7"
+      - action: mqtt.publish
+        data:
+          topic: "ebusd/mc/OperatingMode/get"
+          payload: "?7"
+      # Tier 4 (priority 5) — compressor-cycling observation:
+      # the energy integral and demand move every minute, the flow setpoint with the weather curve.
+      # Each topic here also needs its bridge lines (state `in`, `/get` `out`) on the HA broker.
+      - action: mqtt.publish
+        data:
+          topic: "ebusd/ehp/Integral/get"
+          payload: "?5"
+      - action: mqtt.publish
+        data:
+          topic: "ebusd/ehp/CompDemand/get"
+          payload: "?5"
+      - action: mqtt.publish
+        data:
+          topic: "ebusd/uih/FlowTempDesired/get"
+          payload: "?5"
+      - action: mqtt.publish
+        data:
+          topic: "ebusd/mc/FlowTempDesired/get"
+          payload: "?5"
+      # Tier 5 (priority 9) — tuning settings (changed by hand, rarely) and lifetime counters
+      # (only their daily delta matters). Slowest tier, lowest bus load.
+      - action: mqtt.publish
+        data:
+          topic: "ebusd/ehp/CompIntegral/get"
+          payload: "?9"
+      - action: mqtt.publish
+        data:
+          topic: "ebusd/ehp/CompHysteresis/get"
+          payload: "?9"
+      - action: mqtt.publish
+        data:
+          topic: "ebusd/mc/HeatingCurve/get"
+          payload: "?9"
+      - action: mqtt.publish
+        data:
+          topic: "ebusd/ehp/CompStartsHc/get"
+          payload: "?9"
+      - action: mqtt.publish
+        data:
+          topic: "ebusd/ehp/CompStartsHwc/get"
+          payload: "?9"
+      - action: mqtt.publish
+        data:
+          topic: "ebusd/ehp/CompHoursHc/get"
+          payload: "?9"
+      - action: mqtt.publish
+        data:
+          topic: "ebusd/ehp/YieldTotal/get"
+          payload: "?9"
+    # single + silent: at HA start several triggers (start, ebusd running, online, scan finished)
+    # fire within milliseconds. The first run registers every priority, so the duplicates
+    # are redundant — drop them without the "Already running" warning.
+    mode: single
+    max_exceeded: silent
+
+  # ── NOTIFICATIONS ───────────────────────────────────────────────────────────────
+  # Driven off transitions of the reason-based state sensor and the liveness sensors, so a
+  # persistent fault reports once rather than repeating.
+  #
+  # Losing ebusd means HA can see nothing and write nothing (the comfort control is gated on ebusd
+  # online). The Vaillant carries on standalone, so this is a "you have lost visibility" alert,
+  # not an emergency.
+  - alias: "Heating: ebusd connectivity changed"
+    id: heating_ebusd_connectivity_changed
+    description: "Alert when the ebus bridge goes silent or comes back"
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.heating_ebusd_online
+        to: "off"
+        for:
+          minutes: 5
+        id: lost
+      - trigger: state
+        entity_id: binary_sensor.heating_ebusd_online
+        to: "on"
+        id: restored
+    conditions:
+      - condition: template
+        value_template: "{{ trigger.to_state.state not in ['unknown', 'unavailable'] }}"
+    actions:
+      - action: notify.mobile_app_greywinds_iphone
+        data:
+          title: "Heating: ebus bridge {{ 'lost' if trigger.id == 'lost' else 'restored' }}"
+          message: >
+            {% if trigger.id == 'lost' %}
+              No ebusd data for 5 minutes — heat pump telemetry and control are unavailable.
+              The Vaillant continues on its own weather curve, so heating is unaffected.
+              Last flow temperature seen: {{ states('sensor.geotherm_heating_circuit_flow_temp') }} °C.
+            {% else %}
+              ebusd is publishing again. Flow {{ states('sensor.geotherm_heating_circuit_flow_temp') }} °C,
+              return {{ states('sensor.geotherm_heating_circuit_return_temp') }} °C,
+              generator {{ states('sensor.geotherm_heating_hvac_action') }}.
+            {% endif %}
+    mode: single
+
+  # ── Energy meters follow the energy mode ──────────────────────────────────
+  # Points both per-mode meters at the current mode, also on HA start (the selects restore their
+  # last option, which may be stale). An unavailable mode leaves both selects as they are.
+  # → doc/heating/notes.md "Energy modes"
+  - alias: "Heating: energy meters follow mode"
+    id: heating_energy_meters_follow_mode
+    description: "Count heat-pump electricity and yield to the current energy mode"
+    triggers:
+      - trigger: state
+        entity_id: sensor.heating_energy_mode
+        to: ~
+      - trigger: homeassistant
+        event: start
+    actions:
+      - variables:
+          mode: "{{ states('sensor.heating_energy_mode') }}"
+          # Active and passive heating cycle share the yield meter's space_heating bucket;
+          # re-selecting the current option changes nothing, so their switch cannot misbook.
+          yield_mode: "{{ 'space_heating' if mode in ['active_heating', 'passive_heating'] else mode }}"
+      - if:
+          - condition: template
+            value_template: >
+              {{ mode in state_attr('select.heating_electricity_by_mode', 'options') | default([], true) }}
+        then:
+          - action: select.select_option
+            target:
+              entity_id: select.heating_electricity_by_mode
+            data:
+              option: "{{ mode }}"
+          - action: select.select_option
+            target:
+              entity_id: select.heating_yield_by_mode
+            data:
+              option: "{{ yield_mode }}"
+    mode: queued
+
+  # ── Comfort control: the only automatic writer, mc/OperatingMode only ─────
+  # Writes the wanted mode (on/off by name, never an echo) when it differs from the read-back:
+  # one change per 30 min, deferred not dropped. The stamp is written BEFORE the publish: a missed
+  # write beats a repeated one. It never writes mc/TempDesired.
+  # → doc/heating/design.md#HPB-1, doc/heating/notes.md "Decisions in force"
+  - alias: "Heating: comfort control"
+    id: heating_comfort_control
+    description: "Write mc/OperatingMode (on/off, 30 min hold) from the wanted mode; never mc/TempDesired"
+    triggers:
+      # Any input of the comparison changed.
+      - trigger: state
+        entity_id:
+          - sensor.heating_wanted_operating_mode
+          - sensor.geotherm_heating_hvac_mode
+          - input_boolean.heating_comfort_control_enabled
+          - binary_sensor.heating_ebusd_online
+      # The 30 min hold ends (false → true; re-evaluated each minute because of now()).
+      - trigger: template
+        value_template: >
+          {{ now().timestamp() - (state_attr('input_datetime.heating_mode_last_written', 'timestamp') | float) >= 1800 }}
+    conditions:
+      - condition: state
+        entity_id: input_boolean.heating_comfort_control_enabled
+        state: "on"
+      - condition: state
+        entity_id: binary_sensor.heating_ebusd_online
+        state: "on"
+      - condition: state
+        entity_id: sensor.heating_wanted_operating_mode
+        state: ["on", "off"]
+    actions:
+      - variables:
+          wanted_mode: "{{ states('sensor.heating_wanted_operating_mode') }}"
+          actual_mode: "{{ states('sensor.geotherm_heating_hvac_mode') }}"
+          hold_over: >
+            {{ now().timestamp() - (state_attr('input_datetime.heating_mode_last_written', 'timestamp') | float) >= 1800 }}
+          # The read is normalised to names; unknown cannot be compared.
+          mode_differs: >
+            {{ actual_mode in ['disabled', 'on', 'off', 'auto', 'eco', 'low'] and actual_mode != wanted_mode }}
+      # The stamp starts the next hold.
+      - if:
+          - condition: template
+            value_template: "{{ mode_differs and hold_over }}"
+        then:
+          - action: input_datetime.set_datetime
+            target:
+              entity_id: input_datetime.heating_mode_last_written
+            data:
+              timestamp: "{{ now().timestamp() }}"
+          - action: mqtt.publish
+            data:
+              topic: ebusd/mc/OperatingMode/set
+              payload: "{{ wanted_mode }}"
+              retain: false
+    # queued: a trigger during a run is evaluated afterwards on the then-current states.
+    mode: queued
+    max: 10
+
+# --- GROUP ---
+# All entities belonging to the heating feature.
+# When new entities are added to this feature, add them here as well.
+group:
+  heating:
+    name: "Heating"
+    entities:
+      # ebusd telemetry
+      - sensor.geotherm_heating_hvac_action
+      - sensor.geotherm_heating_circuit_flow_temp
+      - sensor.geotherm_heating_circuit_return_temp
+      - sensor.geotherm_heating_temp_desired
+      - sensor.geotherm_heating_hvac_mode
+      - sensor.ebusd_heating_ebusd_scan_status
+      # ebusd interlock inputs
+      - binary_sensor.geotherm_heating_cooling_demand
+      - binary_sensor.geotherm_heating_cooling_request
+      - binary_sensor.geotherm_heating_cooling_active_uih
+      - binary_sensor.geotherm_heating_hwc_active
+      - binary_sensor.ebusd_heating_ebusd_running
+      # Energy-mode inputs (ebusd)
+      - binary_sensor.geotherm_heating_compressor_running
+      - binary_sensor.geotherm_heating_circuit_pump
+      # Compressor cycling observation (ebusd)
+      - sensor.geotherm_heating_energy_integral
+      - binary_sensor.geotherm_heating_compressor_demand
+      - sensor.geotherm_heating_circuit_flow_temp_desired
+      - sensor.geotherm_heating_circuit_flow_temp_desired_fine
+      - sensor.geotherm_heating_outdoor_temp
+      - sensor.geotherm_heating_flow_temp_vf2
+      - sensor.geotherm_heating_compressor_start_integral
+      - sensor.geotherm_heating_compressor_hysteresis
+      - sensor.geotherm_heating_curve
+      - number.geotherm_heating_temp_desired
+      - sensor.geotherm_heating_compressor_starts
+      - sensor.geotherm_hot_water_compressor_starts
+      - sensor.geotherm_heating_compressor_hours
+      - sensor.geotherm_heating_yield_total
+      # Compressor cycling statistics
+      - sensor.heating_compressor_runtime_today
+      - sensor.heating_compressor_duty_cycle_24h
+      - sensor.heating_compressor_average_run_today
+      - sensor.heating_compressor_last_run
+      - sensor.heating_compressor_starts_daily
+      - sensor.heating_yield_daily
+      - sensor.heating_electricity_daily
+      - sensor.heating_efficiency_today
+      - sensor.heating_compressor_stop_temp
+      - sensor.hot_water_compressor_starts_daily
+      # Energy split by mode
+      - sensor.heating_energy_mode
+      - select.heating_electricity_by_mode
+      - select.heating_yield_by_mode
+      - sensor.heating_electricity_by_mode_active_heating
+      - sensor.heating_electricity_by_mode_passive_heating
+      - sensor.heating_electricity_by_mode_water_heating
+      - sensor.heating_electricity_by_mode_cooling
+      - sensor.heating_electricity_by_mode_off
+      - sensor.heating_yield_by_mode_space_heating
+      - sensor.heating_yield_by_mode_water_heating
+      - sensor.heating_yield_by_mode_cooling
+      - sensor.heating_yield_by_mode_off
+      - sensor.space_heating_efficiency_today
+      - sensor.hot_water_efficiency_today
+      # Rolling 30-day sums (sql; ids from `name:`, verify after deploy) and efficiencies
+      - sensor.heating_yield_30d
+      - sensor.heating_electricity_30d
+      - sensor.space_heating_yield_30d
+      - sensor.space_heating_electricity_30d
+      - sensor.hot_water_yield_30d
+      - sensor.hot_water_electricity_30d
+      - sensor.heating_efficiency_30d
+      - sensor.space_heating_efficiency_30d
+      - sensor.hot_water_efficiency_30d
+      # Loxone comfort signal
+      - binary_sensor.loxone_heating_heating_loxone_warm_enough
+      # Derived sensors
+      - sensor.heating_circuit_return_temp_valid
+      - sensor.heating_control_state
+      - sensor.heating_wanted_operating_mode
+      # Gates
+      - binary_sensor.heating_season_active
+      - binary_sensor.heating_cooling_active
+      - binary_sensor.heating_ebusd_online
+      - binary_sensor.heating_loxone_online
+      # Helpers
+      - input_boolean.heating_comfort_control_enabled
+      - input_datetime.heating_mode_last_written

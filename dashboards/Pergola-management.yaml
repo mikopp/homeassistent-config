@@ -22,9 +22,26 @@ views:
         - type: attribute
           entity: cover.dach_rechts
           attribute: current_tilt_position
+      # ── Snow sensor ───────────────────────────────────────────────────────────────────
+      # Weather-station snow decision plus the optional observation logger.
+      # The logger resets itself to "not logged" after 3 h → doc/weather/notes.md
+      - type: entities
+        title: Snow sensor
+        show_header_toggle: false
+        entities:
+        - entity: input_select.weather_observed_precipitation
+        - entity: sensor.weather_precipitation_type
+        - type: attribute
+          entity: sensor.weather_precipitation_type
+          attribute: wet_bulb
+          name: Wet-bulb (used by the decision)
+          suffix: °C
+        - entity: sensor.weather_wet_bulb_temperature
+        - entity: binary_sensor.weather_snow_melt_out
+        - entity: binary_sensor.weather_snow_after_lock
       # ── Pergola Automations ───────────────────────────────────────────────────────────
       # Grid of tile cards matching the area-overview automation style.
-      # Lists all automations defined in packages/pergola.yaml.
+      # Tiles for the pergola automations in packages/pergola.yaml.
       - type: heading
         heading: Automations
         heading_level: 2
@@ -40,6 +57,8 @@ views:
             entity: automation.pergola_not_enough_sun_entry
           - type: tile
             entity: automation.pergola_not_enough_sun_exit
+          - type: tile
+            entity: automation.pergola_sync_heating_from_indicator
           - type: tile
             entity: automation.inactivity_watchdog_dach_links
           - type: tile

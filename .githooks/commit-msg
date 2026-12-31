@@ -1,0 +1,10 @@
+#!/bin/sh
+# Commit-msg: refuse a commit message holding a local or secret value
+# (.claude/rules/no-sensitive-data.md; CLAUDE.md constraint 9). Enable with the pre-commit hook:
+# git config core.hooksPath .githooks
+set -eu
+root=$(git rev-parse --show-toplevel)
+python3 "$root/.github/scripts/check_knowledge_layout.py" --sensitive-only "$1" || {
+  echo "commit-msg: local or secret value in the message; fix it (.claude/rules/no-sensitive-data.md)." >&2
+  exit 1
+}

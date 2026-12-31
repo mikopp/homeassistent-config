@@ -9,6 +9,7 @@ entities:
   - type: section
     label: "State of Automation"
   - input_select.pergola_automation_state
+  - sensor.pergola_lock
   - sensor.pergola_rain_recovery_step
   # ── Computed / read-only sensors ──────────────────────────────────────────────
   - type: section

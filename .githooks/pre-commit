@@ -1,0 +1,21 @@
+#!/bin/sh
+# Pre-commit: refuse a commit whose staged text files hold a local or secret value
+# (.claude/rules/no-sensitive-data.md). The public repo publishes every commit, so catch it here,
+# before CI. Enable once per clone: git config core.hooksPath .githooks
+# Scans the working-tree copy of each staged file (added, copied, modified, renamed).
+set -eu
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+# NUL-separated so names with spaces survive; empty list = nothing to scan.
+files=$(git diff --cached --name-only --diff-filter=ACMR -z | tr '\0' '\n')
+[ -n "$files" ] || exit 0
+# One file per line into argv (no file name in this repo holds a newline).
+old_ifs=$IFS
+IFS='
+'
+# shellcheck disable=SC2086 # word splitting on newlines is intended
+python3 .github/scripts/check_knowledge_layout.py --sensitive-only $files || {
+  IFS=$old_ifs
+  echo "pre-commit: local or secret value staged; fix it (.claude/rules/no-sensitive-data.md)." >&2
+  exit 1
+}

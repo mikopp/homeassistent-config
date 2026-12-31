@@ -1,0 +1,1 @@
+../../../doc/energy/notes.md

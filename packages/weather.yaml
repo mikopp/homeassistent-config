@@ -1,0 +1,520 @@
+# Weather — derived precipitation type for the pergola's snow hold: wet-bulb temperature from
+# the weather station, rain plate state read from the pergola's lock sensors, rain gauge tips,
+# melt-out ("false rain") and the closed-roof rule for locks that turn out to have been the plate.
+# → doc/weather/notes.md (entity map, invariants, owner values), doc/weather/design.md (WX-*).
+#
+# Reads the pergola (sensor.pergola_lock, the two lock timers / originators, the covers' tilt,
+# input_number.pergola_last_set_slat_angle) and never writes to it; the pergola reads the outputs.
+# Helpers have no initial: values; set them in the UI after deploy (recommended value: on each
+# helper below).
+
+# ─────────────────────────────────────────────────────────────────────────────────────
+# INPUT NUMBERS — owner-tunable thresholds (→ doc/weather/design.md#WX-7)
+# ─────────────────────────────────────────────────────────────────────────────────────
+input_number:
+
+  # Wet-bulb temperature at or below which falling precipitation counts as snow.
+  # Recommended: 0.5 °C (literature 50 % snow point). → doc/weather/design.md#WX-7
+  weather_snow_below_wet_bulb:
+    name: Weather Snow Below Wet Bulb
+    min: -2
+    max: 4
+    step: 0.1
+    unit_of_measurement: "°C"
+    mode: box
+    icon: mdi:snowflake-thermometer
+
+  # Wet-bulb temperature at or above which falling precipitation counts as rain; between the two
+  # thresholds it is mixed (counts as snow). Recommended: 1.4 °C; lower to 1.2 rather
+  # than raising snow_below if false snow holds stay frequent. → doc/weather/design.md#WX-7
+  weather_rain_above_wet_bulb:
+    name: Weather Rain Above Wet Bulb
+    min: -2
+    max: 4
+    step: 0.1
+    unit_of_measurement: "°C"
+    mode: box
+    icon: mdi:weather-pouring
+
+  # How long the plate must have been not wet before a gauge tip counts as melt-out instead of
+  # the tail of real rain. Recommended: 30 min. → doc/weather/design.md#WX-7
+  weather_melt_out_grace:
+    name: Weather Melt Out Grace
+    min: 5
+    max: 180
+    step: 5
+    unit_of_measurement: "min"
+    mode: box
+    icon: mdi:timer-sand
+
+  # How long the melt-out and snow-after-lock sensors stay on, restarted by each dry-plate tip.
+  # Recommended: 2 h. → doc/weather/design.md#WX-7
+  weather_melt_out_hold:
+    name: Weather Melt Out Hold
+    min: 0.5
+    max: 24
+    step: 0.5
+    unit_of_measurement: "h"
+    mode: box
+    icon: mdi:timer-lock-outline
+
+
+# ─────────────────────────────────────────────────────────────────────────────────────
+# INPUT SELECT — owner's observation log (calibration aid, optional; → doc/weather/design.md#WX-2)
+# ─────────────────────────────────────────────────────────────────────────────────────
+input_select:
+
+  # What the owner saw falling; mirrored as sensor.weather_observed_precipitation_code so a
+  # backtest can compare it with sensor.weather_precipitation_code. Reset by the automation
+  # below, so one click per event is enough. Nothing depends on it.
+  weather_observed_precipitation:
+    name: Weather Observed Precipitation
+    options:
+      - not logged
+      - nothing
+      - drizzle
+      - rain
+      - sleet
+      - snow
+    icon: mdi:weather-snowy-rainy
+
+
+# ─────────────────────────────────────────────────────────────────────────────────────
+# AUTOMATIONS
+# ─────────────────────────────────────────────────────────────────────────────────────
+automation:
+
+  # ── Reset Observed Precipitation ─────────────────────────────────────────────────────
+  # Sets the log back to `not logged` 3 h after its last change. The state trigger's `for:`
+  # timer is lost on a restart (the restored state gets a new last_changed), so the hourly
+  # check is the backstop: at most 3 h after the restart plus 1 h. → doc/weather/design.md#WX-2
+  - id: weather_observed_precipitation_reset
+    alias: "Weather: Reset observed precipitation"
+    description: >
+      Sets input_select.weather_observed_precipitation back to "not logged" 3 hours after
+      the owner last changed it, so a logged observation never has to be cleared by hand.
+    triggers:
+      # Exact path: 3 h after the last change (a further change restarts the timer).
+      - trigger: state
+        entity_id: input_select.weather_observed_precipitation
+        not_to: not logged
+        for: "03:00:00"
+      # Restart backstop: the for: timer above does not survive a restart.
+      - trigger: time_pattern
+        minutes: 7
+    conditions:
+      - condition: template
+        value_template: >
+          {{ not is_state('input_select.weather_observed_precipitation', 'not logged')
+             and now() - states.input_select.weather_observed_precipitation.last_changed
+                 >= timedelta(hours=3) }}
+    actions:
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.weather_observed_precipitation
+        data:
+          option: not logged
+    mode: single
+
+
+# ─────────────────────────────────────────────────────────────────────────────────────
+# TEMPLATE ENTITIES
+# ─────────────────────────────────────────────────────────────────────────────────────
+template:
+
+  # ── State-based ──────────────────────────────────────────────────────────────────────
+  - sensor:
+
+      # ── Wet-Bulb Temperature ───────────────────────────────────────────────────────────
+      # Psychrometric Tw from air temperature, humidity and station pressure: solves
+      # e_s(Tw) − γ·p·(T − Tw) = RH/100 · e_s(T) by 25 bisection steps on [T − 30, T]
+      # (≈ 1e-6 K), Magnus over water, γ = 6.62e-4 K⁻¹. → doc/weather/design.md#WX-6
+      - name: "Weather Wet Bulb Temperature"
+        unique_id: weather_wet_bulb_temperature
+        default_entity_id: sensor.weather_wet_bulb_temperature
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        availability: >
+          {{ states('sensor.wheatherstation_outdoor_temperature') | is_number
+             and states('sensor.wheatherstation_humidity') | is_number
+             and states('sensor.wheatherstation_absolute_pressure') | is_number }}
+        state: >
+          {% set t = states('sensor.wheatherstation_outdoor_temperature') | float %}
+          {% set rh = states('sensor.wheatherstation_humidity') | float %}
+          {% set p = states('sensor.wheatherstation_absolute_pressure') | float %}
+          {# `e` is Euler's number here: never name a variable `e` (it would shadow it) #}
+          {% set target = rh / 100 * 6.112 * e ** (17.62 * t / (243.12 + t)) %}
+          {% set ns = namespace(lo=t - 30, hi=t) %}
+          {% for _ in range(25) %}
+            {% set mid = (ns.lo + ns.hi) / 2 %}
+            {% set f = 6.112 * e ** (17.62 * mid / (243.12 + mid))
+                       - 0.000662 * p * (t - mid) - target %}
+            {# f rises with Tw: a positive f means the root lies below mid #}
+            {% if f > 0 %}
+              {% set ns.hi = mid %}
+            {% else %}
+              {% set ns.lo = mid %}
+            {% endif %}
+          {% endfor %}
+          {{ ((ns.lo + ns.hi) / 2) | round(2) }}
+        icon: mdi:thermometer-water
+
+      # ── Rain Plate ─────────────────────────────────────────────────────────────────────
+      # The drive's heated rain plate as the lock shows it: wet (rain lock held), ambiguous
+      # (device lock held: frost or snow during frost), dry (no lock or any countdown);
+      # `unknown` for a user lock (hides a rain source) or an unknown lock, `unavailable`
+      # when a lock input is. Consumers treat both as plate unknown. → doc/weather/design.md#WX-4
+      - name: "Weather Rain Plate"
+        unique_id: weather_rain_plate
+        default_entity_id: sensor.weather_rain_plate
+        device_class: enum
+        availability: >
+          {{ states('sensor.pergola_lock') != 'unavailable'
+             and states('sensor.dach_links_priority_lock_timer') != 'unavailable'
+             and states('sensor.dach_rechts_priority_lock_timer') != 'unavailable' }}
+        state: >
+          {% set lock = states('sensor.pergola_lock') %}
+          {# held = a timer above the 900 s countdown; timer `unknown` counts as 0 #}
+          {% set held = [states('sensor.dach_links_priority_lock_timer'),
+                         states('sensor.dach_rechts_priority_lock_timer')]
+                        | select('is_number') | map('int') | select('gt', 900)
+                        | list | count > 0 %}
+          {% if lock == 'rain' and held %}
+            wet
+          {% elif lock == 'device' and held %}
+            ambiguous
+          {% elif lock in ['none', 'rain', 'device'] %}
+            dry
+          {% else %}
+            {{ none }}
+          {% endif %}
+        icon: mdi:car-windshield-outline
+
+      # ── Rain Plate Code ────────────────────────────────────────────────────────────────
+      # Numeric mirror with statistics, so lock history outlives the recorder (→ doc/weather/design.md#WX-8):
+      # 0 dry, 1 wet, 2 ambiguous, 3 dry after a lock the closed-roof rule confirmed as the
+      # plate (for 1 h after the lock ended); `unknown` while the plate is unknown.
+      - name: "Weather Rain Plate Code"
+        unique_id: weather_rain_plate_code
+        default_entity_id: sensor.weather_rain_plate_code
+        state_class: measurement
+        availability: >
+          {{ states('sensor.weather_rain_plate') != 'unavailable' }}
+        state: >
+          {% set plate = states('sensor.weather_rain_plate') %}
+          {% set end = state_attr('sensor.weather_plate_lock', 'lock_end') %}
+          {% if plate == 'wet' %}
+            1
+          {% elif plate == 'ambiguous' %}
+            2
+          {% elif plate == 'dry' %}
+            {{ 3 if is_state('sensor.weather_plate_lock', 'plate') and end is not none
+                    and now() - as_datetime(end) < timedelta(hours=1) else 0 }}
+          {% else %}
+            {{ none }}
+          {% endif %}
+        icon: mdi:numeric
+
+      # ── Observed Precipitation Code ────────────────────────────────────────────────────
+      # Numeric mirror of the owner's log on the same scale as sensor.weather_precipitation_code
+      # (0 nothing, 1 drizzle, 2 rain, 3 sleet, 4 snow); `unknown` while nothing is logged. → doc/weather/design.md#WX-8
+      - name: "Weather Observed Precipitation Code"
+        unique_id: weather_observed_precipitation_code
+        default_entity_id: sensor.weather_observed_precipitation_code
+        state_class: measurement
+        state: >
+          {{ {'nothing': 0, 'drizzle': 1, 'rain': 2, 'sleet': 3, 'snow': 4}
+             .get(states('input_select.weather_observed_precipitation')) }}
+        icon: mdi:numeric
+
+  # ── Plate Lock Tracker (trigger-based) ───────────────────────────────────────────────
+  # Memory for melt-out and the closed-roof rule, kept in attributes (restored after a
+  # restart): when the plate stopped being wet, lock start / end, lowest Tw and originators
+  # during the lock, held minutes with Tw ≤ rain_above (`snow_minutes`), and the
+  # closed-roof verdict. Plate unknown inside a lock keeps the lock held (gateway dropout).
+  # → doc/weather/design.md#WX-5
+  - triggers:
+      - trigger: state
+        entity_id: sensor.weather_rain_plate
+        id: plate
+      # The covers' first trustworthy tilt arrives with a report after the lock ends.
+      - trigger: state
+        entity_id:
+          - cover.dach_links
+          - cover.dach_rechts
+        attribute: current_tilt_position
+        id: tilt
+      # HA's own move after the lock: later tilts are HA's, so the verdict window closes.
+      - trigger: state
+        entity_id: input_number.pergola_last_set_slat_angle
+        id: command
+      # Counts snow minutes and closes the verdict window by time.
+      - trigger: time_pattern
+        minutes: /1
+        id: tick
+    sensor:
+      # State (lock phase): idle → held → ended (verdict window open, 30 min) → plate (the
+      # roof closed itself: tilt ≤ 5 with HA's last angle ≠ 0°) / not_plate (no such tilt
+      # before the window closed) / no_evidence (HA had set 0° itself).
+      - name: "Weather Plate Lock"
+        unique_id: weather_plate_lock
+        default_entity_id: sensor.weather_plate_lock
+        variables:
+          plate: >
+            {% set p = states('sensor.weather_rain_plate') %}
+            {{ p if p in ['dry', 'wet', 'ambiguous'] else 'unknown' }}
+          prev: >
+            {% set s = states('sensor.weather_plate_lock') %}
+            {{ s if s in ['idle', 'held', 'ended', 'plate', 'not_plate', 'no_evidence']
+               else 'idle' }}
+          # Tw may be unavailable; the lock memory keeps running without it.
+          tw: "{{ states('sensor.weather_wet_bulb_temperature') | float(none) }}"
+          held: "{{ plate in ['wet', 'ambiguous'] or (prev == 'held' and plate == 'unknown') }}"
+          # A lock that resumes inside the verdict window continues the same lock.
+          new_lock: "{{ held and prev not in ['held', 'ended'] }}"
+          lock_start: >
+            {{ now().isoformat() if new_lock
+               else state_attr('sensor.weather_plate_lock', 'lock_start') }}
+          lock_end: >
+            {% if held %}
+              {{ none }}
+            {% elif prev == 'held' %}
+              {{ now().isoformat() }}
+            {% else %}
+              {{ state_attr('sensor.weather_plate_lock', 'lock_end') }}
+            {% endif %}
+          # HA does not move the slats during a lock, so the angle at its end is the one before.
+          last_set_angle: >
+            {% if held or prev == 'held' %}
+              {{ states('input_number.pergola_last_set_slat_angle') | float }}
+            {% else %}
+              {{ state_attr('sensor.weather_plate_lock', 'last_set_angle') }}
+            {% endif %}
+          lowest_wet_bulb: >
+            {% set old = state_attr('sensor.weather_plate_lock', 'lowest_wet_bulb') %}
+            {% if new_lock %}
+              {{ tw }}
+            {% elif held and tw is number %}
+              {{ [old, tw] | select('is_number') | min }}
+            {% else %}
+              {{ old }}
+            {% endif %}
+          snow_minutes: >
+            {% set base = 0 if new_lock
+                          else state_attr('sensor.weather_plate_lock', 'snow_minutes') | int(0) %}
+            {% set rain_above = states('input_number.weather_rain_above_wet_bulb') | float %}
+            {{ base + 1 if held and trigger.id == 'tick' and tw is number and tw <= rain_above
+               else base }}
+          originators: >
+            {% set old = [] if new_lock
+                         else state_attr('sensor.weather_plate_lock', 'originators') or [] %}
+            {% set seen = [states('sensor.dach_links_priority_lock_originator'),
+                           states('sensor.dach_rechts_priority_lock_originator')]
+                          | reject('in', ['unavailable', 'none', '']) | list %}
+            {{ (old + seen) | unique | sort | list if held else old }}
+          # Set when the plate turns dry or ambiguous, cleared while it is wet or unknown.
+          not_wet_since: >
+            {% set old = state_attr('sensor.weather_plate_lock', 'not_wet_since') %}
+            {% if plate in ['dry', 'ambiguous'] %}
+              {{ old if old else now().isoformat() }}
+            {% else %}
+              {{ none }}
+            {% endif %}
+          phase: >
+            {% if held %}
+              held
+            {% elif prev in ['held', 'ended'] %}
+              {% set closed = [state_attr('cover.dach_links', 'current_tilt_position'),
+                               state_attr('cover.dach_rechts', 'current_tilt_position')]
+                              | select('is_number') | map('float') | select('le', 5)
+                              | list | count > 0 %}
+              {% if last_set_angle == 0 %}
+                no_evidence
+              {% elif closed %}
+                plate
+              {% elif trigger.id == 'command' or lock_end is none
+                      or now() - as_datetime(lock_end) >= timedelta(minutes=30) %}
+                not_plate
+              {% else %}
+                ended
+              {% endif %}
+            {% else %}
+              {{ prev }}
+            {% endif %}
+        state: "{{ phase }}"
+        attributes:
+          not_wet_since: "{{ not_wet_since }}"
+          lock_start: "{{ lock_start }}"
+          lock_end: "{{ lock_end }}"
+          lowest_wet_bulb: "{{ lowest_wet_bulb }}"
+          originators: "{{ originators }}"
+          snow_minutes: "{{ snow_minutes }}"
+          last_set_angle: "{{ last_set_angle }}"
+        icon: mdi:lock-clock
+
+  # ── Melt-Out (trigger-based) ─────────────────────────────────────────────────────────
+  # On when the gauge tips while the plate has not been wet for ≥ grace: water from snow
+  # melting in the funnel, not from the sky ("false rain"). auto_off restarts with
+  # every tip that passes the conditions (ha-templates skill); other tips do not touch it.
+  # → doc/weather/design.md#WX-3
+  - triggers:
+      - trigger: state
+        entity_id:
+          - sensor.wheatherstation_event_rain
+          - sensor.wheatherstation_daily_rain
+    binary_sensor:
+      - name: "Weather Snow Melt Out"
+        unique_id: weather_snow_melt_out
+        default_entity_id: binary_sensor.weather_snow_melt_out
+        conditions:
+          # A tip is a numeric rise from a numeric old state; a fall is a counter reset.
+          - condition: template
+            value_template: >
+              {{ trigger.from_state is not none and trigger.to_state is not none
+                 and trigger.from_state.state | is_number and trigger.to_state.state | is_number
+                 and trigger.to_state.state | float > trigger.from_state.state | float }}
+          # Plate dry or ambiguous for ≥ grace; plate unknown at the tip is no decision.
+          - condition: template
+            value_template: >
+              {% set since = state_attr('sensor.weather_plate_lock', 'not_wet_since') %}
+              {{ states('sensor.weather_rain_plate') in ['dry', 'ambiguous']
+                 and since is not none
+                 and now() - as_datetime(since)
+                     >= timedelta(minutes=states('input_number.weather_melt_out_grace') | float) }}
+          # One tip raises event_rain and daily_rain in the same push: count it once.
+          - condition: template
+            value_template: >
+              {% set last = this.attributes.get('last_tip') %}
+              {{ this.state != 'on' or last is none
+                 or now() - as_datetime(last) > timedelta(seconds=60) }}
+        state: "{{ true }}"
+        auto_off: "{{ {'hours': states('input_number.weather_melt_out_hold') | float} }}"
+        attributes:
+          # Tips in the current on-period.
+          tips: "{{ (this.attributes.get('tips', 0) | int) + 1 if this.state == 'on' else 1 }}"
+          last_tip: "{{ now().isoformat() }}"
+          not_wet_since: "{{ state_attr('sensor.weather_plate_lock', 'not_wet_since') }}"
+          # The tracker clears lock_end while a new lock is held: keep the one seen before.
+          last_lock_end: >
+            {{ state_attr('sensor.weather_plate_lock', 'lock_end')
+               or this.attributes.get('last_lock_end') }}
+        icon: mdi:snowflake-melt
+
+  # ── Snow After Lock (trigger-based) ──────────────────────────────────────────────────
+  # On when the tracker confirms a lock as the plate (closed-roof rule) and Tw was ≤
+  # rain_above at some point during it; same hold as melt-out. Attributes describe
+  # the lock that set it. → doc/weather/design.md#WX-5
+  - triggers:
+      - trigger: state
+        entity_id: sensor.weather_plate_lock
+        to: plate
+    binary_sensor:
+      - name: "Weather Snow After Lock"
+        unique_id: weather_snow_after_lock
+        default_entity_id: binary_sensor.weather_snow_after_lock
+        conditions:
+          # A real verdict, not the tracker re-added with its restored state (restart, reload).
+          - condition: template
+            value_template: >
+              {{ trigger.from_state is not none
+                 and trigger.from_state.state not in ['unavailable', 'unknown'] }}
+          - condition: template
+            value_template: >
+              {% set low = trigger.to_state.attributes.get('lowest_wet_bulb') %}
+              {{ low is number
+                 and low <= states('input_number.weather_rain_above_wet_bulb') | float }}
+        state: "{{ true }}"
+        auto_off: "{{ {'hours': states('input_number.weather_melt_out_hold') | float} }}"
+        attributes:
+          lowest_wet_bulb: "{{ trigger.to_state.attributes.get('lowest_wet_bulb') }}"
+          lock_start: "{{ trigger.to_state.attributes.get('lock_start') }}"
+          lock_end: "{{ trigger.to_state.attributes.get('lock_end') }}"
+          originators: "{{ trigger.to_state.attributes.get('originators') }}"
+          snow_minutes: "{{ trigger.to_state.attributes.get('snow_minutes') }}"
+        icon: mdi:snowflake-alert
+
+  # ── Precipitation Type (trigger-based) ───────────────────────────────────────────────
+  # Trigger-based so that one decision (block variables, rendered per trigger) feeds the
+  # enum, its attributes and the numeric code. The minute tick lets the grace run out.
+  # → doc/weather/design.md#WX-3
+  - triggers:
+      - trigger: state
+        entity_id:
+          - sensor.weather_wet_bulb_temperature
+          - sensor.wheatherstation_rain_rate
+          - sensor.wheatherstation_hourly_rain
+          - sensor.weather_rain_plate
+          - sensor.weather_plate_lock
+          - input_number.weather_snow_below_wet_bulb
+          - input_number.weather_rain_above_wet_bulb
+          - input_number.weather_melt_out_grace
+      - trigger: time_pattern
+        minutes: /1
+    variables:
+      # Read before the availability check, so unreadable inputs become none here.
+      tw: "{{ states('sensor.weather_wet_bulb_temperature') | float(none) }}"
+      rate: "{{ states('sensor.wheatherstation_rain_rate') | float(none) }}"
+      plate: >
+        {% set p = states('sensor.weather_rain_plate') %}
+        {{ p if p in ['dry', 'wet', 'ambiguous'] else 'unknown' }}
+      # Phase by Tw alone; snow first, so swapped thresholds fail towards snow.
+      phase: >
+        {% if tw is not number %}
+          {{ none }}
+        {% elif tw <= states('input_number.weather_snow_below_wet_bulb') | float %}
+          snow
+        {% elif tw >= states('input_number.weather_rain_above_wet_bulb') | float %}
+          rain
+        {% else %}
+          mixed
+        {% endif %}
+      dry_for_grace: >
+        {% set since = state_attr('sensor.weather_plate_lock', 'not_wet_since') %}
+        {{ plate in ['dry', 'ambiguous'] and since is not none
+           and now() - as_datetime(since)
+               >= timedelta(minutes=states('input_number.weather_melt_out_grace') | float) }}
+      gauge: "{{ rate is number and rate > 0 }}"
+      # One row of the evidence table: the class and why.
+      decision: >
+        {% if plate == 'wet' %}
+          {{ {'type': phase, 'reason': 'plate wet'} }}
+        {% elif gauge and dry_for_grace %}
+          {{ {'type': 'none', 'reason': 'melt-out: gauge counting, plate not wet for the grace'} }}
+        {% elif plate == 'ambiguous' %}
+          {{ {'type': 'none', 'reason': 'plate ambiguous (device lock held)'} }}
+        {% elif plate == 'dry' and gauge %}
+          {{ {'type': phase, 'reason': 'gauge counting, plate dry for less than the grace'} }}
+        {% elif plate == 'dry' %}
+          {{ {'type': 'none', 'reason': 'plate dry, gauge silent'} }}
+        {% elif gauge %}
+          {{ {'type': phase, 'reason': 'plate unknown, gauge counting'} }}
+        {% else %}
+          {{ {'type': 'none', 'reason': 'plate unknown, gauge silent'} }}
+        {% endif %}
+    sensor:
+      # none / rain / mixed / snow; `unavailable` while Tw or the rain rate is. → doc/weather/design.md#WX-8
+      - name: "Weather Precipitation Type"
+        unique_id: weather_precipitation_type
+        default_entity_id: sensor.weather_precipitation_type
+        device_class: enum
+        availability: "{{ tw is number and rate is number }}"
+        state: "{{ decision.type }}"
+        attributes:
+          wet_bulb: "{{ tw }}"
+          phase: "{{ phase }}"
+          plate: "{{ plate }}"
+          gauge_rate: "{{ rate }}"
+          hourly_rain: "{{ states('sensor.wheatherstation_hourly_rain') | float(none) }}"
+          degraded: "{{ plate == 'unknown' }}"
+          reason: "{{ decision.reason }}"
+        icon: mdi:weather-snowy-rainy
+
+      # Numeric mirror with statistics: 0 none, 2 rain, 3 mixed, 4 snow. → doc/weather/design.md#WX-8
+      - name: "Weather Precipitation Code"
+        unique_id: weather_precipitation_code
+        default_entity_id: sensor.weather_precipitation_code
+        state_class: measurement
+        availability: "{{ tw is number and rate is number }}"
+        state: "{{ {'none': 0, 'rain': 2, 'mixed': 3, 'snow': 4}[decision.type] }}"
+        icon: mdi:numeric
