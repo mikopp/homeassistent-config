@@ -19,7 +19,7 @@ measuring, but not now; the start needs a separate go-ahead.**
 | Step | State |
 |---|---|
 | 1. Checks on the live system | [TODO] |
-| 2. Brine flow and supply air measurements (owner) | [TODO] |
+| 2. Brine flow fixed (#98) and supply air measured (owner); precondition for running | [TODO] |
 | 3. Airflow: shared boost window and moisture test | [TODO] |
 | 4. Airflow: HRDS layer, controller, boost | [TODO] |
 | 5. Energy: battery floor | [TODO] |
@@ -87,16 +87,14 @@ All confirmed by the owner. Numbers are the original ones; missing numbers were 
 | 27 | The HRDS also runs with the airflow automation off; the hold still applies and the Q350 gets its previous state back |
 | 28 | Steps 3-7 are built before the measurements; the automation stays off until step 2 has passed |
 | 29 | Supply air too cold: throttle the brine branch **and** stop runs on a supply air sensor, which has to be fitted |
+| 30 | **Precondition for running the HRDS at all: integration #98 is fixed**, so the branch keeps its flow while the heat pump's brine pump runs. Passive cooling runs almost constantly in summer, so pausing for it is no option |
 
 Starting values: draw 500 W, minimum runtime 45 min, stop hysteresis 0.5 °C. Proposed, not yet confirmed:
 supply air margin 2 °C.
 
 ## Open questions for the owner
 - **Q1 Battery floor value** (percent). An owner-set helper, so only needed at deploy.
-- **Q2 Passive cooling.** If step 2a shows that passive cooling also stops the branch flow, 1000 W does
-  not catch it (about 150 W, device VWS-1). Proposed: fix the hydraulics first, because pausing for
-  passive cooling would block most of the summer.
-- **Q3 Supply air sensor.** Which one: a Home Assistant temperature sensor in the duct (proposed), or a
+- **Q2 Supply air sensor.** Which one: a Home Assistant temperature sensor in the duct (proposed), or a
   probe on the HRDS itself (optional, NTC 10 kΩ B3435; needs an input allocated in the unit's menu).
 
 ## Design
@@ -222,14 +220,16 @@ for step 6: a, c, d. Blocking for step 4: b.
   (in T38 the water was at 31 °C within a minute); typical length and number of runs.
 - e. **HRDS draw** (not blocking): a clamp or plug reading during a run, else keep 500 W.
 
-### 2. Brine flow and supply air [TODO]
-Owner, at the unit. Needs the supply air sensor (Q3), fitted right after
-the unit in the insulated part, before the first wall duct. Settles R1, R2 and Q2. Blocks switching the
+### 2. Brine flow fix and supply air [TODO]
+Owner, at the unit. Needs the supply air sensor (Q2), fitted right after
+the unit in the insulated part, before the first wall duct. Settles R1 and R2. Blocks switching the
 automation on, not the build (decision 28). Results go to the integration repo (#98, #123).
 
 - a. **Flow in the HRDS branch** at each of the three pump steps, unit compressor off: small pump alone;
   heat pump in **passive cooling** (the deciding one: compressor runs are paused anyway); heat pump
-  compressor on, for #98. The unit needs 1.5-3.0 l/min.
+  compressor on. The unit needs 1.5-3.0 l/min. Then fix the hydraulics as #98 describes (valves 12 and 15,
+  pump step, throttle; series connection if that is not enough) and measure again. Pass: at least
+  1.5 l/min in passive cooling. Without a pass the automation stays off.
 - b. **Dehumidify run in passive cooling, both pumps running:** water below 25 °C, evaporator settling at 5-7 °C after 10 min, no
   AL12. End the request if the water passes 25 °C.
 - c. **Supply air** temperature after the unit through a whole run, also with the Q350 at its lowest
@@ -247,7 +247,7 @@ Design points 3-7. Depends on 1b, 3. Update the decision table and the notes in 
 Depends on nothing; the value (Q1) is set at deploy.
 
 ### 6. HRDS package [TODO]
-Depends on 1, 3-5, Q3. With note, symlink rule and `tests/ha/test_hrds_dehumidifier.py`.
+Depends on 1, 3-5, Q2. With note, symlink rule and `tests/ha/test_hrds_dehumidifier.py`.
 
 ### 7. Dashboard [TODO]
 Depends on 6.
@@ -291,8 +291,9 @@ In-process (`tests/ha`), the integration's entities as seeded states.
   sensor afterwards (decision 29). One sensor against the house average: a more humid room is covered only
   by the margin.
   Throttling the branch raises the supply air; too little flow leads to AL12.
-- **R2 Branch flow with the heat pump running.** Open prerequisite (step 2a, 2b). Compressor runs are
-  paused (decision 17), so passive cooling, most of the summer, is the state that decides (Q2). The unit protects itself
+- **R2 Branch flow with the heat pump running.** Must be fixed first (step 2a, 2b). Compressor runs are
+  paused (decision 17), so passive cooling, almost constant in summer, is the state that decides.
+  The fix is a precondition (decision 30). The unit protects itself
   (AL12, AL03), but AL12 more than 5 times an hour needs a manual reset.
 - **R3 #153:** an input that is briefly unavailable makes the decision pass `medium` and restarts a
   boost. The HRDS reads `base_state`, so it can see the same flap; the minimum runtime absorbs it.
