@@ -95,6 +95,33 @@ mqtt:
         {% set f = value.split(';') %}
         {% if f | count > 1 and f[1] | trim | lower == 'ok' %}{{ f[0] | float | round(2) }}{% endif %}
 
+    # ── Brine (ground source) ──────────────────────────────────────────────
+    # ehp/SourceTempInput (from the ground) and SourceTempOutput (back to it). Same temp;sensor-status
+    # fields and "ok" rule as the return sensor. Polled at priority 5.
+    - name: "Heating Brine Inlet Temp"
+      unique_id: heating_brine_inlet_temp
+      default_entity_id: sensor.geotherm_heating_brine_inlet_temp
+      state_topic: "ebusd/ehp/SourceTempInput"
+      unit_of_measurement: "°C"
+      device_class: temperature
+      state_class: measurement
+      device: *ebusd_geotherm
+      value_template: >-
+        {% set f = value.split(';') %}
+        {% if f | count > 1 and f[1] | trim | lower == 'ok' %}{{ f[0] | float | round(2) }}{% endif %}
+
+    - name: "Heating Brine Outlet Temp"
+      unique_id: heating_brine_outlet_temp
+      default_entity_id: sensor.geotherm_heating_brine_outlet_temp
+      state_topic: "ebusd/ehp/SourceTempOutput"
+      unit_of_measurement: "°C"
+      device_class: temperature
+      state_class: measurement
+      device: *ebusd_geotherm
+      value_template: >-
+        {% set f = value.split(';') %}
+        {% if f | count > 1 and f[1] | trim | lower == 'ok' %}{{ f[0] | float | round(2) }}{% endif %}
+
     # ── Current machine state, for observation and later write verification ───
     # Read-only views; the comfort control compares its wanted mode against the mode read-back and
     # writes through mqtt.publish on the /set topic. The hand setter for mc/TempDesired is the MQTT
@@ -1102,6 +1129,14 @@ automation:
       - action: mqtt.publish
         data:
           topic: "ebusd/mc/FlowTempDesired/get"
+          payload: "?5"
+      - action: mqtt.publish
+        data:
+          topic: "ebusd/ehp/SourceTempInput/get"
+          payload: "?5"
+      - action: mqtt.publish
+        data:
+          topic: "ebusd/ehp/SourceTempOutput/get"
           payload: "?5"
       # Tier 5 (priority 9) — tuning settings (changed by hand, rarely) and lifetime counters
       # (only their daily delta matters). Slowest tier, lowest bus load.

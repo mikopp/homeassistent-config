@@ -44,6 +44,8 @@ _ENTITIES = {
     "heating_circuit_flow_temp": "sensor",
     "heating_circuit_return_temp": "sensor",
     "heating_flow_temp_vf2": "sensor",
+    "heating_brine_inlet_temp": "sensor",
+    "heating_brine_outlet_temp": "sensor",
     "heating_temp_desired": "sensor",
     "heating_hvac_mode": "sensor",
     "heating_circuit_flow_temp_desired": "sensor",
@@ -187,6 +189,21 @@ TOPICS = [
         Msg("26.0;ok", {"heating_circuit_return_temp": near(26.0)}),
         Msg("26.0", {"heating_circuit_return_temp": near(26.0)}, "no status field → ignored"),
         Msg("", {"heating_circuit_return_temp": near(26.0)}, "empty ignored"),
+    ]),
+    # ── Brine: temp;sensor-status, only "ok" readings are used; below 0 °C is a normal value ──
+    Topic("ebusd/ehp/SourceTempInput", [
+        Msg("4.31;ok", {"heating_brine_inlet_temp": near(4.31)}, "live payload"),
+        Msg("3.5;OK", {"heating_brine_inlet_temp": near(3.5)}, "status is case-insensitive"),
+        Msg("-50.0;cutoff", {"heating_brine_inlet_temp": near(3.5)}, "open-circuit probe"),
+        Msg("9.0", {"heating_brine_inlet_temp": near(3.5)}, "no status field → ignored"),
+        Msg("", {"heating_brine_inlet_temp": near(3.5)}, "empty ignored"),
+    ]),
+    Topic("ebusd/ehp/SourceTempOutput", [
+        Msg("1.25;ok", {"heating_brine_outlet_temp": near(1.25)}, "live payload"),
+        Msg("-1.5;OK", {"heating_brine_outlet_temp": near(-1.5)}, "status is case-insensitive"),
+        Msg("-50.0;cutoff", {"heating_brine_outlet_temp": near(-1.5)}, "open-circuit probe"),
+        Msg("9.0", {"heating_brine_outlet_temp": near(-1.5)}, "no status field → ignored"),
+        Msg("", {"heating_brine_outlet_temp": near(-1.5)}, "empty ignored"),
     ]),
     # ── mc/TempDesired: plain °C, one decimal ─────────────────────────────────────────────────
     Topic("ebusd/mc/TempDesired", [
@@ -380,6 +397,7 @@ _POLLS = {
     "ebusd/uih/CoolingActive/get": "?5", "ebusd/ehp/Integral/get": "?5",
     "ebusd/ehp/CompDemand/get": "?5", "ebusd/uih/FlowTempDesired/get": "?5",
     "ebusd/mc/FlowTempDesired/get": "?5",
+    "ebusd/ehp/SourceTempInput/get": "?5", "ebusd/ehp/SourceTempOutput/get": "?5",
     "ebusd/mc/TempDesired/get": "?7", "ebusd/mc/OperatingMode/get": "?7",
     "ebusd/ehp/CompIntegral/get": "?9", "ebusd/ehp/CompHysteresis/get": "?9",
     "ebusd/mc/HeatingCurve/get": "?9",

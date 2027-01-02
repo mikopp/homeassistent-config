@@ -39,6 +39,10 @@ views:
             name: Circuit Return Temp (raw, includes hot water)
           - entity: sensor.heating_circuit_return_temp_valid
             name: Circuit Return Temp (valid, hot water masked)
+          - entity: sensor.geotherm_heating_brine_inlet_temp
+            name: Brine inlet (from ground)
+          - entity: sensor.geotherm_heating_brine_outlet_temp
+            name: Brine outlet (to ground)
           - entity: sensor.geotherm_heating_temp_desired
           # Hand setter for mc/TempDesired; nothing else writes it. The curve is set at the panel
           # only (plans/heating-curve-tuning.md).
@@ -218,6 +222,8 @@ views:
           - entity: sensor.geotherm_heating_hvac_mode
           - entity: sensor.geotherm_heating_circuit_flow_temp
           - entity: sensor.geotherm_heating_circuit_return_temp
+          - entity: sensor.geotherm_heating_brine_inlet_temp
+          - entity: sensor.geotherm_heating_brine_outlet_temp
           - entity: sensor.geotherm_heating_temp_desired
 
       - type: entities
