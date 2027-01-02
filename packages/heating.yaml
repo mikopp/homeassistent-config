@@ -1332,6 +1332,8 @@ group:
       - sensor.geotherm_heating_hvac_action
       - sensor.geotherm_heating_circuit_flow_temp
       - sensor.geotherm_heating_circuit_return_temp
+      - sensor.geotherm_heating_brine_inlet_temp
+      - sensor.geotherm_heating_brine_outlet_temp
       - sensor.geotherm_heating_brine_pressure
       - sensor.geotherm_heating_temp_desired
       - sensor.geotherm_heating_hvac_mode
