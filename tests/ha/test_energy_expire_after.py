@@ -82,7 +82,7 @@ _HOLDING = [
         "heating_temp_desired", "heating_hvac_mode",
         "heating_circuit_flow_temp_desired", "heating_outdoor_temp", "heating_rc_room_temp",
         "heating_circuit_flow_temp_desired_fine", "heating_flow_temp_vf2",
-        "heating_brine_inlet_temp", "heating_brine_outlet_temp",
+        "heating_brine_inlet_temp", "heating_brine_outlet_temp", "heating_brine_pressure",
         "heating_compressor_start_integral",
         "heating_compressor_hysteresis", "heating_curve", "heating_compressor_starts",
         "hot_water_compressor_starts", "heating_compressor_hours", "heating_yield_total",

@@ -46,6 +46,7 @@ _ENTITIES = {
     "heating_flow_temp_vf2": "sensor",
     "heating_brine_inlet_temp": "sensor",
     "heating_brine_outlet_temp": "sensor",
+    "heating_brine_pressure": "sensor",
     "heating_temp_desired": "sensor",
     "heating_hvac_mode": "sensor",
     "heating_circuit_flow_temp_desired": "sensor",
@@ -93,6 +94,7 @@ class Topic:
 
 _ON, _OFF = is_state("on"), is_state("off")
 _ACTION, _FLOW = "heating_hvac_action", "heating_circuit_flow_temp"
+_PRESS = "heating_brine_pressure"
 
 
 def _status(flow: str, mode: str, tail: str = "00") -> str:
@@ -140,9 +142,10 @@ def _counter_msgs(key: str, first: str, second: str) -> list[Msg]:
 
 
 TOPICS = [
-    # ── ehp/Status → hvac_action (field 3, the enum) and circuit flow temp (field 0) ──────────
+    # ── ehp/Status → hvac_action (field 3), circuit flow temp (field 0), brine pressure (field 2) ──
     Topic("ebusd/ehp/Status", [
-        Msg("23.88;1.540;1.513;heat;08", {_ACTION: is_state("heat"), _FLOW: near(23.88)},
+        Msg("23.88;1.540;1.513;heat;08",
+            {_ACTION: is_state("heat"), _FLOW: near(23.88), _PRESS: near(1.513)},
             "live payload"),
         Msg(_status("25.19", "off"), {_ACTION: is_state("off"), _FLOW: near(25.19)}),
         Msg(_status("26.0", "cooling", "0a"), {_ACTION: is_state("cooling"), _FLOW: near(26.0)}),
@@ -170,6 +173,14 @@ TOPICS = [
             "too few fields for the mode"),
         Msg(_status("37.0", "heat"), {_ACTION: is_state("heat"), _FLOW: near(37.0)}),
         Msg("", {_FLOW: near(37.0), _ACTION: is_state("unknown")}, "empty payload"),
+        # Brine pressure is field 2, not the heating-circuit pressure in field 1.
+        Msg("37.0;1.512;1.673;heat;08", {_PRESS: near(1.673)}),
+        Msg("37.0;1.512;-;heat;08", {_PRESS: near(1.673)}, "ebusd '-' ignored"),
+        Msg("37.0;1.512;n/a;heat;08", {_PRESS: near(1.673)}, "garbage ignored"),
+        Msg("37.0;1.512;;heat;08", {_PRESS: near(1.673)}, "empty field ignored"),
+        Msg("37.0;1.512", {_PRESS: near(1.673)}, "too few fields"),
+        Msg("", {_PRESS: near(1.673)}, "empty payload keeps the pressure"),
+        Msg("37.0;1.512;0.890;heat;08", {_PRESS: near(0.89)}),
     ]),
     # ── ehp/HcReturnTemp: temp;sensor-status, only "ok" readings are used ─────────────────────
     # ehp/FlowTemp (VF2): same fields and rule; live payload from the owner's `ebusctl find`

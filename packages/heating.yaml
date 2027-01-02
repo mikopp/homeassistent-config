@@ -122,6 +122,19 @@ mqtt:
         {% set f = value.split(';') %}
         {% if f | count > 1 and f[1] | trim | lower == 'ok' %}{{ f[0] | float | round(2) }}{% endif %}
 
+    # ehp/Status field 2 = press_1 (the value of ehp/SourcePress), the brine circuit's pressure.
+    - name: "Heating Brine Pressure"
+      unique_id: heating_brine_pressure
+      default_entity_id: sensor.geotherm_heating_brine_pressure
+      state_topic: "ebusd/ehp/Status"
+      unit_of_measurement: "bar"
+      device_class: pressure
+      state_class: measurement
+      device: *ebusd_geotherm
+      value_template: >-
+        {% set f = value.split(';') %}
+        {% if f | count > 2 and f[2] | trim | float(none) is not none %}{{ f[2] | float | round(3) }}{% endif %}
+
     # ── Current machine state, for observation and later write verification ───
     # Read-only views; the comfort control compares its wanted mode against the mode read-back and
     # writes through mqtt.publish on the /set topic. The hand setter for mc/TempDesired is the MQTT
@@ -1319,6 +1332,7 @@ group:
       - sensor.geotherm_heating_hvac_action
       - sensor.geotherm_heating_circuit_flow_temp
       - sensor.geotherm_heating_circuit_return_temp
+      - sensor.geotherm_heating_brine_pressure
       - sensor.geotherm_heating_temp_desired
       - sensor.geotherm_heating_hvac_mode
       - sensor.ebusd_heating_ebusd_scan_status
