@@ -964,3 +964,40 @@ async def test_daily_meters_reset_at_midnight(
     check("next day", **{"yield": near(4), "elec": near(2), "efficiency": near(3.0),
                          "yield_space": near(4), "elec_active": near(2)})
     assert not failures, f"{len(failures)} meter check(s) failed:\n" + "\n".join(failures)
+
+
+async def test_brine_pressure_alarm(ha: HomeAssistant, broker: Broker, clock: Clock) -> None:
+    """Brine pressure below 0.8 bar raises the alarm and one notification only after 30 min."""
+    low = entity_id(ha, "binary_sensor", "template", "heating_brine_pressure_low")
+    sent = ha.data["service_calls"]["notify.mobile_app_greywinds_iphone"]
+    await wait_subscribed(ha, broker, "ebusd/ehp/Status")
+    failures: list[str] = []
+
+    async def pressure(bar: str) -> None:
+        await publish(ha, broker, "ebusd/ehp/Status", f"24.0;1.5;{bar};heat;08")
+        await mqtt_sync(ha, broker)
+
+    async def refresh() -> None:
+        """Nothing to republish: ehp/Status has no expire_after."""
+
+    def check(where: str, want: str, messages: int) -> None:
+        failures.extend(check_states(ha, {"low": low}, {"low": is_state(want)}, where))
+        got = sum(1 for c in sent if c.data["title"] == "Heating: brine pressure low")
+        if got != messages:
+            failures.append(f"{where}: {got} notification(s), want {messages}")
+
+    await pressure("0.80")
+    await clock.hold(31 * 60, refresh)
+    check("at the threshold", "off", 0)
+    await pressure("0.79")
+    await clock.hold(29 * 60, refresh)
+    check("low for 29 min", "off", 0)
+    await pressure("1.20")
+    await pressure("0.50")
+    await clock.hold(29 * 60, refresh)
+    check("recovery restarts the 30 min", "off", 0)
+    await clock.hold(61, refresh)
+    check("low for 30 min", "on", 1)
+    await pressure("1.67")
+    check("recovered", "off", 1)
+    assert not failures, "\n".join(failures)

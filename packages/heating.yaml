@@ -984,6 +984,16 @@ template:
         delay_off: "00:05:00"
         state: "{{ states('sensor.heating_energy_mode') in ['water_heating', 'unavailable', 'unknown'] }}"
 
+      # ── Brine pressure alarm ──────────────────────────────────────────────
+      # Below 0.8 bar for 30 min: early notice ahead of the unit's own 0.6 bar warning (device VWS-46).
+      - name: "Heating Brine Pressure Low"
+        unique_id: heating_brine_pressure_low
+        default_entity_id: binary_sensor.geotherm_heating_brine_pressure_low
+        device_class: problem
+        delay_on: "00:30:00"
+        availability: "{{ has_value('sensor.geotherm_heating_brine_pressure') }}"
+        state: "{{ states('sensor.geotherm_heating_brine_pressure') | float < 0.8 }}"
+
       # ── Season gate ───────────────────────────────────────────────────────
       # Reuses the repo's existing 48-hour outdoor-mean classifier rather than inventing a
       # date-based season. Both active_heating AND neutral permit heating (control state).
@@ -1227,6 +1237,24 @@ automation:
             {% endif %}
     mode: single
 
+  # ── Brine pressure low ────────────────────────────────────────────────────
+  # One message per alarm; the 30 min hold sits in the binary sensor.
+  - alias: "Heating: brine pressure low"
+    id: heating_brine_pressure_low
+    description: "Alert when the brine loop pressure stays below 0.8 bar for 30 minutes"
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.geotherm_heating_brine_pressure_low
+        to: "on"
+    actions:
+      - action: notify.mobile_app_greywinds_iphone
+        data:
+          title: "Heating: brine pressure low"
+          message: >
+            Brine pressure {{ states('sensor.geotherm_heating_brine_pressure') }} bar, below 0.8 bar
+            for 30 minutes. Check the expansion vessel level and look for a leak.
+    mode: single
+
   # ── Energy meters follow the energy mode ──────────────────────────────────
   # Points both per-mode meters at the current mode, also on HA start (the selects restore their
   # last option, which may be stale). An unavailable mode leaves both selects as they are.
@@ -1335,6 +1363,7 @@ group:
       - sensor.geotherm_heating_brine_inlet_temp
       - sensor.geotherm_heating_brine_outlet_temp
       - sensor.geotherm_heating_brine_pressure
+      - binary_sensor.geotherm_heating_brine_pressure_low
       - sensor.geotherm_heating_temp_desired
       - sensor.geotherm_heating_hvac_mode
       - sensor.ebusd_heating_ebusd_scan_status

@@ -12,6 +12,8 @@ views:
             name: Configured mode (HVAC mode)
           - entity: sensor.heating_control_state
             name: Controller state
+          - entity: binary_sensor.geotherm_heating_brine_pressure_low
+            name: Brine pressure alarm (below 0.8 bar for 30 min)
           - entity: binary_sensor.heating_season_active
             name: Heating season (indicator is active_heating or neutral)
           - entity: binary_sensor.loxone_heating_heating_loxone_warm_enough
@@ -92,6 +94,8 @@ views:
             name: Brine inlet (from ground)
           - entity: sensor.geotherm_heating_brine_outlet_temp
             name: Brine outlet (to ground)
+          - entity: binary_sensor.geotherm_heating_brine_pressure_low
+            name: Brine pressure alarm
 
       # ── 1b. Compressor cycling (doc/heating/notes.md) ─────────────
       # Goal: fewer, longer runs. Short-cycling looks like many runs of ~5 min.
