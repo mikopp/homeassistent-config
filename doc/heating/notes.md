@@ -132,6 +132,8 @@ the curve, `TempDesired` or the outdoor offset (targets, sensors, house mean h).
 | `sensor.geotherm_heating_flow_temp_vf2` | `ehp/FlowTemp`, VF2: the controller's flow input |
 | `sensor.geotherm_heating_circuit_return_temp` | `ehp/HcReturnTemp`, slab saturation signal |
 | `sensor.geotherm_heating_brine_inlet_temp`, `sensor.geotherm_heating_brine_outlet_temp` | `ehp/SourceTempInput`, `ehp/SourceTempOutput`: brine from and back to the ground |
+| `sensor.geotherm_heating_brine_pressure` | `ehp/Status` field 2 (`press_1`, the value of `ehp/SourcePress`): brine pressure (device VWS-32) |
+| `binary_sensor.geotherm_heating_brine_pressure_low` | brine pressure < 0.8 bar for 30 min (owner); notifies. The brine pump running lowers the reading (device VWS-46) |
 | `sensor.geotherm_heating_curve` | `mc/HeatingCurve` (slope) |
 | `sensor.geotherm_heating_outdoor_temp` | `Broadcast/Outsidetemp`, the geoTHERM's own outdoor sensor; differs from the weatherstation with sky and sun (device VWS-31) |
 | `sensor.geotherm_heating_rc_room_temp` | `mc/RcRoomTemp`, the VR 90's dining-room temperature (corrected value, passive: never polled) (device VWS-40) |

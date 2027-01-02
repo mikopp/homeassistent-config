@@ -47,3 +47,10 @@ values in `behaviour.md` `## Settings on this unit`.
   run [IA p.58]; on this unit hcmode was `off` 13:52–17:00 at ≥ 15 °C on one day, and one `off`
   spell at ≈ 13 °C is unexplained [T34]; owner: above the limit no heating, below it no cooling
   [T40].
+
+## Brine pressure
+
+- **VWS-46** Brine pressure (`ehp/SourcePress`): normal 1–2 bar [BA p.6]. Below 0.6 bar for over
+  1 min: warning only (code 36) [IA p.46] [IA p.71]. Below 0.2 bar once: fault 91, restart above
+  0.4 bar [IA p.46] [IA p.75]; the older operating manual says 0.5 / 0.7 bar [BA p.10]. The reading
+  is lower while the brine pump runs than at standstill [T72].

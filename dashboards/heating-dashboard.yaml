@@ -12,6 +12,8 @@ views:
             name: Configured mode (HVAC mode)
           - entity: sensor.heating_control_state
             name: Controller state
+          - entity: binary_sensor.geotherm_heating_brine_pressure_low
+            name: Brine pressure alarm (below 0.8 bar for 30 min)
           - entity: binary_sensor.heating_season_active
             name: Heating season (indicator is active_heating or neutral)
           - entity: binary_sensor.loxone_heating_heating_loxone_warm_enough
@@ -43,6 +45,8 @@ views:
             name: Brine inlet (from ground)
           - entity: sensor.geotherm_heating_brine_outlet_temp
             name: Brine outlet (to ground)
+          - entity: sensor.geotherm_heating_brine_pressure
+            name: Brine pressure
           - entity: sensor.geotherm_heating_temp_desired
           # Hand setter for mc/TempDesired; nothing else writes it. The curve is set at the panel
           # only (plans/heating-curve-tuning.md).
@@ -78,6 +82,20 @@ views:
           - entity: sensor.geotherm_heating_circuit_flow_temp
           - entity: sensor.heating_circuit_return_temp_valid
           - entity: sensor.geotherm_heating_hvac_action
+
+      # Brine (ground) loop: pressure next to both temperatures.
+      - type: history-graph
+        title: Brine loop
+        hours_to_show: 168
+        entities:
+          - entity: sensor.geotherm_heating_brine_pressure
+            name: Brine pressure
+          - entity: sensor.geotherm_heating_brine_inlet_temp
+            name: Brine inlet (from ground)
+          - entity: sensor.geotherm_heating_brine_outlet_temp
+            name: Brine outlet (to ground)
+          - entity: binary_sensor.geotherm_heating_brine_pressure_low
+            name: Brine pressure alarm
 
       # ── 1b. Compressor cycling (doc/heating/notes.md) ─────────────
       # Goal: fewer, longer runs. Short-cycling looks like many runs of ~5 min.
@@ -224,6 +242,7 @@ views:
           - entity: sensor.geotherm_heating_circuit_return_temp
           - entity: sensor.geotherm_heating_brine_inlet_temp
           - entity: sensor.geotherm_heating_brine_outlet_temp
+          - entity: sensor.geotherm_heating_brine_pressure
           - entity: sensor.geotherm_heating_temp_desired
 
       - type: entities
