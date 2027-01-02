@@ -13,6 +13,7 @@ and its parts. No entity ids. Decodes from the published catalog [CAT], checked 
 | VWS-32 | `ehp/Status` | fields `temp;press;press_1;hcmode;hex` [T51]: flow T6 °C, bar, bar = the values of `ehp/HcFlowTemp`, `HcPress`, `SourcePress` [T2]; enum; raw hex | `hcmode` `0=off 1=cooling 3=heat 4=water` here [T51], name or number (VWS-44); the archived catalog names it `hcmode2` without `1` [CAT] | r | [CAT] [T2] [T51] |
 | | `ehp/HcReturnTemp` | register `0A00`, internal sensor T5: `temp;sensor` | sensor `ok\|circuit\|cutoff`; reads the hot-water circuit during a hot-water charge (VWS-12) | r | [CAT] [T32] |
 | | `ehp/FlowTemp` | VF2, external flow sensor: `temp;sensor`; a different register from the `ehp/Status` flow field (T6) | the controller's flow input (VWS-18) | r | [CAT] [T13] |
+| | `ehp/SourceTempInput`, `ehp/SourceTempOutput` | brine temperatures at the heat pump, inlet (from the ground) and outlet (back to it): `temp;sensor`, °C | sensor `ok\|circuit\|cutoff` | r | [CAT] [T71] |
 | | `ehp/OutsideTemp` | `b509 0d0600`: outdoor temp + sensor status | same value as `Broadcast/Outsidetemp` | r | [CAT] [T14] |
 | | `ehp/OutsideTempOffset` | outdoor calibration: read `b509 0dc300`, write `0ec300` (installer), `D2C` (1/16 K) | `uih` and `mc` have no offset register; non-integer writes untested (VWS-36) | rw | [CAT] [T14] |
 | | `ehp/ReturnTempMax` | return limit, °C (VWS-9) | 46 here (`behaviour.md` Settings) | r | [CAT] [T4] |
